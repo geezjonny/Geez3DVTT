@@ -34,15 +34,46 @@
 - Editable Blockbench projects and the Blockbench-to-data script (`blockbench-parts.cjs`, run as
   `node blockbench-parts.cjs race_heads.bbmodel js/vtt/raceparts-data.js`) are in `Documents\Blockbench`, not the repo.
 
+### Done (later: creator fixes)
+- **Both creators:** the design survives a reload; **Undo** (Ctrl+Z); save needs a name, asks before replacing and
+  reports success or failure; a removed creature can be put back. Shared code is in `js/vtt/creator.js`.
+- **Race, class and body** change only what was still at its starting value.
+- **Monster size:** applying a monster sets the token to the nearest standard size and the figure keeps the difference.
+- **Monster creator:** memory leak fixed (stored shapes after 40 slider steps went from 401 to 19). Spider legs start
+  at eight and legs count in pairs.
+
+### Done (later: model fixes)
+- Hair, helms, hoods and bandanas on heroic heads are cut from the head's own shape; mohawks and circlets fit.
+- Centaurs rest on their belly to sit or sleep. Longer, lighter muzzles for Dragonborn, Lizardfolk and Werewolf.
+- Serpent is one continuous body; stripes wrap spiders, beasts and brutes.
+- All in code. `race_heads.bbmodel` and `raceparts-data.js` are unchanged; the script still reproduces that file exactly.
+
 ### Where it stands
-- Tests pass. A `companion.html` skill roll showed on the live GM board (two tabs on one computer).
-- Why players' rolls did not show in the session is unknown; only one reached the database that night.
+- Tests pass (100). 4,420 option combinations built without errors. Creator pages checked in headless Chrome; fixes
+  checked as test renders. None of today's creator or model changes have been tried on the live table.
+- A `companion.html` skill roll showed on the live GM board (two tabs on one computer). Why players' rolls did not show
+  in the session is unknown; only one reached the database that night.
+- Not committed: the changed castle scene and the new battlemap file.
 
 ### Left to do
+- On the live table: place a hero and a monster mini, check the monster's size, try centaur sit and sleep.
 - Next session: each player rolls one skill while the GM watches; note the page address of any that fails.
 - Set Zersayth to **Mouth > Tentacles** in the creator and reapply it with **3D mini...**.
 - Try on real devices: `sheet.html` rolls, patrol routes on the castle map, hidden NPCs.
 - Hidden guards can still spot players. Large and Gargantuan tokens sit half a square off the grid lines.
+
+### Creator plan (models first)
+1. Rough model bits: a walking centaur's back legs kick out too far, centaurs drop long skirts and tabards, fairy wings
+   do not flap, Dhampir fangs and face markings are faint.
+2. NPC roles (commoner, guard, merchant, innkeeper, noble, priest, bandit, cultist), work clothes, child and elder
+   bodies, **Roll an NPC**.
+3. Monsters: skeleton, zombie, rat, bear, golem and giant presets; new bodies and held weapons; bite, slam, tail and
+   breath attacks.
+4. Table: send a mini from a creator, players set their own, edit a token's mini, lie down at 0 HP, backup and restore,
+   thumbnails, duplicate.
+5. Upkeep: keyboard focus is lost after each choice; glTF as a download; share page styling; move
+   `blockbench-parts.cjs` and the `.bbmodel` (in `Documents\Blockbench`) into the repo.
+6. **BlockItem creator:** the user models base items, the creator adds effects; code only, no GLBs. GeezSuite hookup later.
 
 ## 2026-11-27
 

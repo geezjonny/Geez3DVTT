@@ -36,6 +36,7 @@ import { initRollCall } from "./rollcall.js";
 import { initAtmosphere } from "./atmosphere.js";
 import { openTokenPicker } from "./tokenpics.js";
 import { cleanHero } from "./blockfolk-data.js";
+import { fitToToken } from "./blockcreature-data.js";
 import { companionAct, EMOTES, SAYS, restOf } from "./acts.js";
 import { openInventory } from "./inventory.js";
 import { openEquipment } from "./equipment.js";
@@ -541,7 +542,14 @@ function showActionMenu(e, title, items, fields = [], extra) {
 // Optional 3D figure for a token (blockfolk.html), from this browser's saved party or a pasted code. The picture stays.
 function miniMenu(e, id) {
   const saved = (key) => { try { const list = JSON.parse(localStorage.getItem(key)); return Array.isArray(list) ? list : []; } catch { return []; } };
-  const use = (code) => { try { put(`tokens/${id}/mini`, cleanHero(code)); } catch (err) { toast(err.message); } };
+  const use = (code) => {
+    try {
+      const hero = cleanHero(code);
+      if (!hero.creature) return put(`tokens/${id}/mini`, hero);
+      const { size, mini } = fitToToken(hero);
+      put(`tokens/${id}/size`, size); put(`tokens/${id}/mini`, mini);
+    } catch (err) { toast(err.message); }
+  };
   showActionMenu(e, "3D mini", [
     ...saved("blockfolk-party").map((h) => [`${h?.name || "Unnamed"} (${h?.race} ${h?.cls})`, () => use(h)]),
     ...saved("blockcreature-saved").map((m) => [`${m?.name || "Unnamed"} (monster)`, () => use(m)]),

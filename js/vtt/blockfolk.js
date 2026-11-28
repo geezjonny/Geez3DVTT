@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RACES, SCALE, UPI, PARTS, SLIDERS } from "./blockfolk-data.js";
-import { buildCreature, moveCreature } from "./blockcreature.js";
+import { buildCreature, moveCreature, clipped } from "./blockcreature.js";
 import { RACE_PARTS, RACE_FACE } from "./raceparts-data.js";
 
 const BONE='#e8dfc8',FUR='#8a6a4a';
@@ -51,10 +51,25 @@ function tube(rings,o){const n=o.n||7,ax=o.axis||'y',cols=o.cols||['#888'],tri=[
 function T(p,rings,o={},x=0,y=0,z=0){const me=new THREE.Mesh(tube(rings,o),o.metal?(o.dbl?METALD:METALM):o.dbl?DBL:BASE);me.position.set(x,y,z);p.add(me);return me}
 
 // a Blockbench part from raceparts-data.js: its right half, mirrored for the left. fit moves each point (smaller ears, tusks).
-function racePart(p,name,colors,fit=v=>v){const {v,f}=RACE_PARTS[name];
- for(const s of [1,-1])for(const [slot,ids] of Object.entries(f)){const pos=[];
-  for(let i=0;i<ids.length;i+=3){const t=ids.slice(i,i+3);if(s<0)t.reverse();for(const k of t){const [x,y,z]=fit([v[k*3]/100,v[k*3+1]/100,v[k*3+2]/100]);pos.push(s*x,y,z)}}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));add(p,g,colors[slot])}}
+// muzzle (a colour) paints the skin in front of the face, judged before fit moves it
+function racePart(p,name,colors,fit=v=>v,muzzle){const {v,f}=RACE_PARTS[name];
+ for(const s of [1,-1])for(const [slot,ids] of Object.entries(f)){const pos=[],nose=[];
+  for(let i=0;i<ids.length;i+=3){const t=ids.slice(i,i+3);if(s<0)t.reverse();
+   const mid=a=>(v[t[0]*3+a]+v[t[1]*3+a]+v[t[2]*3+a])/3,out=muzzle&&(slot==='skin'||slot==='shade')&&mid(2)>112&&mid(1)<115?nose:pos;
+   for(const k of t){const [x,y,z]=fit([v[k*3]/100,v[k*3+1]/100,v[k*3+2]/100]);out.push(s*x,y,z)}}
+  for(const [points,hex] of [[pos,colors[slot]],[nose,muzzle]])if(points.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));add(p,g,hex)}}}
+// [length, width] of the muzzles that were too small to read on the table
+const SNOUTS={Dragonborn:[1.4,1.18],Lizardfolk:[1.5,1.15],Werewolf:[1.25,1.2]};
+const snout=([len,wide])=>([x,y,z])=>{const t=Math.max(0,Math.min(1,(z-.85)/.35));return[x*(1+(wide-1)*t),y,z>.85?.85+(z-.85)*len:z]};
+// hair, hoods, helms and bandanas on a heroic head: its own skull, cut along a line and lifted off it
+function skullCap(head,fem,m,grow,keep){const {v,f}=RACE_PARTS['head.Human'+(fem?'.f':'')],points=[];
+ for(const s of [1,-1])for(const ids of Object.values(f))for(let i=0;i<ids.length;i+=3){const t=ids.slice(i,i+3);if(s<0)t.reverse();for(const k of t)points.push(new THREE.Vector3(s*v[k*3]/100,v[k*3+1]/100,v[k*3+2]/100))}
+ const g=clipped(new THREE.BufferGeometry().setFromPoints(points),keep).translate(0,-1.2,0).scale(grow,grow,grow).translate(0,1.2,0);
+ return add(head,g,m)}
+// a hairline: keeps what is above these [front-to-back z, height y] points
+const above=knots=>p=>p.y-along(knots,p.z);
+const HAIRLINE=above([[-1.1,.55],[-.45,.85],[0,1.45],[.55,1.64],[1.1,1.66]]),HELMLINE=above([[-1.1,.7],[-.2,.95],[.45,1.45],[.7,1.64],[1.1,1.64]]),BANDLINE=above([[-1.1,1.1],[0,1.5],[.6,1.65],[1.1,1.66]]);
+const HOODLINE=p=>Math.max(p.y-1.6,Math.min(.5-p.z,p.y-.15));
 
 // Heroic torsos, per race: hips, waist, chest, shoulders, depth, arm thickness, neck, leg thickness, as multiples of the
 // plain figure. Only ring sizes change, so every outfit and armour piece follows the body.
@@ -185,7 +200,8 @@ export function buildHero(hero){
  const head=refs.head=grp(neck,0,.62,0);head.scale.set(.82*hk,1.04*hk,.9*hk);
  const jaw=S.beard==='stubble'?mix(sk,hc,.35):sk;
  const heroC={skin:sk,shade:shade(sk,-.12),dark:shade(sk,-.62),lip:mix(sk,'#8a3a3a',fem?.55:.35),bone:'#efe2c4',horn:S.race==='Tiefling'?'#4a3238':'#d8c8a8',hair:S.hair==='bald'||covered?shade(sk,-.4):hc,inner:mix(sk,'#6a2a2a',.28),white:'#f4f0e8'};
- if(heroic)racePart(head,'head.'+S.race+(fem?'.f':''),heroC);
+ const longer=heroic&&SNOUTS[S.race]&&snout(SNOUTS[S.race]);
+ if(heroic)racePart(head,'head.'+S.race+(fem?'.f':''),heroC,longer||undefined,longer?mix(sk,'#f3dfb4',.38):undefined);
  else if(shape==='square')box(head,1.9,2.25,1.8,sk,0,1.15);
  else if(shape==='round')T(head,[[0,.6,.6,0,.2],[.35,1.0,.98,0,.05],[.85,1.15,1.08],[1.35,1.16,1.08],[1.85,1.0,.97],[2.3,.55,.55]],{n:8,cols:[jaw,jaw,sk]});
  else if(shape==='long')T(head,[[-.55,.34,.4,0,.42],[.1,.66,.74,0,.24],[.75,.86,.98,0,.08],[1.15,.92,1.04,0,.04],[1.8,.92,1.04],[2.4,.78,.9,0,-.05],[2.85,.36,.46,0,-.08]],{n:8,cols:[jaw,jaw,sk]});
@@ -238,14 +254,15 @@ export function buildHero(hero){
  });
  if(R.halo){const hl=refs.halo=add(head,new THREE.TorusGeometry(.8,.06,4,14),glow(GOLD),0,3.0,0);hl.rotation.x=Math.PI/2;addGlow(hl,GOLD,2.6)}
  if(!covered&&S.hair!=='bald'){
-  if(['short','long','bun','braids'].includes(S.hair)){const hg=grp(head,0,1.25,0);hg.rotation.x=-.3;T(hg,[[0,1.04,1.1,0,-.05],[.45,1.05,1.12,0,-.02],[.9,.9,.99,0,-.07],[1.22,.45,.56,0,-.1]],{n:8,dbl:1,cols:[hc],cap0:false})}
+  if(['short','long','bun','braids'].includes(S.hair)){if(heroic)skullCap(head,fem,hc,1.075,HAIRLINE);else{const hg=grp(head,0,1.25,0);hg.rotation.x=-.3;T(hg,[[0,1.04,1.1,0,-.05],[.45,1.05,1.12,0,-.02],[.9,.9,.99,0,-.07],[1.22,.45,.56,0,-.1]],{n:8,dbl:1,cols:[hc],cap0:false})}}
   if(S.hair==='long')T(head,[[1.7,.98,.42,0,-.66],[.4,1.0,.42,0,-.78],[-.9,.92,.32,0,-.72]],{n:6,dbl:1,cols:[hc]});
   if(S.hair==='bun')sph(head,.48,hc,0,2.15,-.82);
   if(S.hair==='braids')[-1,1].forEach(s=>{T(head,[[1.0,.2,.2],[-.9,.13,.13]],{n:5,cols:[hc]},s*.98,0,.15);sph(head,.16,trim,s*.98,-.95,.15)});
-  if(S.hair==='mohawk')for(let k=0;k<5;k++){const a=-.4+k*.4;cone(head,.2,.75,hc,0,1.2+1.15*Math.cos(a),-1.12*Math.sin(a),3).rotation.x=-a}
+  if(S.hair==='mohawk'){if(heroic)skullCap(head,fem,hc,1.05,p=>Math.min(.22-Math.abs(p.x),HAIRLINE(p)));
+   const out=heroic?1.13:1;for(let k=0;k<5;k++){const a=-.4+k*.4;cone(head,.2,.75,hc,0,1.2+1.15*out*Math.cos(a),-1.12*out*Math.sin(a),3).rotation.x=-a}}
  }
  if(S.beard==='short'||S.beard==='long'){const r=[[1.0,.97,.45,0,.68],[.6,.9,.5,0,.62],[.2,.64,.45,0,.58],[-.15,.3,.3,0,.55]];if(S.beard==='long')r.splice(3,1,[-.4,.5,.4,0,.56],[-1.1,.3,.25,0,.5],[-1.6,.06,.06,0,.45]);if(heroic){ // start under the nose, follow how far this chin sticks out, and add a moustache
-  const {v}=RACE_PARTS['head.'+S.race+(fem?'.f':'')];let front=0;for(let i=0;i<v.length;i+=3)if(v[i+1]<65&&Math.abs(v[i])<10)front=Math.max(front,v[i+2]/100);
+  const {v}=RACE_PARTS['head.'+S.race+(fem?'.f':'')];let front=0;for(let i=0;i<v.length;i+=3)if(v[i+1]<65&&Math.abs(v[i])<10)front=Math.max(front,longer?longer([0,0,v[i+2]/100])[2]:v[i+2]/100);
   r[0]=[.58,.9,.4,0,.6];r[1]=[.4,.86,.46,0,.62];r.forEach(q=>q[4]+=Math.max(0,front-.96));
   [-1,1].forEach(s=>cone(head,.1,.55,hc,s*.25,.66,front+.04,4).rotation.z=s*1.9)}
  T(head,r,{n:8,cols:[hc]})}
@@ -255,17 +272,17 @@ export function buildHero(hero){
  if(S.neck==='scarf'){add(model,new THREE.TorusGeometry(.62,.28,5,9),trim,0,hipY+5.2,.05).rotation.x=Math.PI/2;box(model,.5,2,.16,trim,.5,hipY+4.2,1.12*dw*deep(4.2)).rotation.z=.18}
  if(S.neck==='amulet'){add(model,new THREE.TorusGeometry(.8,.06,4,12),MM(GOLD),0,hipY+4.75,.35*dw).rotation.x=Math.PI/2-.75;addGlow(add(model,new THREE.OctahedronGeometry(.3),glow(S.eye),0,hipY+3.9,1.18*dw*deep(3.9)),S.eye,1.6)}
  switch(S.hat){
-  case'horned':{const hg=grp(head,0,1.2,0);hg.rotation.x=-.5;T(hg,[[-.1,1.1,1.16,0,-.04],[.5,1.12,1.18],[1.0,.94,1.02,0,-.06],[1.35,.4,.48,0,-.08]],{n:8,metal:1,dbl:1,cols:[METAL],cap0:false});
+  case'horned':{if(heroic)skullCap(head,fem,{metal:METAL,dbl:1},1.12,HELMLINE);else{const hg=grp(head,0,1.2,0);hg.rotation.x=-.5;T(hg,[[-.1,1.1,1.16,0,-.04],[.5,1.12,1.18],[1.0,.94,1.02,0,-.06],[1.35,.4,.48,0,-.08]],{n:8,metal:1,dbl:1,cols:[METAL],cap0:false})}
    [-1,1].forEach(s=>{const g=grp(head,s*1.0,1.85,-.1);g.rotation.z=-s*1.1;cone(g,.3,1.1,'#efe2c4',0,.5,0,5);const g2=grp(g,0,.95,0);g2.rotation.z=s*.9;cone(g2,.17,.8,'#e2d0aa',0,.35,0,5)});break}
-  case'circlet':add(head,new THREE.TorusGeometry(1.04,.08,4,14),MM(GOLD),0,1.75).rotation.x=Math.PI/2;addGlow(sph(head,.15,glow(S.eye),0,1.75,1.1),S.eye,.7);break;
+  case'circlet':{const band=add(head,new THREE.TorusGeometry(1.04,.08,4,14),MM(GOLD),0,1.75);band.rotation.x=Math.PI/2;if(heroic)band.scale.setScalar(1.1)}addGlow(sph(head,.15,glow(S.eye),0,1.75,1.1),S.eye,.7);break;
   case'feather':{const k=sph(head,1.1,top,0,2.1,-.1,1.15,.38,1.15,8);k.rotation.z=-.18;const f=cone(head,.32,2.6,trim,-.95,2.9,-.4,4);f.rotation.set(-.6,0,.65);f.scale.z=.25;break}
   case'tophat':cyl(head,1.5,1.5,.14,'#1d161c',0,2.15,0,8);cyl(head,.88,.82,1.7,'#241b22',0,3.0,0,8);cyl(head,.87,.86,.3,trim,0,2.4,0,8);break;
-  case'bandana':{const hg=grp(head,0,1.25,0);hg.rotation.x=-.35;T(hg,[[.28,1.07,1.13,0,-.05],[.7,1.0,1.07,0,-.04],[1.2,.5,.6,0,-.1]],{n:8,dbl:1,cols:[top],cap0:false});[-.25,.25].forEach(x=>cone(head,.18,.9,top,x,1.35,-1.35,3).rotation.set(-2.3,0,x));break}
-  case'hood':{const hg=grp(head,0,1.2,0);hg.rotation.x=-.45;T(hg,[[0,1.12,1.18,0,-.1],[.5,1.14,1.2,0,-.03],[1.0,.95,1.05,0,-.1],[1.35,.3,.4,0,-.4]],{n:8,dbl:1,cols:[top],cap0:false});
+  case'bandana':{if(heroic)skullCap(head,fem,top,1.09,BANDLINE).material=DBL;else{const hg=grp(head,0,1.25,0);hg.rotation.x=-.35;T(hg,[[.28,1.07,1.13,0,-.05],[.7,1.0,1.07,0,-.04],[1.2,.5,.6,0,-.1]],{n:8,dbl:1,cols:[top],cap0:false})}[-.25,.25].forEach(x=>cone(head,.18,.9,top,x,1.35,-1.35,3).rotation.set(-2.3,0,x));break}
+  case'hood':{if(heroic)skullCap(head,fem,top,1.14,HOODLINE).material=DBL;else{const hg=grp(head,0,1.2,0);hg.rotation.x=-.45;T(hg,[[0,1.12,1.18,0,-.1],[.5,1.14,1.2,0,-.03],[1.0,.95,1.05,0,-.1],[1.35,.3,.4,0,-.4]],{n:8,dbl:1,cols:[top],cap0:false})}
    T(model,[[5.35,.6,.6],[4.85,1.85*w,1.06*dw],[4.1,1.98*w,1.1*dw]],{n:7,dbl:1,cols:[top],cap0:false,cap1:false},0,hipY,0);break}
   case'wizard':cyl(head,2.1,2.1,.12,top,0,2.2,0,8);cyl(head,.95,1.0,.3,trim,0,2.35,0,8);cone(head,1.0,3.2,top,0,3.9,-.25,6).rotation.x=-.25;break;
-  case'helm':{const hg=grp(head,0,1.2,0);hg.rotation.x=-.55;T(hg,[[-.3,1.08,1.14,0,-.04],[.4,1.1,1.16],[.9,.94,1.02,0,-.06],[1.28,.4,.48,0,-.08]],{n:8,metal:1,dbl:1,cols:[METAL],cap0:false});
-   box(head,.16,.75,.14,MM(METAL),0,1.15,1.16);for(let k=0;k<3;k++)cone(head,.2,.6,trim,0,2.5-k*.15,-.2-k*.4,3).rotation.x=-.6-k*.3;break}
+  case'helm':{if(heroic)skullCap(head,fem,{metal:METAL,dbl:1},1.12,HELMLINE);else{const hg=grp(head,0,1.2,0);hg.rotation.x=-.55;T(hg,[[-.3,1.08,1.14,0,-.04],[.4,1.1,1.16],[.9,.94,1.02,0,-.06],[1.28,.4,.48,0,-.08]],{n:8,metal:1,dbl:1,cols:[METAL],cap0:false})}
+   box(head,.16,.75,.14,MM(METAL),0,heroic?1.34:1.15,heroic?F[0]+.16:1.16);for(let k=0;k<3;k++)cone(head,.2,.6,trim,0,2.5-k*.15,-.2-k*.4,3).rotation.x=-.6-k*.3;break}
   case'crown':add(head,new THREE.CylinderGeometry(.82,.86,.38,7,1,true),{metal:GOLD,dbl:1},0,2.25,0);for(let i=0;i<5;i++){const a=i/5*Math.PI*2+Math.PI/2;cone(head,.12,.35,MM(GOLD),Math.cos(a)*.82,2.6,Math.sin(a)*.82,3)}addGlow(sph(head,.12,glow('#e5484d'),0,2.25,.88),'#e5484d',.8);break;
   case'cap':{const k=sph(head,1.05,top,0,2.15,-.05,1.1,.42,1.1,8);k.rotation.z=.2;cone(head,.1,1.6,trim,.8,2.7,-.3,3).rotation.z=-.6;break}
  }
@@ -321,12 +338,15 @@ export function applyPose(r,pose,t){const [A,B]=r.arms,[L0,L1]=r.legs;
  else if(pose==='facepalm'){toFace(free);r.neck.rotation.x=.35;tilt=.06}
  else if(pose==='jump'){const h=Math.sin(Math.PI*once(.9));r.arms.forEach(a=>a.sh.rotation.set(0,0,a.s*(.1+2.4*h)));r.legs.forEach(l=>{l.hip.rotation.x=-.4*h;l.knee.rotation.x=.8*h});y=h*3.5;cw=.3*h}
  else if(pose==='flex'){const k=ease(2.2),p=Math.sin(t*9)*.12;r.arms.forEach(a=>{a.sh.rotation.set(0,0,a.s*(.1+1.45*k));a.el.rotation.set(0,0,a.s*(1.6+p)*k)});r.neck.rotation.x=-.15*k;tilt=-.1*k}
+ else if(r.back&&(pose==='sit'||pose==='sleep')){ // a horse body rests on its belly with its legs folded under
+  r.legs.forEach(l=>{l.hip.rotation.set(-1.45,0,l.s*.22);l.knee.rotation.x=2.9});y=1.85-hipY;
+  if(pose==='sleep'){r.neck.rotation.set(.55,0,.3);r.arms.forEach(a=>{a.sh.rotation.set(-.35,0,a.s*.05);a.el.rotation.set(-.9,0,-a.s*.3)})}}
  else if(pose==='sit'){r.legs.forEach(l=>{l.hip.rotation.set(-1.5,0,l.s*.18);l.knee.rotation.x=.1});y=.9-hipY;z=-hipY*.35}
  else if(pose==='sleep'){tilt=-Math.PI/2;y=1.1;z=hipY*.9;r.arms.forEach(a=>a.sh.rotation.set(0,0,a.s*.25));r.neck.rotation.z=.3}
  else if(pose==='cry'){r.arms.forEach(toFace);r.neck.rotation.x=.4+Math.sin(t*14)*.04;tilt=.08;sway=Math.sin(t*14)*.025}
  else if(pose==='fart'){const k=Math.sin(Math.PI*Math.min(1,(t%1.4)/1.1));r.arms.forEach(a=>{a.sh.rotation.z+=a.s*.45*k});r.legs.forEach(l=>{l.hip.rotation.x=-.55*k;l.knee.rotation.x=1*k});r.neck.rotation.x=-.2*k;tilt=.25*k;y=-1*k}
  else{const w=Math.sin(t*1.6);A.sh.rotation.z+=-w*.02;B.sh.rotation.z+=w*.02}
- r.back?.forEach((b,i)=>{const l=r.legs[1-i];b.hip.rotation.copy(l.hip.rotation);b.knee.rotation.copy(l.knee.rotation)}); // diagonal pairs step together
+ r.back?.forEach((b,i)=>{const l=r.legs[1-i];b.hip.rotation.set(l.hip.rotation.x,l.hip.rotation.y,-l.hip.rotation.z);b.knee.rotation.copy(l.knee.rotation)}); // diagonal pairs step together, splayed to their own side
  return{y,z,cw,tilt,sway,spin}}
 
 // ---- minis for the table: a human about 1.15 squares tall ----
@@ -363,6 +383,13 @@ function template(hero) {
   all.forEach((o) => o.geometry.dispose());
   heroes.set(key, out);
   return out;
+}
+// A creator redraws on every slider step, so it frees the figure it replaces. The table keeps its figures.
+export function forgetMini(hero) {
+  const key = JSON.stringify(hero), m = heroes.get(key);
+  if (!m) return;
+  [m.still, ...m.nodes.map((n) => n.parts)].flat().forEach((g) => g?.dispose());
+  heroes.delete(key);
 }
 // looks: the [lit, glowing] materials. pose(null) shows the cheap still figure; pose(name, seconds) the jointed one.
 export function makeMini(hero, looks) {

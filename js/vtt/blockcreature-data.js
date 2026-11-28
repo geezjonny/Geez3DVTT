@@ -32,6 +32,9 @@ export const PRESETS = {
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
+export const startCount = (limbs) => (limbs === "spider" ? 8 : MONSTER_SLIDERS.count[2]);
+// New limbs bring their usual number, unless a different number was chosen.
+export const switchLimbs = (monster, limbs) => cleanCreature({ ...monster, limbs, count: monster.count === startCount(monster.limbs) ? startCount(limbs) : monster.count });
 // A monster code with every value checked. "octopus" is the first Squishy mini, saved before there was a creator.
 export function cleanCreature(code) {
   const c = code?.creature === "octopus" ? { ...PRESETS.Squishy, creature: "monster", name: "Squishy" } : code;
@@ -42,6 +45,15 @@ export function cleanCreature(code) {
     const v = Number(c[k] ?? start);
     out[k] = Number.isFinite(v) ? Math.min(hi, Math.max(lo, step === 1 ? Math.round(v) : v)) : start;
   }
+  if (c.count == null) out.count = startCount(out.limbs);
+  if (out.limbs === "legs" || out.limbs === "spider") out.count += out.count % 2; // legs come in pairs
   for (const [k, d] of Object.entries(MONSTER_COLORS)) out[k] = HEX.test(c[k]) ? c[k] : d;
   return out;
+}
+
+// Putting a monster on a token: the token takes the nearest D&D size and the figure keeps only the difference,
+// so it stands as big as it looked in the creator.
+export function fitToToken(monster) {
+  const size = [0.5, 0.75, 1, 2, 3].reduce((a, b) => (Math.abs(b - monster.size) < Math.abs(a - monster.size) ? b : a));
+  return { size, mini: { ...monster, size: monster.size / size } };
 }

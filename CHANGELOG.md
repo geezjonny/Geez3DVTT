@@ -2,6 +2,23 @@
 
 What changed in Geez3DVTT, newest first.
 
+## 2026-11-28
+
+### Models
+- **Hair, helms, hoods and bandanas fit the heroic heads**, with no skin showing through. Mohawks sit on the head.
+- **Centaurs lie down properly** to sit or sleep.
+- **Longer, lighter muzzles** for Dragonborn, Lizardfolk and Werewolves.
+- **Serpents have one continuous body**, and stripes on spiders, beasts and brutes wrap the body.
+
+### Hero and monster creators
+- **Your work stays:** both creators keep the current design through a reload, and have **Undo** (Ctrl+Z).
+- **Saving asks first** before replacing a creature of the same name, needs a name, and says when it worked or failed. A
+  removed creature can be put back.
+- **Race, class and body** now change only what you had not chosen yourself.
+- **Monster size:** putting a monster on a token sets the token's size, so the two no longer multiply.
+- **Spider legs start at eight**, and the leg count goes in pairs.
+- **Monster creator memory:** dragging sliders no longer uses more and more of it.
+
 ## 2026-11-27
 
 ### Token minis (optional)

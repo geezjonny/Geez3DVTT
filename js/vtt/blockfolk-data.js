@@ -65,3 +65,13 @@ export function cleanHero(c){
  for(const [k,list] of Object.entries(PARTS))n[k]=list.includes(c[k])?c[k]:(k==='legs'&&R.legs)||(k==='head'&&R.face)||list[0];
  for(const [k,[lo,hi]] of Object.entries(SLIDERS)){const v=Number(c[k]??1);n[k]=Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):1}
  return n}
+// what a new hero of this race, class and body starts with
+const startOf=({race,cls,sex})=>{const h=cleanHero({race,cls,sex});if(sex==='female')h.beard='none';return h};
+const FOLLOWS=['skin','hair','beard','legs','head','cape','top','bot','trim','style','main','off','hat'];
+// A new race, class or body only changes what was still at its starting value; anything chosen stays.
+export function switchHero(hero,key,value){
+ const next={...hero,[key]:value},was=startOf(hero),now=startOf(next);
+ for(const k of FOLLOWS)if(hero[k]===was[k])next[k]=now[k];
+ // a skin from the old race's swatches does not carry to a race without it; a custom colour does
+ if(key==='race'&&RACES[hero.race].skins.includes(hero.skin)&&!RACES[value].skins.includes(hero.skin))next.skin=now.skin;
+ return next}

@@ -73,7 +73,7 @@ textarea{width:100%;height:180px;font:13px ui-monospace,monospace;border-radius:
   <aside class="panel">
     <h1>Blockcreature</h1>
     <p class="lead">Faceted low-poly monsters. Start from a preset, then change anything. Each floor square is 5 ft. <a href="blockfolk.html" style="color:inherit">Make heroes instead</a>.</p>
-    <div class="row"><input type="text" id="name" maxlength="40" aria-label="Monster name" placeholder="Monster name"><button class="btn pri" id="rand">Roll a monster</button></div>
+    <div class="row"><input type="text" id="name" maxlength="40" aria-label="Monster name" placeholder="Monster name"><button class="btn pri" id="rand">Roll a monster</button><button class="btn" id="undo" disabled title="Ctrl+Z">Undo</button></div>
     <h2>Start from</h2><div class="chips" id="c-preset"></div>
     <div class="sec"><h2>Body</h2><div class="chips" id="c-body"></div><div class="slides"><label>Size <input type="range" data-s="size"></label><label>Bulk <input type="range" data-s="bulk"></label></div></div>
     <div class="sec"><h2>Head</h2><div class="chips" id="c-head"></div><h2>Mouth</h2><div class="chips" id="c-mouth"></div><div class="slides"><label>Head size <input type="range" data-s="headSize"></label><label>Eyes <input type="range" data-s="eyes"></label><label>Eye size <input type="range" data-s="eyeSize"></label></div></div>
@@ -96,12 +96,15 @@ window.addEventListener('error',e=>{const v=document.getElementById('view');if(!
 </script>
 <script type="module">
 import * as THREE from "three";
-import { MONSTER_PARTS, MONSTER_SLIDERS, MONSTER_COLORS, PRESETS, cleanCreature } from "./js/vtt/blockcreature-data.js";
-import { makeMini } from "./js/vtt/blockfolk.js";
+import { MONSTER_PARTS, MONSTER_SLIDERS, MONSTER_COLORS, PRESETS, cleanCreature, switchLimbs } from "./js/vtt/blockcreature-data.js";
+import { makeMini, forgetMini } from "./js/vtt/blockfolk.js";
+import { creatorStore, say, onUndoKey, NO_ROOM } from "./js/vtt/creator.js";
 import { EMOTES } from "./js/vtt/acts.js";
-const $=s=>document.querySelector(s),view=$('#view'),KEY='blockcreature-saved';
+const $=s=>document.querySelector(s),view=$('#view'),store=creatorStore('blockcreature-saved');
 const preset=n=>cleanCreature({...PRESETS[n],creature:'monster',name:n});
-let S=preset('Squishy'),mini=null,pose='idle',zoom=1,yaw=-.35,spin=false,drag=null;
+let S=preset('Squishy'),mini=null,shown=null,pose='idle',zoom=1,yaw=-.35,spin=false,drag=null;
+try{S=cleanCreature(store.draft())}catch(e){} // carry on where the last visit stopped
+const past=store.history(S);
 
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));view.prepend(renderer.domElement);
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,1,.1,200),root=new THREE.Group();scene.add(root);
@@ -110,8 +113,8 @@ const grid=new THREE.GridHelper(7,7,0xa8a4ae,0xc4c0ca);scene.add(grid);
 const looks=[new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide}),new THREE.MeshBasicMaterial({vertexColors:true})];
 
 function build(){
- if(mini)root.remove(mini.group);
- mini=makeMini(cleanCreature(S),looks);root.add(mini.group);frame()}
+ if(mini){root.remove(mini.group);mini.group.traverse(o=>{if(o.isSprite)o.material.dispose()});forgetMini(shown)}
+ shown=cleanCreature(S);mini=makeMini(shown,looks);root.add(mini.group);frame()}
 function frame(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
  const H=Math.max(mini?.height||1,.9);let d=Math.max(H*2.9,3.4)/zoom;if(cam.aspect<.9)d*=.9/cam.aspect;cam.position.set(0,H*.5+d*.3,d);cam.lookAt(0,H*.45,0)}
 new ResizeObserver(frame).observe(view);
@@ -138,38 +141,43 @@ function renderUI(){
  $('#c-preset').innerHTML=Object.keys(PRESETS).map(n=>chip(n,false,n)).join('');
  for(const [k,list] of Object.entries(MONSTER_PARTS))$('#c-'+k).innerHTML=list.map(v=>chip(v,v===S[k],cap1(v))).join('');
  for(const k of Object.keys(MONSTER_COLORS))$('#k-'+k).value=S[k];
- document.querySelectorAll('[data-s]').forEach(r=>{const k=r.dataset.s,[lo,hi,,step]=MONSTER_SLIDERS[k];r.min=lo;r.max=hi;r.step=step;r.value=S[k]});
+ document.querySelectorAll('[data-s]').forEach(r=>{const k=r.dataset.s,[lo,hi,,step]=MONSTER_SLIDERS[k];r.min=lo;r.max=hi;r.step=k==='count'&&(S.limbs==='legs'||S.limbs==='spider')?2:step;r.value=S[k]});
  $('#name').value=S.name;$('#nm').textContent=S.name||'Unnamed monster';$('#sub').textContent=`${cap1(S.body)} · about ${Math.max(1,Math.round(mini.height/1.15*5.7*2)/2)} ft tall`}
 const update=()=>{build();renderUI()};
-$('#c-preset').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S=preset(b.dataset.v);update()}});
-for(const k of Object.keys(MONSTER_PARTS))$('#c-'+k).addEventListener('click',e=>{const b=e.target.closest('button');if(b){S[k]=b.dataset.v;update()}});
+const commit=()=>{if(!past.commit(S))say(NO_ROOM);$('#undo').disabled=!past.length};
+const change=()=>{update();commit()};
+const undo=()=>{const before=past.undo(S);if(before){S=before;update()}$('#undo').disabled=!past.length};
+$('#undo').onclick=undo;onUndoKey(undo);addEventListener('pagehide',commit);
+$('#c-preset').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S=preset(b.dataset.v);change()}});
+for(const k of Object.keys(MONSTER_PARTS))$('#c-'+k).addEventListener('click',e=>{const b=e.target.closest('button');if(b){if(k==='limbs')S=switchLimbs(S,b.dataset.v);else S[k]=b.dataset.v;change()}});
 let pend=0;const redraw=()=>{if(!pend)pend=requestAnimationFrame(()=>{pend=0;update()})};
 for(const k of Object.keys(MONSTER_COLORS))$('#k-'+k).addEventListener('input',e=>{S[k]=e.target.value;redraw()});
 document.querySelectorAll('[data-s]').forEach(r=>r.addEventListener('input',()=>{S[r.dataset.s]=Number(r.value);redraw()}));
 $('#name').addEventListener('input',e=>{S.name=e.target.value;$('#nm').textContent=S.name||'Unnamed monster'});
+document.querySelectorAll('.panel input').forEach(i=>i.addEventListener('change',commit)); // one undo step per finished drag or edit
 const pick=a=>a[Math.random()*a.length|0],hex=()=>'#'+new THREE.Color().setHSL(Math.random(),.35+Math.random()*.4,.28+Math.random()*.3).getHexString();
 $('#rand').onclick=()=>{const c={creature:'monster',name:pick(['Grub','Maw','Skit','Gloom','Fang','Murk','Bog','Zil'])+pick(['ling','jaw','tooth','back','eye','spawn']),skin:hex(),accent:hex(),glow:'#'+new THREE.Color().setHSL(Math.random(),.9,.6).getHexString()};
  for(const [k,list] of Object.entries(MONSTER_PARTS))c[k]=pick(list);
  for(const [k,[lo,hi,start,step]] of Object.entries(MONSTER_SLIDERS))c[k]=step===1?lo+Math.floor(Math.random()*(hi-lo+1)):start*(.8+Math.random()*.4);
- S=cleanCreature(c);update()};
+ if(c.limbs==='spider')c.count=8;S=cleanCreature(c);change()};
 
-let saved=[];try{saved=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(saved))saved=[]}catch(e){saved=[]}
-const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}};
-function renderSaved(){const el=$('#saved');el.textContent='';
+function renderSaved(){const el=$('#saved'),saved=store.list();el.textContent='';
  if(!saved.length){el.innerHTML='<p class="empty">Saved monsters appear here, in this browser.</p>';return}
- saved.forEach((c,i)=>{const row=document.createElement('div');row.className='mem';const b=document.createElement('button');b.className='memb';
+ saved.forEach(c=>{const row=document.createElement('div');row.className='mem';const b=document.createElement('button');b.className='memb';
   const dot=document.createElement('span');dot.className='dot';dot.style.background=/^#[0-9a-f]{6}$/i.test(c?.skin)?c.skin:'#888';
-  const t=document.createElement('span');t.textContent=c?.name||'Unnamed';b.append(dot,t);b.onclick=()=>{try{S=cleanCreature(c);update()}catch(e){}};
+  const t=document.createElement('span');t.textContent=c?.name||'Unnamed';b.append(dot,t);b.onclick=()=>{try{S=cleanCreature(c);change()}catch(e){say('That saved monster could not be read.')}};
   const x=document.createElement('button');x.className='x';x.textContent='×';x.setAttribute('aria-label','Remove '+(c?.name||'monster'));
-  x.onclick=()=>{saved.splice(i,1);keep();renderSaved()};row.append(b,x);el.append(row)})}
-$('#save').onclick=()=>{const i=saved.findIndex(c=>c.name&&c.name===S.name);if(i>=0)saved[i]={...S};else saved.push({...S});keep();renderSaved()};
+  x.onclick=()=>{const back=store.remove(c);renderSaved();if(back)say(`Removed ${c.name||'monster'}.`,'Undo',()=>{if(!back())say(NO_ROOM);renderSaved()})};row.append(b,x);el.append(row)})}
+$('#save').onclick=()=>{const r=store.save(S,n=>confirm(`Replace the saved "${n}"?`));renderSaved();
+ say({saved:`Saved ${S.name}.`,noname:'Give it a name first, then save.',kept:'Not saved. Change the name to keep both.',failed:NO_ROOM}[r]);if(r==='noname')$('#name').focus()};
+addEventListener('storage',renderSaved);
 
 const modal=$('#modal'),mx=$('#mx');
 function openM(title,desc,text,load){$('#mt').textContent=title;$('#md').textContent=desc;mx.value=text;$('#mload').hidden=!load;$('#mcopy').hidden=load;$('#mcopy').textContent='Copy';modal.hidden=false;(load?mx:$('#mclose')).focus()}
 $('#mclose').onclick=()=>modal.hidden=true;modal.addEventListener('click',e=>{if(e.target===modal)modal.hidden=true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.hidden=true});
 $('#mcopy').onclick=e=>{const b=e.currentTarget;navigator.clipboard.writeText(mx.value).then(()=>b.textContent='Copied').catch(()=>{mx.select();b.textContent='Selected, copy manually'})};
-$('#mload').onclick=()=>{try{S=cleanCreature(JSON.parse(mx.value));update();modal.hidden=true}catch(e){$('#md').textContent=e.message||'That is not a monster code.'}};
+$('#mload').onclick=()=>{try{S=cleanCreature(JSON.parse(mx.value));change();modal.hidden=true}catch(e){$('#md').textContent=e.message||'That is not a monster code.'}};
 $('#cjson').onclick=()=>openM('Monster code','Keep this to rebuild the monster later with Load code, or paste it on a token.',JSON.stringify(S),false);
 $('#ljson').onclick=()=>openM('Load a monster','Paste a monster code below.','',true);
 

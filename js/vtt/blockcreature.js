@@ -13,6 +13,26 @@ function eyeSpots(n) {
   return [...pair(0.35, -0.12, 1.12), ...pair(0.73, 0.32, 0.82), ...pair(0.26, 0.5, 0.75), ...(n === 7 ? [[0, 0.8, 0.6]] : n === 8 ? pair(0.66, -0.25, 0.6) : [])];
 }
 
+// The part of a mesh where every keep(point) is zero or more, cut cleanly along that line.
+export function clipped(geometry, ...keeps) {
+  let from = (geometry.index ? geometry.toNonIndexed() : geometry).attributes.position;
+  let points = Array.from({ length: from.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(from, i));
+  for (const keep of keeps) {
+    const out = [];
+    for (let i = 0; i < points.length; i += 3) {
+      const corners = [];
+      for (let k = 0; k < 3; k++) {
+        const a = points[i + k], b = points[i + (k + 1) % 3], u = keep(a), v = keep(b);
+        if (u >= 0) corners.push(a);
+        if ((u >= 0) !== (v >= 0)) corners.push(a.clone().lerp(b, u / (u - v)));
+      }
+      for (let k = 2; k < corners.length; k++) out.push(corners[0], corners[k - 1], corners[k]);
+    }
+    points = out;
+  }
+  return new THREE.BufferGeometry().setFromPoints(points.map((p) => p.clone()));
+}
+
 export function buildCreature(c, kit) {
   const { grp, sph, cyl, cone, box, add, T, glow, shade, random, MM, GOLD } = kit;
   const rnd = random(29), model = new THREE.Group(), limbs = [];
@@ -48,13 +68,35 @@ export function buildCreature(c, kit) {
     shell([[0, 2.0, 1.7], [1.6, 2.6, 2.3, 0, 0.3], [4.2, 3.9, 2.8, 0, 0.1], [6.2, 4.1, 2.6, 0, -0.2], [7.6, 1.6, 1.4]], 8, [accent, skin, skin, skin]);
     B = { rx: 3.9 * k, rz: 2.6 * k, top: 7.6, mid: 3.6, headAt: [0, 8.6, 1.4], rear: [1, -2.2 * k], back: [[7.2, -2 * k], [5.8, -2.8 * k], [4, -2.8 * k], [2.2, -2.4 * k]] };
   } else if (c.body === "serpent") {
-    const path = Array.from({ length: 30 }, (_, i) => { const t = i / 29; if (t < 0.7) { const a = t / 0.7 * Math.PI * 3 - Math.PI * 2.4, r = 4.6 - t * 3; return [Math.cos(a) * r, 0.5 + t * 2.6, Math.sin(a) * r, 0.5 + t * 1.8]; } const u = (t - 0.7) / 0.3; return [Math.cos(Math.PI * 0.6) * 2.5 * (1 - u), 2.3 + u * 6.2, Math.sin(Math.PI * 0.6) * 2.5 * (1 - u) + u * 1.2, 1.8 - u * 0.4]; });
-    path.forEach(([x, y, z, r], i) => sph(body, r * k, i % 3 ? skin : c.markings === "stripes" ? accent : dark, x, y, z, 1, 1, 1, 8));
+    const path = Array.from({ length: 40 }, (_, i) => { const t = i / 39; if (t < 0.7) { const a = t / 0.7 * Math.PI * 3 - Math.PI * 2.4, r = 4.6 - t * 3; return [Math.cos(a) * r, 0.5 + t * 2.6, Math.sin(a) * r, 0.5 + t * 1.8]; } const u = (t - 0.7) / 0.3; return [Math.cos(Math.PI * 0.6) * 2.5 * (1 - u), 2.3 + u * 6.2, Math.sin(Math.PI * 0.6) * 2.5 * (1 - u) + u * 1.2, 1.8 - u * 0.4]; });
+    // one continuous body: a ring around each point of the path, joined band by band
+    const mids = path.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    let side = null;
+    const rings = path.map(([, , , r], i) => {
+      const ahead = mids[Math.min(i + 1, mids.length - 1)].clone().sub(mids[Math.max(i - 1, 0)]).normalize();
+      side ||= new THREE.Vector3(0, 1, 0).cross(ahead);
+      side.addScaledVector(ahead, -side.dot(ahead)).normalize(); // carried along, so the body never twists
+      const top = ahead.clone().cross(side);
+      return Array.from({ length: 8 }, (_, j) => { const a = j / 8 * Math.PI * 2; return mids[i].clone().addScaledVector(side, Math.cos(a) * r * k).addScaledVector(top, Math.sin(a) * r * k); });
+    });
+    for (let i = 0; i + 1 < rings.length; i++) {
+      const hide = [], belly = [], rising = mids[i + 1].y - mids[i].y > 0.6 * mids[i + 1].distanceTo(mids[i]);
+      const under = new THREE.Vector3(0, rising ? 0 : -1, rising ? 1 : 0);
+      for (let j = 0; j < 8; j++) {
+        const a = rings[i][j], b = rings[i][(j + 1) % 8], d = rings[i + 1][j], e = rings[i + 1][(j + 1) % 8];
+        const out = a.clone().add(b).add(d).add(e).multiplyScalar(0.25).sub(mids[i].clone().add(mids[i + 1]).multiplyScalar(0.5)).normalize();
+        (out.dot(under) > 0.75 ? belly : hide).push(a, b, e, a, e, d);
+      }
+      for (const [points, hex] of [[hide, i % 5 ? skin : c.markings === "stripes" ? accent : dark], [belly, pale]]) if (points.length) add(body, new THREE.BufferGeometry().setFromPoints(points), hex);
+    }
+    for (const i of [0, path.length - 1]) sph(body, path[i][3] * k, skin, ...path[i].slice(0, 3), 1, 1, 1, 8);
     B = { rx: 4.8 * k, rz: 4.8 * k, top: 8.5, mid: 3, headAt: [0, 9.6, 1.8], rear: [0.6, -4], back: [[8, -0.4], [6.2, -0.2], [4.4, -0.4], [3, -1.6]] };
   } else { // bug
     sph(body, 3.5, skin, 0, 3.4, -3.2, k, 0.85, 1.15, 8); sph(body, 2.1, dark, 0, 2.7, 1.2, k, 0.9, 1, 8);
     B = { rx: 3.2 * k, rz: 5.5, top: 6.4, mid: 2.8, headAt: [0, 3.2, 4.1], rear: [3, -6.8], back: [[5.6, -5.6], [6.4, -3.6], [5.8, -1.4], [4.4, 1]] };
   }
+
+  const trunk = body.children.slice(); // the body itself, before anything is stuck on it
 
   // ---- head and face
   const ownHead = !!B.front && c.head === "auto"; // squid, orb and blob wear their face on the body
@@ -220,7 +262,17 @@ export function buildCreature(c, kit) {
   }
   if (c.markings === "stripes" && c.body !== "serpent") {
     if (onSkin) for (const t of [0.22, 0.42, 0.7]) { const y = B.top * t + 0.3, f = B.front, w = Math.sqrt(Math.max(0.15, 1 - ((y - f.y) / (c.body === "squid" ? 6.2 : f.ry)) ** 2)); const ring = add(body, new THREE.TorusGeometry(1, 0.07, 3, 14, Math.PI * 1.1), accent, 0, y, c.body === "squid" ? -Math.max(0, y - 3) * 0.42 : 0); ring.rotation.set(-Math.PI / 2, 0, Math.PI * 0.95); ring.scale.set(B.rx * w, B.rz * w, 3); }
-    else B.back.forEach(([y, z]) => box(body, B.rx * 1.3, 0.35, 0.7, accent, 0, y - 0.25, z));
+    else { // slices of the body lifted a hair: level rings round an upright one, saddles across a lying one
+      const upright = c.body === "brute", axis = upright ? "y" : "z", mid = upright ? 0 : B.mid;
+      for (const mesh of trunk) {
+        mesh.updateMatrix();
+        const shape = mesh.geometry.clone().applyMatrix4(mesh.matrix);
+        for (const [y, z] of B.back) {
+          const at = upright ? y : z, band = clipped(shape, (p) => p[axis] - at + 0.35, (p) => at + 0.35 - p[axis], upright ? (p) => 0.8 - p.z : (p) => p.y - mid);
+          if (band.attributes.position.count) add(body, band.translate(0, -mid, 0).scale(1.03, upright ? 1 : 1.03, upright ? 1.03 : 1).translate(0, mid, 0), accent);
+        }
+      }
+    }
   }
 
   const height = lift + (ownHead ? B.top : Math.max(B.top, B.headAt[1] + 2.2 * c.headSize)) + (c.horns === "none" ? 0 : 2) + (c.tail === "stinger" ? 1.5 : 0);
