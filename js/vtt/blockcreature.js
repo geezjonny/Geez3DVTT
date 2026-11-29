@@ -2,8 +2,10 @@
 // merges the result into a mini). Units match the heroes: a human is about 18 tall. +z is the front.
 import * as THREE from "three";
 import { MONSTER_PARTS } from "./monsterparts-data.js";
+import { PARTS as SPHINX } from "./sphinxparts-data.js";
 
 const BONE = "#e8dfc8", DARK = "#160d14";
+const at = (name) => SPHINX[name].at.map((n) => n / 100); // a sphinx part's joint in the assembled creature
 
 // Eyes on the face, as fractions of its radius: [x, y, size]
 function eyeSpots(n) {
@@ -45,8 +47,20 @@ export function buildCreature(c, kit) {
     m.position.copy(from).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return m;
   };
 
-  const floating = c.float === "yes", legged = c.limbs === "legs" || c.limbs === "spider";
-  const stand = c.limbs === "legs" ? 4.6 * ll : c.limbs === "spider" ? 3 * ll : c.limbs === "tentacles" ? 2.2 * ll : 0;
+  // a Blockbench part (art/sphinx.bbmodel) hung on its joint: sized by s, moved by [x, y, z]
+  const colors = { skin, accent, dark: shade(skin, -0.45), pale: shade(skin, 0.4), glow: glow(c.glow), bone: BONE, gold: GOLD };
+  const piece = (parent, name, s = [1, 1, 1], offset = []) => {
+    const { v, f } = SPHINX[name];
+    for (const [slot, ids] of Object.entries(f)) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(ids.flatMap((i) => s.map((by, axis) => v[i * 3 + axis] * by / 100)), 3));
+      g.computeVertexNormals(); // glowing slots too: merging with other glowing meshes needs the same attributes
+      add(parent, g, colors[slot], ...offset);
+    }
+  };
+
+  const floating = c.float === "yes", paws = c.limbs === "paws", legged = paws || c.limbs === "legs" || c.limbs === "spider";
+  const stand = c.limbs === "legs" || paws ? 4.6 * ll : c.limbs === "spider" ? 3 * ll : c.limbs === "tentacles" ? 2.2 * ll : 0;
   const lift = stand + (floating ? (c.limbs === "tentacles" ? 1.2 : 3) : 0);
   const body = grp(model, 0, lift, 0);
 
@@ -65,6 +79,11 @@ export function buildCreature(c, kit) {
   } else if (c.body === "beast") {
     T(body, [[-5.2, 1.0, 1.1, 0, 2.6], [-4, 2.3, 2.4, 0, 2.7], [-1, 2.1, 2.0, 0, 2.6], [2, 2.8, 2.9, 0, 3.0], [4.2, 1.6, 1.8, 0, 3.4]].map(([z, x, y, ox, oy]) => [z, x * k, y * k, ox, oy]), { n: 8, axis: "z", cols: [skin, skin, skin, pale] });
     B = { rx: 2.6 * k, rz: 5 * k, top: 3 + 2.8 * k, mid: 2.8, headAt: [0, 5.6, 5.4], rear: [3.1, -5], back: [[2.9 + 2 * k, -3.6], [2.6 + 2 * k, -1.4], [3 + 2.5 * k, 0.8], [3 + 2.7 * k, 2.6]] };
+  } else if (c.body === "lion") {
+    const oy = at("body")[1], y = (n) => oy - 4.6 + (n - oy) * k; // modelled standing 4.6 off the ground; bulk grows it round its spine
+    piece(body, "body", [k, k, 1], [0, y(oy), 0]);
+    const [, hy, hz] = at("head"), [, ty, tz] = at("tail");
+    B = { rx: 3.3 * k, rz: 5.6, top: y(9.8), mid: y(oy), headAt: [0, y(hy), hz], rear: [y(ty), tz], back: [[y(8.95), -3.2], [y(8.2), -1], [y(8.7), 0.8], [y(9.5), 2.8]] };
   } else if (c.body === "brute") {
     shell([[0, 2.0, 1.7], [1.6, 2.6, 2.3, 0, 0.3], [4.2, 3.9, 2.8, 0, 0.1], [6.2, 4.1, 2.6, 0, -0.2], [7.6, 1.6, 1.4]], 8, [accent, skin, skin, skin]);
     B = { rx: 3.9 * k, rz: 2.6 * k, top: 7.6, mid: 3.6, headAt: [0, 8.6, 1.4], rear: [1, -2.2 * k], back: [[7.2, -2 * k], [5.8, -2.8 * k], [4, -2.8 * k], [2.2, -2.4 * k]] };
@@ -115,7 +134,13 @@ export function buildCreature(c, kit) {
     head = joint(model, "head", hx, lift + hy, hz);
     const kind = c.head;
     if (kind === "skull") { sph(head, r, BONE, 0, 0, 0, 1, 1, 1, 8); box(head, r * 1.1, r * 0.55, r * 0.8, shade(BONE, -0.08), 0, -r * 0.85, r * 0.35); }
-    else if (!dragon) sph(head, r, skin, 0, 0, 0, 1, 0.92, 1, 8);
+    else if (!dragon && kind !== "pharaoh") sph(head, r, skin, 0, 0, 0, 1, 0.92, 1, 8);
+    if (kind === "pharaoh") {
+      const hs = c.headSize, origin = at("head");
+      piece(head, "head", [hs, hs, hs]);
+      // shortcut: a modelled face has its two eyes or none; model more eye parts if a head needs more
+      if (c.eyes) for (const name of ["eye.r", "eye.l"]) piece(grp(head, ...at(name).map((n, i) => (n - origin[i]) * hs)), name, Array(3).fill(hs * c.eyeSize));
+    }
     if (kind === "beast") {
       T(head, [[r * 0.4, r * 0.72, r * 0.5, 0, -r * 0.3], [r * 1.2, r * 0.52, r * 0.38, 0, -r * 0.38], [r * 1.65, r * 0.3, r * 0.24, 0, -r * 0.4]], { n: 6, axis: "z", cols: [skin, pale] });
       sph(head, r * 0.17, DARK, 0, -r * 0.24, r * 1.68);
@@ -145,9 +170,10 @@ export function buildCreature(c, kit) {
     }
     if (kind === "bird") cone(head, r * 0.5, r * 1.4, "#e8a83a", 0, -r * 0.3, r * 1.35, 4).rotation.x = Math.PI / 2 + 0.2;
     F = { y: 0, z: 0, rx: r, ry: r, rz: r }; headTop = [0, r * 0.75, 0];
+    if (kind === "pharaoh") { F = { y: 0, z: 0, rx: r * 0.72, ry: r * 0.9, rz: r * 0.76 }; headTop = [0, r, 0]; }
   }
   const faceZ = (x, y) => F.z + F.rz * Math.sqrt(Math.max(0.05, 1 - (x / F.rx) ** 2 - ((y - F.y) / F.ry) ** 2));
-  if (c.eyes && !dragon) for (const [fx, fy, size] of eyeSpots(c.eyes)) {
+  if (c.eyes && !dragon && c.head !== "pharaoh") for (const [fx, fy, size] of eyeSpots(c.eyes)) {
     const muzzle = !ownHead && c.head !== "auto" && c.head !== "skull";
     const r = F.rx * 0.24 * size * c.eyeSize * (c.eyes > 5 ? 1.18 : 1) * (ownHead ? 1 : 1.05), x = fx * F.rx * 0.88, y = F.y + (fy + (muzzle ? 0.22 : 0)) * F.ry * 0.82;
     const eye = grp(head, x, y, faceZ(x, y) - r * 0.28); eye.rotation.set(-Math.max(0, fy) * 0.35, Math.asin(Math.max(-1, Math.min(1, x / F.rx))), 0);
@@ -197,10 +223,11 @@ export function buildCreature(c, kit) {
   // ---- back
   if (c.back === "spines") B.back.forEach(([y, z], i) => cone(body, 0.55, 2.2 - i * 0.2, accent, 0, y + 0.55, z + 0.2, 4).rotation.x = z < 0 && c.body !== "beast" && c.body !== "bug" ? -1 : -0.25);
   if (c.back === "fins") for (const s of [-1, 1]) { const f = cone(body, 1.5, 3.4, pale, s * B.rx * 0.72, B.top * 0.78, c.body === "squid" ? -1.7 : -0.8, 3); f.scale.set(1, 1, 0.22); f.rotation.z = -s * 0.75; }
-  if (c.back === "batwings" || c.back === "featherwings") for (const s of [-1, 1]) {
+  if (["batwings", "featherwings", "eaglewings"].includes(c.back)) for (const s of [-1, 1]) {
     const [y, z] = B.back[2], wing = joint(model, "wing", s * B.rx * 0.45, lift + y, c.body === "beast" ? 0.6 : c.body === "bug" ? -0.5 : z + 0.4, s);
     const span = Math.max(0.8, B.rx / 3);
-    if (c.back === "batwings") { // one scalloped membrane stretched over the finger bones
+    if (c.back === "eaglewings") piece(wing, s < 0 ? "wing.r" : "wing.l", Array(3).fill(Math.max(0.8, B.rx / 3.3)));
+    else if (c.back === "batwings") { // one scalloped membrane stretched over the finger bones
       const p = (x, y, z) => [s * x * span, y * span, z];
       const root = p(0, 0, 0), elbow = p(3.2, 3.6, -0.7), wrist = p(6, 5.4, -1.2), tips = [p(11, 2.6, -2.6), p(8.2, -1.2, -2.2), p(4.6, -2.4, -1.5)];
       const edge = [wrist, tips[0], p(8, 1.5, -2), tips[1], p(5.6, 0.1, -1.6), tips[2], p(2.2, -0.9, -0.9), p(0.3, -2.2, -0.3), root];
@@ -216,7 +243,8 @@ export function buildCreature(c, kit) {
   }
 
   // ---- tail
-  if (c.tail !== "none") {
+  if (c.tail === "lion") piece(joint(model, "tail", 0, lift + B.rear[0], B.rear[1]), "tail", [k, ll, ll]);
+  else if (c.tail !== "none") {
     const [y, z] = B.rear, root = joint(model, "tail", 0, lift + y, z);
     const sting = c.tail === "stinger", n = 7, pts = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return sting ? [0, Math.sin(t * Math.PI * 0.85) * 7 * ll, -Math.sin(t * Math.PI * 1.15) * 5 * ll] : [0, -Math.min(y + lift - 0.5, 3) * Math.sin(t * Math.PI * 0.7), -t * 9 * ll]; });
     for (let i = 0; i < n; i++) rod(root, pts[i], pts[i + 1], 1.25 * k * (1 - i / (n + 1)), 1.25 * k * (1 - (i + 1) / (n + 1)), i % 2 && c.markings === "stripes" ? accent : skin);
@@ -238,12 +266,16 @@ export function buildCreature(c, kit) {
     }
   }
   if (legged) {
-    const pairs = Math.ceil(c.count / 2), long = c.body === "beast" || c.body === "bug" ? 7 : 3;
+    const pairs = Math.ceil(c.count / 2), long = c.body === "beast" || c.body === "bug" ? 7 : c.body === "lion" ? 6.8 : 3;
     for (let i = 0; i < pairs; i++) for (const s of [-1, 1]) {
       const spread = pairs === 1 ? 0 : i / (pairs - 1) - 0.5, z = spread * long, hipY = lift + 1.2;
-      const g = joint(model, "leg", s * B.rx * (c.limbs === "spider" ? 0.6 : 0.62), hipY, pairs === 1 && c.body === "beast" ? -2 : z, s, (i + (s > 0 ? 0 : 1)) % 2 * Math.PI);
+      const paw = spread > 0 ? "paw.front" : "paw.rear";
+      const g = joint(model, "leg", s * (paws && c.body === "lion" ? at(paw)[0] * k : B.rx * (c.limbs === "spider" ? 0.6 : 0.62)), hipY, pairs === 1 && c.body === "beast" ? -2 : z, s, (i + (s > 0 ? 0 : 1)) % 2 * Math.PI);
       const ground = -(hipY - (floating ? lift - stand : 0));
-      if (c.limbs === "spider") {
+      if (paws) { // stretched from the hip so the foot always reaches the ground
+        const t = k * Math.min(1.3, Math.sqrt(4 / c.count));
+        piece(g, paw, [t, -ground / at(paw)[1], t]);
+      } else if (c.limbs === "spider") {
         const knee = [s * 3.4 * ll, 2.6 * ll, spread * 3.6], foot = [s * 6.2 * ll, ground, spread * 7.5];
         rod(g, [0, 0, 0], knee, 0.55 * k, 0.35 * k, skin); sph(g, 0.45 * k, accent, ...knee); rod(g, knee, foot, 0.35 * k, 0.08, dark);
       } else {

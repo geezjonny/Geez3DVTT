@@ -2,6 +2,17 @@
 
 ## 2026-11-28
 
+### Done (later: sphinx, a whole creature cut into pieces)
+- **Sphinx** preset in `blockcreature.html`, plus pieces that mix with other monsters: **Lion** body and tail,
+  **Pharaoh** head, **Lion paws**, **Eagle wings**.
+- Method: model the whole creature in `art/sphinx.bbmodel`, one mesh per piece (`part:<name>`, origin = joint,
+  `ref:` meshes only for viewing), then
+  `node tools/blockbench-parts.cjs art/sphinx.bbmodel js/vtt/sphinxparts-data.js --creature`.
+- Tests pass (106 in `js/vtt/test`); body, legs, head and markings combinations all build. Sphinx is 1,518
+  triangles. Checked as test renders; live table, frame rates, sliders and import/export not checked.
+- **Left:** wings look thin from an exact side view; pharaoh face has two eyes or none; head with eyes is 428
+  triangles (dragon head limit was 400).
+
 ### Done (later: design files and dragon head)
 - **Both creators:** **Export JSON** / **Import JSON** save and reload a design (64 KB limit, Undo works). `README.md`
   shows how another three.js game builds a mini from the file and which files to copy.

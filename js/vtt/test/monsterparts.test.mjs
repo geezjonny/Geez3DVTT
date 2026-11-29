@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { MONSTER_PARTS } from "../monsterparts-data.js";
+import { PARTS as SPHINX } from "../sphinxparts-data.js";
 
 const root = new URL("../../../", import.meta.url);
 
@@ -33,10 +34,18 @@ test("the editable dragon has finite, nondegenerate triangles and named colour s
   assert.equal(triangles, 140);
 });
 
+test("the sphinx has every part the builder asks for, each with a joint and whole triangles", () => {
+  assert.deepEqual(Object.keys(SPHINX).sort(), ["body", "eye.l", "eye.r", "head", "paw.front", "paw.rear", "tail", "wing.l", "wing.r"]);
+  for (const [name, { at, v, f }] of Object.entries(SPHINX)) {
+    assert.ok(at.length === 3 && [...at, ...v].every(Number.isFinite), name);
+    for (const ids of Object.values(f)) assert.ok(ids.length % 3 === 0 && ids.every((i) => Number.isInteger(v[i * 3 + 2])), name);
+  }
+});
+
 test("the shared converter reproduces both data files byte for byte", () => {
   const dir = mkdtempSync(join(tmpdir(), "geez-heads-"));
   try {
-    for (const [source, data, args] of [["race_heads", "raceparts", []], ["monster_heads", "monsterparts", ["--monster"]]]) {
+    for (const [source, data, args] of [["race_heads", "raceparts", []], ["monster_heads", "monsterparts", ["--monster"]], ["sphinx", "sphinxparts", ["--creature"]]]) {
       const out = join(dir, data + ".js");
       execFileSync(process.execPath, ["tools/blockbench-parts.cjs", `art/${source}.bbmodel`, out, ...args], { cwd: fileURLToPath(root) });
       // Git on Windows may check the data file out with CRLF

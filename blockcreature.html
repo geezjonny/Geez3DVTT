@@ -131,7 +131,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(e.deltaY>0?.92:1.08)}
 $('#zin').onclick=()=>setZoom(1.15);$('#zout').onclick=()=>setZoom(.87);
 $('#spin').onclick=e=>{spin=!spin;e.currentTarget.classList.toggle('on',spin)};
 
-const NAMES={batwings:'Bat wings',featherwings:'Feather wings',spider:'Spider legs',maw:'Maw of teeth',orb:'Ball',auto:'Plain'};
+const NAMES={batwings:'Bat wings',featherwings:'Feather wings',spider:'Spider legs',maw:'Maw of teeth',orb:'Ball',auto:'Plain',eaglewings:'Eagle wings',paws:'Lion paws'};
 const cap1=v=>NAMES[v]||v[0].toUpperCase()+v.slice(1);
 const POSES=['idle','walk','attack','hurt',...EMOTES.map(e=>e[1])];
 const renderPoses=()=>{$('#poses').innerHTML=POSES.map(p=>`<button data-v="${p}" class="${p===pose?'on':''}">${cap1(p)}</button>`).join('')};
@@ -141,7 +141,7 @@ function renderUI(){
  $('#c-preset').innerHTML=Object.keys(PRESETS).map(n=>chip(n,false,n)).join('');
  for(const [k,list] of Object.entries(MONSTER_PARTS))$('#c-'+k).innerHTML=list.map(v=>chip(v,v===S[k],cap1(v))).join('');
  for(const k of Object.keys(MONSTER_COLORS))$('#k-'+k).value=S[k];
- document.querySelectorAll('[data-s]').forEach(r=>{const k=r.dataset.s,[lo,hi,,step]=MONSTER_SLIDERS[k];r.min=lo;r.max=hi;r.step=k==='count'&&(S.limbs==='legs'||S.limbs==='spider')?2:step;r.value=S[k]});
+ document.querySelectorAll('[data-s]').forEach(r=>{const k=r.dataset.s,[lo,hi,,step]=MONSTER_SLIDERS[k];r.min=lo;r.max=hi;r.step=k==='count'&&['legs','spider','paws'].includes(S.limbs)?2:step;r.value=S[k]});
  $('#name').value=S.name;$('#nm').textContent=S.name||'Unnamed monster';$('#sub').textContent=`${cap1(S.body)} · about ${Math.max(1,Math.round(mini.height/1.15*5.7*2)/2)} ft tall`}
 const update=()=>{build();renderUI()};
 const commit=()=>{if(!past.commit(S))say(NO_ROOM);$('#undo').disabled=!past.length};

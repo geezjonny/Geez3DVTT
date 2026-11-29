@@ -1,13 +1,13 @@
 // Blockcreature monsters (blockcreature.html): the choices, presets, and the check every saved or pasted code goes through.
 export const MONSTER_PARTS = { // the first choice is the default
-  body: ["blob", "orb", "squid", "beast", "brute", "serpent", "bug"],
-  head: ["auto", "beast", "dragon", "skull", "bird"],
+  body: ["blob", "orb", "squid", "beast", "brute", "serpent", "bug", "lion"],
+  head: ["auto", "beast", "dragon", "skull", "bird", "pharaoh"],
   mouth: ["none", "smile", "fangs", "beak", "maw", "tentacles"],
-  limbs: ["none", "legs", "spider", "tentacles"],
+  limbs: ["none", "legs", "spider", "tentacles", "paws"],
   arms: ["none", "claws", "pincers", "tentacles"],
   horns: ["none", "horns", "antlers", "spikes", "crown"],
-  back: ["none", "spines", "fins", "batwings", "featherwings"],
-  tail: ["none", "tail", "spiked", "stinger", "fish"],
+  back: ["none", "spines", "fins", "batwings", "featherwings", "eaglewings"],
+  tail: ["none", "tail", "spiked", "stinger", "fish", "lion"],
   markings: ["none", "spots", "stripes", "runes"],
   float: ["no", "yes"],
   aura: ["no", "yes"],
@@ -29,6 +29,7 @@ export const PRESETS = {
   "Illithid dragon": { body: "beast", head: "dragon", mouth: "tentacles", limbs: "legs", count: 4, arms: "none", horns: "horns", back: "batwings", tail: "spiked", markings: "runes", aura: "yes", bulk: 1.4, limbLen: 1.1, size: 1.6, skin: "#2c2438", accent: "#7a3a96", glow: "#00ffd5" },
   Serpent: { body: "serpent", head: "dragon", mouth: "fangs", back: "spines", markings: "stripes", size: 1.2, skin: "#2e7d6f", accent: "#d9c86a", glow: "#e8ff5a" },
   Ogre: { body: "brute", mouth: "fangs", limbs: "legs", count: 2, arms: "claws", horns: "horns", size: 1.4, bulk: 1.2, skin: "#7a8a5a", accent: "#5a4630", glow: "#ffb347" },
+  Sphinx: { body: "lion", head: "pharaoh", limbs: "paws", count: 4, back: "eaglewings", tail: "lion", size: 1.4, skin: "#c8984f", accent: "#2f5f9e", glow: "#ffd23f" },
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -46,7 +47,7 @@ export function cleanCreature(code) {
     out[k] = Number.isFinite(v) ? Math.min(hi, Math.max(lo, step === 1 ? Math.round(v) : v)) : start;
   }
   if (c.count == null) out.count = startCount(out.limbs);
-  if (out.limbs === "legs" || out.limbs === "spider") out.count += out.count % 2; // legs come in pairs
+  if (["legs", "spider", "paws"].includes(out.limbs)) out.count += out.count % 2; // legs come in pairs
   for (const [k, d] of Object.entries(MONSTER_COLORS)) out[k] = HEX.test(c[k]) ? c[k] : d;
   return out;
 }

@@ -11,7 +11,7 @@ Copy code / Load code still use the original bare character codes.
 
 Copy these files from `js/vtt/`, keeping them together:
 `creator.js`, `blockfolk-data.js`, `blockcreature-data.js`, `blockfolk.js`,
-`blockcreature.js`, `raceparts-data.js`, and `monsterparts-data.js`. Supply three.js and its
+`blockcreature.js`, `raceparts-data.js`, `monsterparts-data.js`, and `sphinxparts-data.js`. Supply three.js and its
 `three/addons/` imports through your game's bundler or import map (the creators
 use three.js 0.170.0). No creator page or other VTT modules are needed.
 
