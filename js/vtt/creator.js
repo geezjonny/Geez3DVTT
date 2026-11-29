@@ -1,3 +1,54 @@
+import { cleanHero } from "./blockfolk-data.js";
+import { cleanCreature } from "./blockcreature-data.js";
+
+const MAX_DESIGN_BYTES = 64 * 1024;
+const normaliseDesign = (format, design) => {
+  if (!design || typeof design !== "object" || Array.isArray(design)) throw new Error("Missing design object.");
+  if (format === "blockcreature") return cleanCreature(design);
+  if (format !== "blockfolk" || design.creature) throw new Error("Wrong design type.");
+  return cleanHero(design);
+};
+
+export function designJSON(format, design) {
+  return JSON.stringify({ format, version: 1, design: normaliseDesign(format, design) }, null, 2);
+}
+
+export function parseDesignJSON(text, format) {
+  if (new TextEncoder().encode(text).length > MAX_DESIGN_BYTES) throw new Error("Design files must be 64 KB or smaller.");
+  let file;
+  try { file = JSON.parse(text); } catch { throw new Error("That is not valid JSON."); }
+  if (!file || file.format !== format || !["blockfolk", "blockcreature"].includes(format)) throw new Error("Wrong design type for this creator.");
+  if (file.version !== 1) throw new Error("Unsupported design version.");
+  return normaliseDesign(format, file.design);
+}
+
+// Native buttons open a picker; no state changes until the entire file passes validation.
+export function designFiles(format, current, load) {
+  const picker = document.createElement("input");
+  picker.type = "file"; picker.accept = ".json,application/json"; picker.hidden = true;
+  document.body.append(picker);
+  document.getElementById("import-json").onclick = () => { picker.value = ""; picker.click(); };
+  picker.onchange = async () => {
+    const file = picker.files[0];
+    if (!file) return;
+    try {
+      if (file.size > MAX_DESIGN_BYTES) throw new Error("Design files must be 64 KB or smaller.");
+      const design = parseDesignJSON(await file.text(), format);
+      load(design); say("Imported design. Use Undo to go back.");
+    } catch (e) { say("Could not import: " + e.message); }
+  };
+  document.getElementById("export-json").onclick = () => {
+    try {
+      const design = current(), json = designJSON(format, design);
+      const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url; link.download = (design.name || format).replace(/[^\w-]+/g, "_") + ".json";
+      document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { say("Could not export: " + e.message); }
+  };
+}
+
 // What both creator pages share: the saved list, the draft that survives a reload, undo, and short messages.
 export function creatorStore(key, storage) {
   let unsaved = null; // the list as it should be, while the browser refuses to keep it

@@ -1,6 +1,7 @@
 // Blockcreature's monsters, built from the same faceted kit as the Blockfolk heroes (blockfolk.js passes it in, and
 // merges the result into a mini). Units match the heroes: a human is about 18 tall. +z is the front.
 import * as THREE from "three";
+import { MONSTER_PARTS } from "./monsterparts-data.js";
 
 const BONE = "#e8dfc8", DARK = "#160d14";
 
@@ -39,8 +40,8 @@ export function buildCreature(c, kit) {
   const { skin, accent, bulk: k, limbLen: ll } = c, dark = shade(skin, -0.3), pale = shade(skin, 0.28);
   const joint = (parent, kind, x, y, z, side = 1, phase = 0) => { const g = grp(parent, x, y, z); g.rotation.order = "YXZ"; limbs.push({ node: g, kind, side, phase }); return g; };
   // a tapering rod from a to b
-  const rod = (p, a, b, r0, r1, hex) => {
-    const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), d = to.clone().sub(from), m = cyl(p, r1, r0, d.length(), hex, 0, 0, 0, 6);
+  const rod = (p, a, b, r0, r1, hex, segments = 6) => {
+    const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), d = to.clone().sub(from), m = cyl(p, r1, r0, d.length(), hex, 0, 0, 0, segments);
     m.position.copy(from).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return m;
   };
 
@@ -120,24 +121,26 @@ export function buildCreature(c, kit) {
       sph(head, r * 0.17, DARK, 0, -r * 0.24, r * 1.68);
       for (const s of [-1, 1]) cone(head, r * 0.3, r * 0.9, dark, s * r * 0.72, r * 0.85, -r * 0.15, 3).rotation.z = -s * 0.45;
     }
-    if (dragon) { // a wedge skull, an open lower jaw, heavy brows and a swept-back frill
-      const loft = (rings, cols) => T(head, rings.map(([z, x, y, oy]) => [z * r, x * r, y * r, 0, oy * r]), { n: 6, axis: "z", cols });
-      loft([[-0.9, 0.45, 0.45, 0.05], [-0.2, 0.9, 0.7, 0.05], [0.6, 0.74, 0.5, 0.06], [1.3, 0.44, 0.3, -0.06], [2.3, 0.36, 0.25, -0.1], [2.75, 0.14, 0.12, -0.16]], [dark, skin, skin, skin, skin]);
-      loft([[-0.3, 0.6, 0.26, -0.55], [0.9, 0.4, 0.18, -0.84], [2.3, 0.2, 0.11, -1.08]], [dark, pale]);
+    if (dragon) {
+      const colors = { skin, accent, dark, glow: glow(c.glow), bone: BONE };
+      for (const { v, f } of Object.values(MONSTER_PARTS)) for (const [slot, ids] of Object.entries(f)) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(ids.flatMap((i) => v.slice(i * 3, i * 3 + 3).map((n) => n * r / 100)), 3));
+        g.computeVertexNormals();
+        add(head, g, colors[slot]);
+      }
       for (const s of [-1, 1]) {
-        sph(head, r * 0.09, DARK, s * r * 0.18, r * 0.1, r * 2.42);
-        if (c.mouth !== "none") for (let i = 0; i < 5; i++) {
+        if (c.mouth === "fangs" || c.mouth === "maw") for (let i = 0; i < 4; i++) {
           const z = 0.85 + i * 0.4, x = s * r * (0.5 - i * 0.065);
           cone(head, r * 0.08, r * (i === 3 ? 0.6 : 0.32), BONE, x, -r * 0.45, r * z, 3).rotation.x = Math.PI;
-          if (i < 4) cone(head, r * 0.07, r * 0.28, BONE, x * 0.85, -r * (0.56 + i * 0.075), r * (z + 0.15), 3);
+          if (i < 3) cone(head, r * 0.07, r * 0.28, BONE, x * 0.85, -r * (0.56 + i * 0.075), r * (z + 0.15), 3);
         }
-        rod(head, [s * r * 0.85, r * 0.55, -r * 0.35], [s * r * 0.42, r * 0.32, r * 1.2], r * 0.19, r * 0.05, dark);
-        for (const [y, len] of [[0.3, 1.7], [-0.05, 1.35], [-0.38, 1]]) rod(head, [s * r * 0.68, r * y, -r * 0.3], [s * r * 1.2, r * (y + 0.2), -r * (0.3 + len)], r * 0.17, 0.02, accent);
       }
       for (let i = 0; i < c.eyes; i++) { // narrow slit eyes along the sides; an odd one sits on the forehead
         const middle = i === c.eyes - 1 && c.eyes % 2, s = middle ? 0 : i % 2 ? 1 : -1, row = Math.floor(i / 2), size = r * 0.27 * c.eyeSize * (row ? 0.7 : 1);
         const eye = grp(head, s * r * (0.68 + row * 0.05), r * (middle ? 0.62 : 0.15 + row * 0.14), r * (middle ? 0.62 : 0.68 - row * 0.4)); eye.rotation.y = s * 0.4;
-        sph(eye, size, glow(c.glow), 0, 0, 0, 0.55, 0.55, 1.15, 8); sph(eye, size * 0.5, glow(DARK), middle ? 0 : s * size * 0.45, 0, size * 0.4, 0.4, 1.1, 0.4, 8);
+        add(eye, new THREE.PlaneGeometry(size * 1.1, size * 0.7), glow(c.glow), 0, 0, size * 0.55);
+        add(eye, new THREE.PlaneGeometry(size * 0.16, size * 0.65), glow(DARK), 0, 0, size * 0.56);
       }
     }
     if (kind === "bird") cone(head, r * 0.5, r * 1.4, "#e8a83a", 0, -r * 0.3, r * 1.35, 4).rotation.x = Math.PI / 2 + 0.2;
@@ -157,14 +160,27 @@ export function buildCreature(c, kit) {
       const u = (i - 3.5) / 3.5, len = w * (2.6 + (i * 5 % 3) * 0.65), at = [u * w * (dragon ? 0.45 : 0.6), y, z - Math.abs(u) * w * (dragon ? 1 : 0.4)];
       const g = ownHead ? joint(model, "feeler", at[0], at[1] + lift, at[2], 1, i * 1.3) : joint(head, "feeler", ...at, 1, i * 1.3);
       let from = [0, 0, 0];
+      if (dragon) { // Flat tapered ribbons keep even eight animated feelers within the head budget.
+        const points = [];
+        for (let j = 0; j < 3; j++) {
+          const tip = (n, side) => { const t = n / 3; return [u * w * 1.1 * t + side * w * 0.16 * (1 - t), -len * (t < 0.75 ? t : 1.5 - t), w * 0.8 * Math.sin(t * Math.PI * 0.9)]; };
+          points.push(...tip(j, -1), ...tip(j, 1), ...tip(j + 1, 1), ...tip(j, -1), ...tip(j + 1, 1), ...tip(j + 1, -1));
+        }
+        const geometry = new THREE.BufferGeometry();
+        const backs = [];
+        for (let j = 0; j < points.length; j += 9) backs.push(...points.slice(j + 6, j + 9), ...points.slice(j + 3, j + 6), ...points.slice(j, j + 3));
+        geometry.setAttribute("position", new THREE.Float32BufferAttribute([...points, ...backs], 3));
+        add(g, geometry, accent);
+        continue;
+      }
       for (let j = 1; j <= 5; j++) {
         const t = j / 5, to = [u * w * 1.1 * t + Math.sin(t * 5 + i) * w * 0.2, -len * (t < 0.75 ? t : 1.5 - t), w * 0.8 * Math.sin(t * Math.PI * 0.9)];
         rod(g, from, to, w * 0.21 * (1 - (j - 1) / 5.5), w * 0.21 * (1 - j / 5.5), j > 3 ? shade(accent, 0.3) : accent); from = to;
       }
     }
-  } else if (c.mouth !== "none" && !dragon) {
+  } else if (c.mouth !== "none" && (!dragon || c.mouth === "smile" || c.mouth === "beak")) {
     const snouted = !ownHead && c.head === "beast";
-    const y = F.y - F.ry * (snouted ? 0.55 : 0.5), z = snouted ? F.rz * 1.2 : faceZ(0, y), w = F.rx * (snouted ? 0.35 : 0.45);
+    const y = F.y - F.ry * (snouted ? 0.55 : 0.5), z = dragon ? F.rz * 2.45 : snouted ? F.rz * 1.2 : faceZ(0, y), w = F.rx * (snouted ? 0.35 : 0.45);
     if (c.mouth === "smile") add(head, new THREE.TorusGeometry(w * 0.6, w * 0.09, 4, 8, Math.PI), DARK, 0, y + w * 0.2, z + 0.05).rotation.z = Math.PI;
     if (c.mouth === "beak") cone(head, w * 0.5, w, "#f0c46a", 0, y, z + w * 0.15, 4).rotation.x = Math.PI * 0.72;
     if (c.mouth === "fangs") { box(head, w * 1.3, w * 0.12, w * 0.2, DARK, 0, y, z); for (const s of [-1, 1]) cone(head, w * 0.17, w * 0.75, "#f8f2e2", s * w * 0.45, y - w * 0.38, z + 0.05, 3).rotation.x = Math.PI; }
@@ -173,7 +189,7 @@ export function buildCreature(c, kit) {
   if (c.horns !== "none") {
     const [, ty, tz] = headTop, r = F.rx * (ownHead ? 0.7 : 0.75), s0 = F.rx / 2.4;
     if (c.horns === "horns") for (const s of [-1, 1]) { const g = grp(head, s * r * 0.8, ty, tz); g.rotation.set(dragon ? -0.9 : 0, 0, -s * 0.6); cone(g, 0.55 * s0, 2.2 * s0, BONE, 0, s0, 0, 5); const tip = grp(g, 0, 1.9 * s0, 0); tip.rotation.x = -0.7; cone(tip, 0.3 * s0, 1.4 * s0, shade(BONE, -0.12), 0, 0.6 * s0, 0, 5); }
-    if (c.horns === "antlers") for (const s of [-1, 1]) { const g = grp(head, s * r * 0.7, ty, tz); g.rotation.z = -s * 0.5; rod(g, [0, 0, 0], [0, 3.6 * s0, 0], 0.28 * s0, 0.14 * s0, BONE); for (const [h, side] of [[1.4, 1], [2.4, -1], [3.2, 1]]) rod(g, [0, h * s0, 0], [side * s * 1.2 * s0, (h + 1.1) * s0, 0], 0.18 * s0, 0.05, shade(BONE, -0.08)); }
+    if (c.horns === "antlers") for (const s of [-1, 1]) { const g = grp(head, s * r * 0.7, ty, tz); g.rotation.z = -s * 0.5; rod(g, [0, 0, 0], [0, 3.6 * s0, 0], 0.28 * s0, 0.14 * s0, BONE, dragon ? 3 : 6); for (const [h, side] of [[1.4, 1], [2.4, -1], [3.2, 1]]) rod(g, [0, h * s0, 0], [side * s * 1.2 * s0, (h + 1.1) * s0, 0], 0.18 * s0, 0.05, shade(BONE, -0.08), dragon ? 3 : 6); }
     if (c.horns === "spikes") for (let i = -2; i <= 2; i++) cone(head, 0.4 * s0, (2 - Math.abs(i) * 0.35) * s0, accent, i * r * 0.42, ty + 0.5 * s0 - Math.abs(i) * 0.25 * s0, tz, 4).rotation.z = -i * 0.3;
     if (c.horns === "crown") { const cr = r * 0.75, y = ty + 0.25 * s0; add(head, new THREE.CylinderGeometry(cr, cr * 1.05, 0.7 * s0, 8, 1, true), { metal: GOLD, dbl: 1 }, 0, y, tz); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; cone(head, 0.22 * s0, 0.8 * s0, MM(GOLD), Math.cos(a) * cr, y + 0.7 * s0, tz + Math.sin(a) * cr, 3); } sph(head, 0.22 * s0, glow(c.glow), 0, y, tz + cr); }
   }

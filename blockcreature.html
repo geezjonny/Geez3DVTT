@@ -82,7 +82,7 @@ textarea{width:100%;height:180px;font:13px ui-monospace,monospace;border-radius:
     <div class="sec"><h2>Colours</h2><div class="cols"><label>Skin<input type="color" id="k-skin"></label><label>Accent<input type="color" id="k-accent"></label><label>Eyes and glow<input type="color" id="k-glow"></label></div></div>
     <div class="sec">
       <h2>Save and export</h2>
-      <div class="row"><button class="btn pri" id="save">Save monster</button><button class="btn" id="cjson">Copy code</button><button class="btn" id="ljson">Load code</button></div>
+      <div class="row"><button class="btn pri" id="save">Save monster</button><button class="btn" id="cjson">Copy code</button><button class="btn" id="ljson">Load code</button><button class="btn" id="export-json">Export JSON</button><button class="btn" id="import-json">Import JSON</button></div>
       <h2>Saved monsters</h2><div id="saved"></div>
     </div>
   </aside>
@@ -98,7 +98,7 @@ window.addEventListener('error',e=>{const v=document.getElementById('view');if(!
 import * as THREE from "three";
 import { MONSTER_PARTS, MONSTER_SLIDERS, MONSTER_COLORS, PRESETS, cleanCreature, switchLimbs } from "./js/vtt/blockcreature-data.js";
 import { makeMini, forgetMini } from "./js/vtt/blockfolk.js";
-import { creatorStore, say, onUndoKey, NO_ROOM } from "./js/vtt/creator.js";
+import { creatorStore, say, onUndoKey, NO_ROOM, designFiles } from "./js/vtt/creator.js";
 import { EMOTES } from "./js/vtt/acts.js";
 const $=s=>document.querySelector(s),view=$('#view'),store=creatorStore('blockcreature-saved');
 const preset=n=>cleanCreature({...PRESETS[n],creature:'monster',name:n});
@@ -148,6 +148,7 @@ const commit=()=>{if(!past.commit(S))say(NO_ROOM);$('#undo').disabled=!past.leng
 const change=()=>{update();commit()};
 const undo=()=>{const before=past.undo(S);if(before){S=before;update()}$('#undo').disabled=!past.length};
 $('#undo').onclick=undo;onUndoKey(undo);addEventListener('pagehide',commit);
+designFiles('blockcreature',()=>S,c=>{commit();S=c;change()});
 $('#c-preset').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S=preset(b.dataset.v);change()}});
 for(const k of Object.keys(MONSTER_PARTS))$('#c-'+k).addEventListener('click',e=>{const b=e.target.closest('button');if(b){if(k==='limbs')S=switchLimbs(S,b.dataset.v);else S[k]=b.dataset.v;change()}});
 let pend=0;const redraw=()=>{if(!pend)pend=requestAnimationFrame(()=>{pend=0;update()})};

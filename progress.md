@@ -2,6 +2,19 @@
 
 ## 2026-11-28
 
+### Done (later: design files and dragon head)
+- **Both creators:** **Export JSON** / **Import JSON** save and reload a design (64 KB limit, Undo works). `README.md`
+  shows how another three.js game builds a mini from the file and which files to copy.
+- **Dragon head** (`blockcreature.html`): sculpted in Blockbench, stored in `js/vtt/monsterparts-data.js`; the user
+  likes it. Largest dragon head combination is 364 triangles. To fit a 400 limit, its eyes are flat, tentacle feelers
+  are ribbons and antlers three-sided. Teeth now show only with **fangs** or **maw**.
+- Blockbench sources are now in `art/`, the converter in `tools/blockbench-parts.cjs` (add `--monster` for monsters).
+- Tests pass (119). Import/export not yet clicked through; frame rates and the live table not checked.
+- **Left:** `beast`, `skull` and `bird` heads in the same style, limit about 600 triangles (the monster parts test
+  expects exactly 140 triangles, so it changes with them). Other ideas: creator buttons lose keyboard focus; hero
+  eyes stay nearly shut with reduced motion; faint Werewolf snout, Dhampir fangs and cheek markings; patchy helm on
+  heroic heads; centaur outfits and gait; wings that flap. BlockItem comes after the models.
+
 ### Done (fixes after the first session)
 - **Dragon minis:** long neck, wedge head with open jaw and slit eyes, frill, one-piece bat wings; new **Tentacles**
   mouth and **Illithid dragon** preset. Checked as test renders.

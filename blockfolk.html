@@ -108,7 +108,7 @@ textarea{width:100%;height:180px;font:13px ui-monospace,monospace;border-radius:
     </div>
     <div class="sec">
       <h2>Save and export</h2>
-      <div class="row"><button class="btn pri" id="save">Save to party</button><button class="btn" id="cjson">Copy code</button><button class="btn" id="ljson">Load code</button><button class="btn" id="gltf">Export glTF</button></div>
+      <div class="row"><button class="btn pri" id="save">Save to party</button><button class="btn" id="cjson">Copy code</button><button class="btn" id="ljson">Load code</button><button class="btn" id="export-json">Export JSON</button><button class="btn" id="import-json">Import JSON</button><button class="btn" id="gltf">Export glTF</button></div>
       <h2>Party</h2><div id="party"></div>
     </div>
   </aside>
@@ -126,7 +126,7 @@ import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { RACES, CLASSES, HAIRS, BEARDS, HATS, STYLES, CAPES, ITEMS, HAIRC, EYES, SY1, SY2, UPI, PARTS, SLIDERS, cleanHero, switchHero } from "./js/vtt/blockfolk-data.js";
 import { buildHero, tex, applyPose } from "./js/vtt/blockfolk.js";
 import { EMOTES } from "./js/vtt/acts.js";
-import { creatorStore, say, onUndoKey, NO_ROOM } from "./js/vtt/creator.js";
+import { creatorStore, say, onUndoKey, NO_ROOM, designFiles } from "./js/vtt/creator.js";
 const $=s=>document.querySelector(s);
 const store=creatorStore('blockfolk-party');
 let S=cleanHero({race:'Dwarf',cls:'Fighter',name:'Brannoc Ironvein',hairC:'#c94a2a',eye:'#3a6ab0'}),refs={};
@@ -208,6 +208,7 @@ const commit=()=>{if(!past.commit(S))say(NO_ROOM);$('#undo').disabled=!past.leng
 const change=()=>{update();commit()};
 const undo=()=>{const before=past.undo(S);if(before){S=before;update()}$('#undo').disabled=!past.length};
 $('#undo').onclick=undo;onUndoKey(undo);addEventListener('pagehide',commit);
+designFiles('blockfolk',()=>S,c=>{commit();S=c;change()});
 UI.forEach(([id,key])=>$('#'+id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;
  if(key==='race'||key==='cls'||key==='sex')S=switchHero(S,key,v);else S[key]=v;change()}));
 let pend=0;const redraw=()=>{if(!pend)pend=requestAnimationFrame(()=>{pend=0;update()})};
