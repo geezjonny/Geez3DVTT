@@ -341,6 +341,41 @@ function buildProp(p, id) {
   root.children.at(-1).userData.prop = p;
 }
 
+// Identical props draw together: one instanced mesh per shape and material on each floor. Each prop keeps its own
+// meshes on layer 1, which the camera skips and clicks still reach. Mirrored and see-through pieces draw on their own.
+let batchStale = false;
+const twins = new WeakMap(); // batches get their own materials, so one is never shared between the two kinds of mesh
+function twin(m) {
+  if (!twins.has(m)) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; twins.set(m, c); }
+  return twins.get(m);
+}
+const slotMatrix = (g, mesh) => { g.updateMatrix(); mesh.updateMatrix(); return g.matrix.clone().multiply(mesh.matrix); };
+function batchProps() {
+  batchStale = false;
+  for (const into of [world, ...others.children]) {
+    for (const old of into.children.filter((c) => c.userData.batch)) { into.remove(old); old.dispose(); }
+    const lots = new Map();
+    for (const g of into.children) {
+      if (!g.userData.prop) continue;
+      for (const mesh of g.children) {
+        mesh.layers.set(0); delete mesh.userData.slot;
+        if (!g.visible || !mesh.geometry?.userData.shared || mesh.material.transparent) continue;
+        const m = slotMatrix(g, mesh); if (m.determinant() < 0) continue;
+        const key = `${mesh.geometry.id} ${mesh.material.id} ${mesh.castShadow}`;
+        if (!lots.has(key)) lots.set(key, []);
+        lots.get(key).push({ mesh, m });
+      }
+    }
+    for (const list of lots.values()) {
+      const first = list[0].mesh, inst = new THREE.InstancedMesh(first.geometry, twin(first.material), list.length);
+      inst.castShadow = first.castShadow; inst.receiveShadow = first.receiveShadow; inst.userData.batch = true; inst.raycast = () => {};
+      list.forEach(({ mesh, m }, i) => { inst.setMatrixAt(i, m); mesh.layers.set(1); mesh.userData.slot = { inst, i }; });
+      into.add(inst);
+    }
+  }
+  renderer.shadowMap.needsUpdate = true;
+}
+
 /* ---------------- map state -> world ---------------- */
 let data = null; // the current floor, in cells
 const lvOf = (r) => r.lv ?? 0;
@@ -766,7 +801,12 @@ function buildOtherFloor(lv, bottom) {
   root = shell;
   if (occupied().includes(lv)) for (const [id, prp] of Object.entries(S.map.props || {})) if (lvOf(prp) === lv && canExist(prp)) buildProp({ ...prp, id }, id);
   root = world;
-  shell.traverse((o) => { if (o.isMesh && o.material.userData.shared) { o.material = dimmed(new THREE.MeshLambertMaterial({ color: o.material.color, vertexColors: o.material.vertexColors, flatShading: true }), mask); o.castShadow = o.receiveShadow = false; } });
+  const dims = new Map(); // one dim copy of each material, so identical props can still draw together
+  shell.traverse((o) => {
+    if (!o.isMesh || !o.material.userData.shared) return;
+    const m = o.material; if (!dims.has(m)) dims.set(m, dimmed(new THREE.MeshLambertMaterial({ color: m.color, vertexColors: m.vertexColors, flatShading: true }), mask));
+    o.material = dims.get(m); o.castShadow = o.receiveShadow = false;
+  });
 }
 
 let hitMesh = null, hitIds = [], staticSig = "", roofs = [], gridLines = null, gridOn = true;
@@ -922,7 +962,7 @@ function cullProps(value) {
     const show = propInSight(p, Math.max(...(PROP_CATALOG[p.kind]?.size || [1])), near.filter((t) => lvOf(t) === lv), seen);
     if (g.visible !== show) { g.visible = show; changed = true; }
   }
-  if (changed) renderer.shadowMap.needsUpdate = true;
+  if (changed) batchStale = true;
 }
 
 /* ---------------- tokens ---------------- */
@@ -1129,6 +1169,7 @@ export function heading() { // the way "forward" points on the map for the curre
 
 /* ---------------- tools: zoom, fit, picking, ruler, ping ---------------- */
 const anims = new Set(), ray = new THREE.Raycaster(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+ray.layers.enable(1); // props drawn in a batch keep their own meshes there
 const aim = (clientX, clientY) => { const r = renderer.domElement.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera); };
 export const isOpen = () => !!host && !host.hidden;
 export function zoom(f) { const o = camera.position.clone().sub(controls.target).multiplyScalar(clamp(f, 0.3, 3)); camera.position.copy(controls.target).add(o); controls.update(); dirty = true; } // above 1 moves away
@@ -1166,6 +1207,10 @@ export function dragPiece(type, id, to, from) {   // show a prop under the point
     if (o.userData.pick?.type !== type || o.userData.pick.id !== id) return;
     o.userData.home ||= o.position.clone();
     o.position.set(o.userData.home.x + (to.x - from.x) / U, o.userData.home.y, o.userData.home.z + (to.y - from.y) / U);
+    for (const mesh of o.children) {   // its copy in the batch goes along
+      const slot = mesh.userData.slot; if (!slot) continue;
+      slot.inst.setMatrixAt(slot.i, slotMatrix(o, mesh)); slot.inst.instanceMatrix.needsUpdate = true; slot.inst.boundingSphere = null;
+    }
   });
   dirty = true;
 }
@@ -1263,8 +1308,9 @@ function fpLook(el) {
 let last = 0, drawn = 0, slow = 0, builtAt = 0;
 function refresh() {
   pending = false;
-  if (buildStatic()) builtAt = performance.now();
+  if (buildStatic()) { builtAt = performance.now(); batchStale = true; }
   bakeLights(); updateFog(); syncTokens();
+  if (batchStale) batchProps();
   const size = S.map.size, key = size ? `${size.cols}x${size.rows}` : "default";
   if (framedFor !== key) { const grew = size?.grown && framedFor && framedFor !== "default"; framedFor = key; if (!grew) frameMap(); }   // a new map re-frames; one grown by drawing does not
   dirty = true;

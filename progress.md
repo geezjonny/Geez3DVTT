@@ -2,7 +2,17 @@
 
 ## 2026-12-01
 
-### Done (latest: draw only the props that matter)
+### Done (latest: identical props draw together)
+- **Batching** (`batchProps` in `js/vtt/view3d.js`): props with the same shape and material on a floor draw as one
+  instanced mesh. Each prop keeps its own meshes on layer 1 (the camera skips them; clicks, the selection ring and
+  dragging still use them). Mirrored and see-through (hidden, for the GM) props draw on their own. Redone when the
+  scene rebuilds or players' culling changes.
+- Castle Alarus, Medium, this PC, ms per frame (draw calls): GM top 5.8 (424) to 2.3 (99), before torch props was 2.5;
+  GM ground 2.8 (232) to 2.1 (84); player top 1.75 (57) to 1.25 (30); player ground 1.95 (67) to 1.7 (66).
+- In Chrome: right-click and drag a batched chest, a prop hiding again once the party moves away, no console errors.
+- Left: a weaker PC, mirrored props, props on a ship floor, first person.
+
+### Done (earlier: draw only the props that matter)
 - **Occupied floors (GM and players):** props are drawn on the floor you are viewing and on floors with a party token
   (NPCs don't count). Torch and lava light is still worked out only for the viewed floor.
 - **Player page:** a prop is drawn only within 10 squares of a party token (or the token's longer vision) and in a seen
