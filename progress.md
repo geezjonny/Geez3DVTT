@@ -2,7 +2,19 @@
 
 ## 2026-12-01
 
-### Done (latest: Room tool, lights built into things)
+### Done (latest: draw only the props that matter)
+- **Occupied floors (GM and players):** props are drawn on the floor you are viewing and on floors with a party token
+  (NPCs don't count). Torch and lava light is still worked out only for the viewed floor.
+- **Player page:** a prop is drawn only within 10 squares of a party token (or the token's longer vision) and in a seen
+  square (`js/vtt/propsight.js`). It is hidden and shown without rebuilding; walls, floors and the download are unchanged.
+- **Held torches** no longer reveal through walls or closed doors.
+- Castle Alarus draw calls, Medium, party on ground with one on top: player 226 to 67 (ground), 683 to 57 (top); GM 233
+  unchanged (ground), 744 to 426 (top; 256 with the whole party up there).
+- Tests pass (145). In Chrome: those counts, and a prop appearing as a token moved close.
+- Left: frame rate, the torch-through-wall fix on screen, a prop disappearing as a token leaves, batching the GM's
+  torches. With explored memory off, a far torch may still glow with no model.
+
+### Done (earlier: Room tool, lights built into things)
 - **Build Controls > Room:** floor and wall dropdowns (default, none or a material) and a props dropdown with
   checkboxes. Drag to build; one undo. Each ticked prop is placed once along the inside walls (`js/vtt/room.js`).
 - **No more standalone Light** (button, object, and the Clear and Replace choices). Light comes from torches, braziers,
@@ -17,8 +29,8 @@
 - Tests pass (143). Castle Alarus saves: all 316 lights convert and keep their colour through `.geezscene` and
   `.geezmap`. In Chrome (before the colour work): old-light conversion, Room and undo, a small dd2vtt import, night
   lighting, player page loads.
-- Left to check in the browser: top-down view, a joined player, the full castle on screen (about 90 torch props a floor
-  now draw one by one), `.geezmap` import from GeezSheets, frame rate with large lava areas.
+- Left to check in the browser: top-down view, a joined player, `.geezmap` import from GeezSheets, frame rate with
+  large lava areas.
 
 ### Done (later: Clear tool)
 - **Build Controls > Clear** (`js/vtt/clear.js`): choose Everything, Walls, Floors, Lights, Props or Tokens, then **All**

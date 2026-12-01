@@ -8,7 +8,8 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { S, mapSize } from "./state.js";
 import { watch, put } from "../store.js";
-import { isPcToken, wallPieces } from "./draw.js";
+import { isPcToken, wallPieces, PROP_CATALOG } from "./draw.js";
+import { propInSight } from "./propsight.js";
 import { visibleToPlayer } from "./visibility.js";
 import { isCurrentlyVisible } from "./explored-vtt.js";
 import { getRefImage } from "./refimage.js";
@@ -335,13 +336,19 @@ function stairsProp(p, pid) {
     add(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: p.color || 0x8a4dff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }), 0, 0.56, 0);
   }
 }
-const buildProp = (p, id) => (["stairs", "ladder", "portal"].includes(p.kind) ? stairsProp(p, id) : prop(p, id));
+function buildProp(p, id) {
+  (["stairs", "ladder", "portal"].includes(p.kind) ? stairsProp : prop)(p, id);
+  root.children.at(-1).userData.prop = p;
+}
 
 /* ---------------- map state -> world ---------------- */
 let data = null; // the current floor, in cells
 const lvOf = (r) => r.lv ?? 0;
 const nowLv = () => S.level ?? S.map.level ?? 0;
 const here = (r) => lvOf(r) === nowLv();
+const party = () => Object.values(S.tokens).filter((t) => isPcToken(t) && !t.hidden);
+// Props are drawn on the floor you are viewing and on floors a party token stands on.
+const occupied = () => [...new Set([nowLv(), ...party().map(lvOf)])].sort((a, b) => a - b);
 const seenByRules = (r) => visibleToPlayer(r, Object.values(S.map.fog || {}).filter(here), S.isGM, S.currentVisible, S.map.exploredEnabled !== false);
 const canExist = (r) => S.isGM || !r.hidden;
 const FLOOR_COL = { wood: "#6b4a2a", stone: "#6e6a72", slab: "#5e5b55", cobble: "#5d5566", marble: "#9a9a94", tile: "#7a4a3a", carpet: "#5a2a38", dirt: "#4a3a2a", cave: "#3a3438", iron: "#44525e", gravel: "#6a5f4c", sand: "#8a7648", grass: "#33502a", snow: "#aab4b8", water: "#1d4a62", shallow: "#3a6670", mud: "#4a321e", ice: "#6a98a8", lava: "#a02c14", swamp: "#33402a", bone: "#8a8270", void: "#0c0c14", moss: "#3a4a28" };
@@ -757,7 +764,7 @@ function buildOtherFloor(lv, bottom) {
   instances(boxGeo(1, 1, 1), faded(new THREE.MeshLambertMaterial({ flatShading: true })), blocks, flat);
   if (above) return;
   root = shell;
-  for (const [id, prp] of Object.entries(S.map.props || {})) if (lvOf(prp) === lv && canExist(prp)) buildProp({ ...prp, id }, id);
+  if (occupied().includes(lv)) for (const [id, prp] of Object.entries(S.map.props || {})) if (lvOf(prp) === lv && canExist(prp)) buildProp({ ...prp, id }, id);
   root = world;
   shell.traverse((o) => { if (o.isMesh && o.material.userData.shared) { o.material = dimmed(new THREE.MeshLambertMaterial({ color: o.material.color, vertexColors: o.material.vertexColors, flatShading: true }), mask); o.castShadow = o.receiveShadow = false; } });
 }
@@ -769,7 +776,7 @@ function signature() {
   const pictures = levels().map((l) => { const p = pictureOf(l); return p && [l, p.url.length, p.url.slice(-32), !!cachedImage(p.url)]; });
   const images = Object.values(S.map.images || {}).map((a) => [a, !!(a?.url && cachedImage(a.url))]);
   const vehicles = Object.values(S.map.vehicles || {}).map((a) => [a, !!vehicleImage(a)]);
-  return JSON.stringify([!!fp, cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, S.map.props, S.map.roofs, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, vehicles, pictures, objects]);
+  return JSON.stringify([!!fp, occupied(), cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, S.map.props, S.map.roofs, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, vehicles, pictures, objects]);
 }
 function buildStatic() {
   const { cols, rows, x: x0, y: y0 } = mapSize(), sig = signature();
@@ -903,6 +910,19 @@ function updateFog() {
     const shut = coveredOn(lv), seen = S.exploredByLevel?.[lv];
     paintMask(maskFor(lv), (x, y) => (S.isGM ? 255 : memory ? (seen?.has(`${x},${y}`) ? 255 : 0) : shut(x, y) ? 0 : 255));
   }
+  if (!S.isGM) cullProps(value);
+}
+
+// Players: a prop is drawn only near a party token and where it can be made out. Shown and hidden without rebuilding.
+function cullProps(value) {
+  const near = party(); let changed = false;
+  for (const g of [...world.children, ...others.children.flatMap((shell) => shell.children)]) {
+    const p = g.userData.prop; if (!p) continue;
+    const lv = lvOf(p), seen = lv === nowLv() ? (x, y) => value(x, y) > 0 : () => true;   // the floor's mask hides the rest
+    const show = propInSight(p, Math.max(...(PROP_CATALOG[p.kind]?.size || [1])), near.filter((t) => lvOf(t) === lv), seen);
+    if (g.visible !== show) { g.visible = show; changed = true; }
+  }
+  if (changed) renderer.shadowMap.needsUpdate = true;
 }
 
 /* ---------------- tokens ---------------- */

@@ -74,14 +74,13 @@ function updateLightingMask() {
 function updateFogMask() {
   $("#sightmask")?.remove();
   const holes = [];
-  for (const t of Object.values(S.tokens)) if ((t.lv ?? 0) === (S.level ?? S.map.level ?? 0) && t.torch && !t.hidden) holes.push([t.x, t.y, TORCH_CELLS * 40]);
-  if (!S.isGM) {   // per-token vision: every PC token sees as far as its vision range (cells; token.vision overrides), stopped by walls and closed doors
-    const lv = S.level ?? S.map.level ?? 0, doors = doorsList(), segs = blockingSegments(S.map.walls, doors, wallPieces, lv);
-    for (const t of Object.values(S.tokens)) {
-      if ((t.lv ?? 0) !== lv || t.hidden || !isPcToken(t)) continue;
-      const r = (t.vision != null ? Number(t.vision) : PC_VISION_CELLS) * 40; if (!(r > 0)) continue;
-      const poly = visibilityPolygon({ x: t.x, y: t.y }, r, segs); if (poly.length) holes.push([t.x, t.y, r, poly]);
-    }
+  // Both are stopped by walls and closed doors. A PC token sees as far as its vision range (cells; token.vision overrides).
+  const lv = S.level ?? S.map.level ?? 0, segs = blockingSegments(S.map.walls, doorsList(), wallPieces, lv);
+  const sees = (t, cells) => { const r = cells * 40; if (!(r > 0)) return; const poly = visibilityPolygon({ x: t.x, y: t.y }, r, segs); if (poly.length) holes.push([t.x, t.y, r, poly]); };
+  for (const t of Object.values(S.tokens)) {
+    if ((t.lv ?? 0) !== lv || t.hidden) continue;
+    if (t.torch) sees(t, TORCH_CELLS);
+    if (!S.isGM && isPcToken(t)) sees(t, t.vision != null ? Number(t.vision) : PC_VISION_CELLS);
   }
   recordVisible(holes);
   if (holes.length) {
