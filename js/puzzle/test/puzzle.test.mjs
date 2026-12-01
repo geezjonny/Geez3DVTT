@@ -39,11 +39,17 @@ test("level rule: plate opens door, releases when unmet", () => {
   assert.equal(c["objects/d/state"], "closed"); assert.equal(c["groups/g/met"], false);
 });
 test("toggle only on rising edge", () => {
-  const objects = { s: newObject("switch", 0, 0), l: newObject("light", 40, 0) };
+  const objects = { s: newObject("switch", 0, 0), l: newObject("floor", 40, 0) };
   objects.s.state = "on";
   const g = { when: [{ id: "s", state: "on" }], then: [{ id: "l", action: "toggle" }], met: false };
-  assert.equal(evaluate({ objects, groups: { g } })["objects/l/state"], "off");
+  assert.equal(evaluate({ objects, groups: { g } })["objects/l/state"], "open");
   assert.equal(evaluate({ objects, groups: { g: { ...g, met: true } } })["objects/l/state"], undefined);
+});
+test("a rule switches a torch prop and puts it back", () => {
+  const objects = { s: { ...newObject("switch", 0, 0), state: "on" } }, g = { when: [{ id: "s", state: "on" }], then: [{ id: "t", action: "off" }], met: false };
+  assert.equal(evaluate({ objects, groups: { g }, props: { t: { kind: "torch_sconce" } } })["map/props/t/off"], true);
+  objects.s.state = "off";
+  assert.equal(evaluate({ objects, groups: { g: { ...g, met: true } }, props: { t: { kind: "torch_sconce", off: true } } })["map/props/t/off"], false);
 });
 test("fire latches and move/at work", () => {
   const objects = { s: newObject("stone", 100, 100, 1, { to: { x: 200, y: 100 } }), p: plate(60, 60) };
@@ -88,7 +94,6 @@ test("connections flip the target once per use, plates only when set off, and ne
 
 test("each target offers only what it can do, and activate fires a trap", () => {
   assert.deepEqual(behaviorsFor("object", newObject("door", 0, 0)), ["open", "lock", "vis"]);
-  assert.deepEqual(behaviorsFor("object", newObject("light", 0, 0)), ["light", "vis"]);
   assert.deepEqual(behaviorsFor("object", newObject("catapult", 0, 0)), ["activate", "vis"]);
   assert.deepEqual(behaviorsFor("object", newObject("plate", 0, 0)), ["vis"]);
   assert.deepEqual(behaviorsFor("prop", { kind: "obelisk" }, true), ["light", "vis"]);

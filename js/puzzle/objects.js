@@ -14,7 +14,6 @@ export const KINDS = {
   button:   { label: "Button",   role: "input",  states: ["in", "out"],             start: "out" },
   dial:     { label: "Dial",     role: "input",  states: (o) => o.values || ["N", "E", "S", "W"], start: "N" },
   door:     { label: "Door",     role: "output", states: ["open", "closed"],        start: "closed" },
-  light:    { label: "Light",    role: "output", states: ["on", "off"],             start: "on" },
   floor:    { label: "Floor",    role: "output", states: ["solid", "open"],         start: "solid" },
   spawn:    { label: "Spawn",    role: "event",  states: ["armed", "fired"],        start: "armed" },
   stone:    { label: "Rolling stone", role: "event", states: ["armed", "fired"],   start: "armed" },
@@ -25,10 +24,10 @@ export const statesOf = (o) => { const s = KINDS[o?.kind]?.states; return typeof
 export const startOf = (o) => (o.kind === "dial" ? statesOf(o)[0] : KINDS[o.kind].start);
 export const isSensor = (o) => KINDS[o.kind]?.role === "sensor";
 export const SOURCES = ["switch", "button", "plate", "tripwire"];   // what can be connected to other things
-// What a connection can do to a target: an "object" (door, light, trap...), a "prop" (glows: it has a light) or a "wall".
+// What a connection can do to a target: an "object" (door, light, trap...), a "prop" (glows: it can be switched off) or a "wall".
 export function behaviorsFor(type, target, glows) {
   if (type !== "object") return type === "prop" && glows ? ["light", "vis"] : ["vis"];
-  const own = { door: ["open", "lock"], floor: ["open"], light: ["light"] }[target.kind] || (isSensor(target) ? [] : ["activate"]);
+  const own = { door: ["open", "lock"], floor: ["open"] }[target.kind] || (isSensor(target) ? [] : ["activate"]);
   return [...own, "vis"];
 }
 

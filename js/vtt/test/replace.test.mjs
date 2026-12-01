@@ -6,14 +6,13 @@ const state = () => ({ level: 0, selected: new Set(["w1", "p1"]), map: {
   walls: { w1: { mat: "stone", lv: 0 }, w2: { mat: "stone", lv: 1 }, w3: { mat: "brick", lv: 0 } },
   floors: { f1: { mat: "grass", lv: 0 } }, roofs: { r1: { mat: "stone", lv: 0 } },
   props: { p1: { kind: "table", lv: 0 }, p2: { kind: "decal_moss", lv: 0 }, p3: { kind: "stairs", lv: 0 } },
-}, objects: { d1: { kind: "door", doorKind: "wood", win: false, lv: 0, dir: "h" }, d2: { kind: "door", doorKind: "window", win: true, lv: 0 }, l1: { kind: "light", color: "#ffb347", lv: 0 } } });
+}, objects: { d1: { kind: "door", doorKind: "wood", win: false, lv: 0, dir: "h" }, d2: { kind: "door", doorKind: "window", win: true, lv: 0 } } });
 
-test("plans wall, floor, roof and light replacements", () => {
+test("plans wall, floor, roof replacements", () => {
   const s = state();
   assert.equal(planReplace(s, { category: "wall", from: "stone", to: "brick" }).count, 1);
   assert.deepEqual(planReplace(s, { category: "floor", from: "grass", to: "cobble" }).changes, { "map/floors/f1/mat": "cobble" });
   assert.deepEqual(planReplace(s, { category: "roof", from: "stone", to: "slate" }).changes, { "map/roofs/r1/mat": "slate" });
-  assert.deepEqual(planReplace(s, { category: "light", from: "#ffb347", to: "#ffe9a8" }).changes, { "objects/l1/color": "#ffe9a8" });
 });
 test("supports all levels, skips equal values, and keeps door window flag consistent", () => {
   const s = state();

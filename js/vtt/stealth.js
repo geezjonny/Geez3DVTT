@@ -1,5 +1,6 @@
 // Stealth mode (GM switch). NPC tokens tagged "guard" patrol, watch and listen. A character who is seen is stopped,
 // along with the guard, until the GM rules on it. Players can sneak (C) and listen (Q). The GM page runs the guards.
+import { mapLights } from "./light-types.js";
 import { watch, put, patch, readAt } from "../store.js";
 import { S, mapSize } from "./state.js";
 import { addBarButton, floatWindow } from "./ui.js";
@@ -136,7 +137,7 @@ export function initStealth({ myToken, toast }) {
     for (const [id, t] of all) { const was = moved.get(id); if (was && Math.hypot(t.x - was.x, t.y - was.y) > 2) { was.at = Date.now(); stepped.add(id); } moved.set(id, { x: t.x, y: t.y, at: was?.at || 0 }); }
     // darkness: by day everyone is easy to see; at night only the lit are
     const time = Number(S.atmosphere?.time ?? 12), day = time >= 6 && time < 19;
-    const lights = [...Object.values(S.objects).filter((o) => o.kind === "light" && o.state === "on").map((o) => ({ x: o.x, y: o.y, lv: o.lv ?? 0, radius: o.radius || 120 })),
+    const lights = [...mapLights(S.map),
       ...all.filter(([, t]) => t.torch).map(([, t]) => ({ x: t.x, y: t.y, lv: t.lv ?? 0, radius: 120 }))];
 
     const drawing = S.isGM && S.pick?.zone === "patrol" ? S.pick : null;   // that guard waits while its route is drawn

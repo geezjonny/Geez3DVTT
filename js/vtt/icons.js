@@ -35,9 +35,6 @@ function dial(o, g) {
   const values = o.values || ["N", "E", "S", "W"], i = Math.max(0, values.indexOf(o.state)), a = values.length === 4 ? [-Math.PI / 2, 0, Math.PI / 2, Math.PI][i] : -Math.PI / 2 + i * Math.PI * 2 / values.length;
   line(g, { x1: o.x, y1: o.y, x2: o.x + Math.cos(a) * 11, y2: o.y + Math.sin(a) * 11 }, "dial-pointer"); el("circle", { cx: o.x, cy: o.y, r: 2.5, class: "dial-hub" }, g); label(g, o.x, o.y + 25, o.state, "dial-value"); hit(g, o.x, o.y, 38, 38);
 }
-function light(o, g) {
-  path(g, `M${o.x - 8} ${o.y - 8} H${o.x + 8} L${o.x + 6} ${o.y + 11} H${o.x - 6} Z`, "body lantern"); line(g, { x1: o.x - 9, y1: o.y - 8, x2: o.x + 9, y2: o.y - 8 }, "lantern-cap"); line(g, { x1: o.x - 5, y1: o.y + 11, x2: o.x + 5, y2: o.y + 11 }, "lantern-cap"); path(g, `M${o.x} ${o.y + 5} C${o.x - 5} ${o.y} ${o.x + 1} ${o.y - 1} ${o.x} ${o.y - 7} C${o.x + 7} ${o.y - 1} ${o.x + 5} ${o.y + 5} ${o.x} ${o.y + 5} Z`, "flame"); hit(g, o.x, o.y);
-}
 function floor(o, g) {
   el("rect", { x: o.x - 16, y: o.y - 16, width: 32, height: 32, rx: 2, class: "body" }, g);
   if (o.state === "open") { el("rect", { x: o.x - 11, y: o.y - 10, width: 22, height: 20, class: "floor-hole" }, g); path(g, `M${o.x - 11} ${o.y - 10} L${o.x + 11} ${o.y + 10} M${o.x + 11} ${o.y - 10} L${o.x - 11} ${o.y + 10}`, "floor-hatch"); }
@@ -54,4 +51,4 @@ function sight(o, g) {
 }
 function initiative(o, g) { el("circle", { cx: o.x, cy: o.y, r: 15, class: "body" }, g); path(g, `M${o.x - 8} ${o.y - 8} L${o.x + 8} ${o.y + 8} M${o.x + 8} ${o.y - 8} L${o.x - 8} ${o.y + 8} M${o.x - 9} ${o.y - 3} L${o.x - 3} ${o.y - 9} M${o.x + 9} ${o.y - 3} L${o.x + 3} ${o.y - 9}`, "rune-mark"); hit(g, o.x, o.y); }
 
-export function drawIcon(o, g) { ({ button, sight, initiative, plate, tripwire, gauge, switch: switcho, dial, light, floor, spawn, stone, catapult }[o.kind] || (() => hit(g, o.x, o.y)))(o, g); }
+export function drawIcon(o, g) { ({ button, sight, initiative, plate, tripwire, gauge, switch: switcho, dial, floor, spawn, stone, catapult }[o.kind] || (() => hit(g, o.x, o.y)))(o, g); }

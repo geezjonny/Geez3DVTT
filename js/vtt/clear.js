@@ -2,7 +2,7 @@
 import { doorSeg } from "./door-segment.js";
 import { SOURCES } from "../puzzle/objects.js";
 
-export const CLEAR_KINDS = { "": "Everything", walls: "Walls", floors: "Floors", lights: "Lights", props: "Props", tokens: "Tokens" };
+export const CLEAR_KINDS = { "": "Everything", walls: "Walls", floors: "Floors", props: "Props", tokens: "Tokens" };
 
 // Everything clearable, topmost first: a single click takes the first group it hits.
 function items({ map, objects, tokens }) {
@@ -13,7 +13,7 @@ function items({ map, objects, tokens }) {
   add(0, "tokens", "point", "tokens", tokens);
   add(1, "props", "point", "map/props", map.props);
   for (const [id, o] of Object.entries(objects || {})) {
-    const [rank, type, shape] = o.kind === "door" ? [4, "walls", "door"] : o.kind === "light" ? [3, "lights", "point"] : [2, SOURCES.includes(o.kind) ? "props" : "", "point"];
+    const [rank, type, shape] = o.kind === "door" ? [4, "walls", "door"] : [2, SOURCES.includes(o.kind) ? "props" : "", "point"];
     add(rank, type, shape, "objects", { [id]: o });
   }
   add(5, "walls", "wall", "map/walls", map.walls);

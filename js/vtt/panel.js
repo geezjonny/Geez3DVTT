@@ -23,7 +23,7 @@ $("#mode")?.addEventListener("click", () => {
   renderPanel(true);
 });
 
-const puzzleKinds = Object.entries(KINDS).filter(([k]) => !["door", "light"].includes(k));
+const puzzleKinds = Object.entries(KINDS).filter(([k]) => k !== "door");
 const puzzleGlyph = { plate: "▣", tripwire: "⚯", sight: "◉", gauge: "♥", switch: "⏻", button: "⏺", dial: "◉", floor: "◇", spawn: "☠", stone: "●", catapult: "➶", initiative: "⚔", lantern: "☼", rune: "✦", event: "!" };
 let puzzleRecent = ["plate", "tripwire", "switch", "spawn", "dial"];
 try { puzzleRecent = JSON.parse(localStorage.getItem("vtt-recent-puzzle") || "null") || puzzleRecent; } catch { /* first run */ }

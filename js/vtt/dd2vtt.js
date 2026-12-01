@@ -1,6 +1,7 @@
 // Universal VTT (.dd2vtt) import/export. The parser is deliberately independent
 // of the browser, Firebase, and the rest of the VTT so it can be tested in Node.
 
+import { torchProps, mapLights } from "./light-types.js";
 import { doorSeg } from "./door-segment.js";
 import { MAX_CELLS } from "./bounds.js";
 import { asVehicle, shipsWithout } from "./vehicles.js";
@@ -132,8 +133,8 @@ export async function importGeezMap(name, mode = "merge") {
 }
 export async function listGeezMaps() { const { readAt } = await import("../store.js"); return Object.keys((await readAt("maps")) || {}); }
 
-// mode: "merge" adds the walls, doors and lights to the current scene; "new" starts a fresh scene
-// (the current one is saved first as "Before import ...", so nothing is lost). Only walls, doors and lights are imported.
+// mode: "merge" adds the walls, doors and torches to the current scene; "new" starts a fresh scene
+// (the current one is saved first as "Before import ...", so nothing is lost). A file's lights come in as torches.
 // "vehicle" is "merge" for data from asVehicle().
 export async function applyDD2VTT(data, mode = "merge") {
   const [{ S, mapSize }, { newObject }, store] = await Promise.all([
@@ -161,7 +162,7 @@ export async function applyDD2VTT(data, mode = "merge") {
   for (const p of data.props || []) changes[`map/props/${id("p", n++)}`] = { lv: 0, ...p, ...onFloor };
   for (const l of data.labels || []) changes[`map/labels/${id("l", n++)}`] = { lv: 0, ...l, ...onFloor };
   for (const d of data.doors) if (!data.objects?.[d.id]) changes[`objects/${d.id || id("d", n++)}`] = { ...newObject("door", d.x, d.y, n, { dir: d.dir, ...(d.len ? { len: d.len } : {}), state: d.state, mat: d.mat, doorKind: d.kind || (d.win ? "window" : "wood"), ...(d.win ? { win: true } : {}), ...(d.seg ? { seg: d.seg } : {}) }), ...own(d), lv: L ?? d.lv ?? 0 };
-  for (const l of data.lights) if (!data.objects?.[l.id]) changes[`objects/${l.id || id("l", n++)}`] = { ...newObject("light", l.x, l.y, n, { radius: l.radius, color: l.color, fog: 0, state: "on", ...(l.intensity != null ? { intensity: l.intensity } : {}) }), ...own(l), lv: L ?? l.lv ?? 0 };
+  for (const [lid, t] of torchProps(data.lights, data.walls, data.props)) changes[`map/props/${lid || id("p", n++)}`] = { ...t, lv: L ?? t.lv };
   for (const [oid, o] of Object.entries(data.objects || {})) changes[`objects/${oid}`] = o;
   for (const [gid, g] of Object.entries(data.groups || {})) changes[`groups/${gid}`] = g;
   for (const [fid, f] of Object.entries(data.fog || {})) changes[`map/fog/${id("g", n++)}`] = { open: false, ...f };
@@ -236,7 +237,7 @@ export async function exportDD2VTT() {
     const [x1, y1, x2, y2] = doorSeg(d).map((v) => v / CELL);
     return { position: { x: d.x / CELL, y: d.y / CELL }, bounds: [{ x: x1, y: y1 }, { x: x2, y: y2 }], rotation: 0, closed: d.state !== "open" };
   });
-  const lights = Object.values(S.objects || {}).filter((o) => o?.kind === "light").map((l) => ({ position: { x: l.x / CELL, y: l.y / CELL }, range: (l.radius || 0) / CELL, color: `${String(l.color || "#ffffff").replace(/^#/, "")}ff`, ...(l.intensity != null ? { intensity: l.intensity } : {}) }));
+  const lights = mapLights({ props: S.map.props }).map((l) => ({ position: { x: l.x / CELL, y: l.y / CELL }, range: l.radius / CELL, color: `ff${l.color.replace(/^#/, "")}`, intensity: l.intensity }));
   return new Blob([JSON.stringify({ format: 0.3, resolution: { map_origin: { x: 0, y: 0 }, map_size: { x: cols, y: rows }, pixels_per_grid: 70 }, line_of_sight: walls, objects_line_of_sight: [], portals: doors, lights, image: "" })], { type: "application/json" });
 }
 

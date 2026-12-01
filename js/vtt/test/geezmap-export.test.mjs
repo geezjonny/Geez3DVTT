@@ -10,10 +10,10 @@ const state = {
     floors: { a: { x: 40, y: 40, w: 160, h: 80, mat: "wood", lv: 0 }, b: { x: 40, y: 40, w: 80, h: 40, mat: "stone", lv: 1, elev: 1 } },
     walls: { a: { x1: 40, y1: 40, x2: 200, y2: 40, mat: "brick", lv: 0 }, b: { x1: 40, y1: 120, x2: 200, y2: 120, lv: 0 } },
     roofs: { r: { x: 40, y: 40, w: 80, h: 80, mat: "thatch", lv: 0 } },
-    props: { p1: { kind: "table", x: 100, y: 100, lv: 0 }, p2: { kind: "stairs", x: 60, y: 60, w: 40, h: 80, to: 1, lv: 0 }, p3: { kind: "decal_blood_splatter", x: 80, y: 80, lv: 0 } },
+    props: { p1: { kind: "table", x: 100, y: 100, lv: 0 }, p2: { kind: "stairs", x: 60, y: 60, w: 40, h: 80, to: 1, lv: 0 }, p3: { kind: "decal_blood_splatter", x: 80, y: 80, lv: 0 },
+      p4: { kind: "torch_sconce", x: 100, y: 80, color: "#ffbb77", lv: 0 } },
     labels: { l: { x: 80, y: 20, text: "Goose", lv: 0 } } },
-  objects: { d1: { kind: "door", x: 100, y: 40, dir: "h", state: "closed", doorKind: "wood", lv: 0 }, d2: { kind: "door", x: 120, y: 120, dir: "h", doorKind: "double", lv: 0 }, d3: { kind: "door", x: 40, y: 100, dir: "v", doorKind: "window", lv: 0 },
-    l1: { kind: "light", x: 100, y: 80, radius: 160, color: "#ffbb77", lv: 0 } },
+  objects: { d1: { kind: "door", x: 100, y: 40, dir: "h", state: "closed", doorKind: "wood", lv: 0 }, d2: { kind: "door", x: 120, y: 120, dir: "h", doorKind: "double", lv: 0 }, d3: { kind: "door", x: 40, y: 100, dir: "v", doorKind: "window", lv: 0 } },
   atmosphere: { time: 23, weather: "rain" },
 };
 
@@ -27,7 +27,7 @@ test("export is a geezmap and a dd2vtt at once", () => {
   assert.equal(j.line_of_sight.length, 2);
   assert.equal(j.portals.length, 3);
   assert.equal(j.lights.length, 1);
-  assert.equal(j.lights[0].color, "ffbb77ff");
+  assert.equal(j.lights[0].color, "ffffbb77");
 });
 
 test("GeezSheets parseGeezMap reads it with nothing skipped", () => {
@@ -50,6 +50,7 @@ test("GeezSheets parseDD2VTT reads the same file", () => {
   assert.equal(p.walls.length, 2);
   assert.ok(p.doors.length >= 2);
   assert.equal(p.lights.length, 1);
+  assert.equal(p.lights[0].color, "#ffbb77");
 });
 
 test("scene id", () => assert.equal(sceneId("The Gilded Goose!"), "the-gilded-goose"));

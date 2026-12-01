@@ -34,6 +34,11 @@ export function evaluate({ objects = {}, groups = {}, tokens = {}, blockers = []
         else if (tok && rising) { changes[`tokens/${a.id}/x`] = a.to.x; changes[`tokens/${a.id}/y`] = a.to.y; }
         continue;
       }
+      const lamp = !t && props[a.id];   // a rule on a torch or other prop: on, off or toggle its light
+      if (lamp && ["on", "off", "toggle"].includes(a.action) && (a.action !== "toggle" || rising)) {
+        const off = a.action === "toggle" ? !lamp.off : met === (a.action === "off");
+        if (off !== !!lamp.off) changes[`map/props/${a.id}/off`] = off;
+      }
       if (!t) continue;
       let want;
       if (a.action === "toggle") { if (!rising) continue; const [s0, s1] = statesOf(t); want = states[a.id] === s0 ? s1 : s0; }
@@ -59,7 +64,7 @@ export function evaluate({ objects = {}, groups = {}, tokens = {}, blockers = []
       if (!t) continue;
       if (does.lock && t.kind === "door") flip("locked");
       const s = statesOf(t);
-      if ((does.open || does.light || does.activate) && !isSensor(t) && s.length) {   // open, light and activate all step the target's state
+      if ((does.open || does.activate) && !isSensor(t) && s.length) {   // open, light and activate all step the target's state
         states[tid] = s[(s.indexOf(states[tid]) + 1) % s.length]; changes[`${path}/state`] = states[tid];
         if (t.links) changes[`${path}/was`] = states[tid];   // a flipped lever does not set off its own links: no loops
       }

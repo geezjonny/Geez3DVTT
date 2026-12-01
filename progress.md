@@ -2,6 +2,24 @@
 
 ## 2026-12-01
 
+### Done (latest: Room tool, lights built into things)
+- **Build Controls > Room:** floor and wall dropdowns (default, none or a material) and a props dropdown with
+  checkboxes. Drag to build; one undo. Each ticked prop is placed once along the inside walls (`js/vtt/room.js`).
+- **No more standalone Light** (button, object, and the Clear and Replace choices). Light comes from torches, braziers,
+  campfire, candelabra, fireplace, oven, forge, lamps, rune circles, lava floors and token torches
+  (`js/vtt/light-types.js`).
+- **Imported and old lights become torches:** a sconce on a wall within half a square, else a standing torch. They keep
+  their light colour (`glow`; a prop's Color overrides it) but not their size or brightness. Old ones convert, with the
+  same id, when the GM page sees them, so lever links still work.
+- Lit props and lava do not clear fog (placed lights used to clear 2 squares). Hidden props give no light.
+- Fixed an older bug: the dd2vtt half of exports wrote colours as RRGGBBAA instead of AARRGGBB. Files saved before this
+  still have it there; loading them here is unaffected, and saving again fixes them.
+- Tests pass (143). Castle Alarus saves: all 316 lights convert and keep their colour through `.geezscene` and
+  `.geezmap`. In Chrome (before the colour work): old-light conversion, Room and undo, a small dd2vtt import, night
+  lighting, player page loads.
+- Left to check in the browser: top-down view, a joined player, the full castle on screen (about 90 torch props a floor
+  now draw one by one), `.geezmap` import from GeezSheets, frame rate with large lava areas.
+
 ### Done (later: Clear tool)
 - **Build Controls > Clear** (`js/vtt/clear.js`): choose Everything, Walls, Floors, Lights, Props or Tokens, then **All**
   (every floor), **Entire floor** (both ask first), **Select area** (drag; walls, floors, roofs and fog are cut at the
@@ -56,7 +74,6 @@
 - Moving water has bright foam that still water does not.
 - Devices set to reduce motion show the floors still. Animation stays on a cell until erased.
 - Saves leave out wall height, explored areas, token poses, handouts and the stealth and pause switches.
-- Still not committed: the changed castle scene and the battlemap file.
 - The throwaway table `geez3d-claude-vehicle` (the user tried the floors there) has not been deleted.
 
 ### Left

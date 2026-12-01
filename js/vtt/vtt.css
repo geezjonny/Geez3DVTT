@@ -81,17 +81,16 @@ summary { cursor: pointer; }
 .palkind .bt-win { justify-self: start; }
 .palkind .bt-walls { display: flex; align-items: center; gap: .3rem; }
 .fog-modes, .fog-actions { display: flex; gap: .25rem; flex-wrap: wrap; }
-.label-palette label, .light-values label, .token-palette .tok-fields label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .3rem; min-width: 0; }
+.label-palette label, .token-palette .tok-fields label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .3rem; min-width: 0; }
+.room-form { display: grid; gap: .3rem; }
+.room-form > label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .3rem; }
+.room-props summary { cursor: pointer; }
+.room-props > div { display: grid; max-height: 40vh; overflow: auto; }
 .label-palette input[type="text"], .token-palette .tok-fields input:not([type="color"]) { width: 7rem; min-width: 0; }
 .label-palette input[type="number"] { width: 4rem; }
 .label-recent, .label-list { display: grid; gap: .2rem; max-height: 7rem; overflow: auto; }
 .label-entry { display: flex; gap: .2rem; }
 .label-entry button:first-child { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
-.light-values { display: grid; gap: .25rem; }
-.light-values input[type="number"] { width: 3rem; }
-.light-values label:last-child { grid-template-columns: auto minmax(0, 1fr) auto; }
-.light-values input[type="range"] { width: 100%; min-width: 0; }
-.light-values output { min-width: 2.3rem; text-align: right; }
 .token-palette .tok-recent { display: flex; gap: .25rem; min-height: 1.7rem; }
 .token-palette .token-swatch { width: 1.7rem; height: 1.7rem; padding: 0; display: grid; place-items: center; border-radius: 50%; overflow: hidden; font-weight: 700; font-size: 10px; }
 .token-palette .token-swatch img { width: 100%; height: 100%; object-fit: cover; }
@@ -196,7 +195,6 @@ svg { display: block; width: 100%; height: auto; touch-action: none; user-select
 .obj.state-open .body { fill: #eadfc3; stroke-dasharray: 3 3; }
 .obj.state-dead .body { fill: #7a3a2e; }
 .obj.state-bloodied .body { fill: #d08a58; }
-.light-off .body { fill: #6b6150; }
 .obj.hidden-obj, .token.hidden-obj, .prop.hidden-obj { opacity: .45; }
 .obj.hidden-obj .body { stroke-dasharray: 4 3; }
 .glyph { fill: #1a1208; paint-order: stroke; stroke: #eadfc3; stroke-width: 2px; stroke-linejoin: round; font: bold 16px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
@@ -210,7 +208,6 @@ svg { display: block; width: 100%; height: auto; touch-action: none; user-select
 .gauge-bar { fill: #6b6150; stroke: var(--ink); stroke-width: 1; }
 .gauge-fill { fill: #a94c3d; pointer-events: none; }
 .flame { fill: #d89a2b; stroke: var(--ink); stroke-width: 1.3; }
-.light-off .flame { fill: #51483b; }
 .rune-ring { fill: none; stroke: #8a4f8f; stroke-width: 1.6; stroke-dasharray: 2 3; }
 .state-fired .rune-ring, .state-fired .flame { stroke: #a94c3d; }
 .token text.hp { fill: #3a1e12; font: bold 12px system-ui, sans-serif; text-anchor: middle; pointer-events: none; }
@@ -229,7 +226,6 @@ svg { display: block; width: 100%; height: auto; touch-action: none; user-select
 .obj.state-bloodied .gauge-fill { fill: #a94c3d; }
 .obj .skull-mark { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
 .obj .flame { fill: #f4b52d; stroke: var(--ink); stroke-width: 1.4; pointer-events: none; }
-.obj.light-off .flame { fill: #6b6150; }
 .obj .floor-hole { fill: #3a2819; stroke: var(--ink); stroke-width: 1.8; pointer-events: none; }
 .obj .rune-ring { stroke-dasharray: 3 3; }
 .obj .rune-mark { stroke-width: 1.4; }

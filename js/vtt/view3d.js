@@ -2,6 +2,7 @@
 // another) driven by the live table state. Every floor is drawn, stacked; only the floor you are on gets lights,
 // shadows and detail, the others are cheap dim shells. Prop kit, roofs, picking, ruler, ping and first person come
 // from the GeezSheets 3D view. 1 unit = 1 grid cell = 5 ft = 40 map px. Map (x, y) -> world (x/40, z/40).
+import { mapLights } from "./light-types.js";
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -662,28 +663,13 @@ function buildPropFx(list) {
   }
   fxLive = !!(flames.length || fairies.length);
 }
-function buildFixtures(H) {
-  const sconces = [], braziers = [], flames = [], glowPos = [], glowCol = [];
-  for (const l of data.lights) {
-    let best = null;
-    for (const w of data.walls) { const c = closest(l.x, l.z, w.seg); if (!best || c.d < best.d) best = c; }
-    const color = fire(l.color);
-    let fx = l.x, fy = 0.66, fz = l.z;
-    if (best && best.d < 0.5) {
-      const el = Math.hypot(best.ex, best.ez) || 1, nx = best.d > 0.02 ? (l.x - best.x) / best.d : -best.ez / el, nz = best.d > 0.02 ? (l.z - best.z) / best.d : best.ex / el;
-      const y = Math.max(0.15, H * 0.62), x = best.x + nx * THICK / 2, z = best.z + nz * THICK / 2;
-      sconces.push({ m: matrix(x, y, z, Math.atan2(nx, nz), 1, 1, 1) }); fx = x + nx * 0.2; fz = z + nz * 0.2; fy = y + 0.3;
-    } else braziers.push({ m: matrix(l.x, 0, l.z, l.x * 3, 1, 1, 1) });
-    flames.push({ m: matrix(fx, fy, fz, 0, 1, 1, 1), c: color.clone().lerp(new THREE.Color(0xffe0a0), 0.2) });
-    glowPos.push(fx, fy, fz); glowCol.push(color.r, color.g, color.b);
+function buildFixtures(elevation) { // halos and embers over burning props; the props themselves are the models
+  const glowPos = [], glowCol = [];
+  for (const { flame, color } of data.lights) {
+    if (!flame) continue;
+    const c = fire(color);
+    glowPos.push(flame.x / U, flame.h + elevation(flame.x, flame.y), flame.y / U); glowCol.push(c.r, c.g, c.b);
   }
-  const iron = 0x1c1d23, wood = 0x3a2616, painted3 = () => lit(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-  instances(merged([part3(new THREE.BoxGeometry(0.16, 0.2, 0.04), iron, 0, 0, 0.02), part3(new THREE.BoxGeometry(0.05, 0.05, 0.18), iron, 0, 0, 0.11),
-    part3(new THREE.CylinderGeometry(0.045, 0.025, 0.3, 5), wood, 0, 0.07, 0.19, 0.12), part3(new THREE.CylinderGeometry(0.075, 0.055, 0.07, 6), iron, 0, 0.21, 0.2)]), painted3(), sconces);
-  instances(merged([part3(new THREE.CylinderGeometry(0.22, 0.12, 0.15, 7), iron, 0, 0.45, 0), part3(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 7), 0xc2521f, 0, 0.52, 0),
-    ...[0, 1.26, 2.51, 3.77, 5.03].map((a) => part3(new THREE.ConeGeometry(0.025, 0.14, 4), iron, Math.cos(a) * 0.2, 0.57, Math.sin(a) * 0.2)),
-    ...[0, 2.1, 4.2].map((a) => part3(new THREE.BoxGeometry(0.04, 0.46, 0.04).rotateZ(0.28).rotateY(a), iron, Math.cos(a) * 0.14, 0.21, -Math.sin(a) * 0.14))]), painted3(), braziers);
-  instances(new THREE.OctahedronGeometry(0.09).scale(1, 1.8, 1), fogged(new THREE.MeshBasicMaterial(), Q.flicker), flames, { shadows: false });
   if (!glowPos.length) return;
   if (Q.glow) {
     halos(glowPos, glowCol, 1.5, 0.5);
@@ -788,7 +774,7 @@ function signature() {
 function buildStatic() {
   const { cols, rows, x: x0, y: y0 } = mapSize(), sig = signature();
   data = plan(nowLv());
-  data.lights = Object.entries(S.objects).filter(([, o]) => o.kind === "light" && o.state === "on" && here(o) && canExist(o)).map(([id, o]) => ({ id, x: o.x / U, z: o.y / U, range: (o.radius || 120) / U, power: clamp(0.35 + (Number(o.intensity) || 1) * 0.55, 0.4, 1.2), color: o.color || "#ffb347" }));
+  data.lights = mapLights(S.map).filter(here).map((l) => ({ x: l.x / U, z: l.y / U, range: l.radius / U, power: clamp(0.35 + l.intensity * 0.55, 0.4, 1.2), color: l.color, flame: l.flame }));
   if (sig === staticSig) return false;
   staticSig = sig; animated = false;
   disposeTree(world); world.clear(); disposeTree(others); others.clear(); root = world;
@@ -798,8 +784,9 @@ function buildStatic() {
   buildVehicles(world, nowLv(), (look) => lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, ...look })));
   buildShips(world, nowLv(), (look) => lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, ...look })), Q.blocks);
   for (const lv of all) if (lv !== nowLv()) buildOtherFloor(lv, lv === all[0]);
-  buildWalls(H); buildDoors(H); buildFixtures(H);
+  buildWalls(H); buildDoors(H);
   const elevation = (x, y) => Object.values(S.map.floors || {}).find((a) => here(a) && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h)?.elev / U || 0;
+  buildFixtures(elevation);
   for (const [id, p] of Object.entries(S.map.props || {})) if (here(p) && canExist(p)) buildProp({ ...p, id, elevation: elevation(p.x, p.y) }, id);
   for (const [id, p] of Object.entries(S.map.props || {})) if (!here(p) && canExist(p) && ["stairs", "ladder"].includes(p.kind) && Number(p.to) === nowLv() && p.to !== "") buildProp({ ...p, id, lv: nowLv(), to: lvOf(p) }, id);
   buildPropFx(Object.values(S.map.props || {}).filter((p) => here(p) && canExist(p) && Object.values(p.fx || {}).some(Boolean)).map((p) => ({ ...p, elevation: elevation(p.x, p.y) })));
@@ -812,9 +799,9 @@ function buildStatic() {
     if (fp) m.material = lit(new THREE.MeshLambertMaterial({ color: m.material.color, side: THREE.DoubleSide, flatShading: true }));   // seen from inside
     roofs.push({ a, m }); world.add(m);
   }
-  for (const [id, o] of Object.entries(S.objects)) if (here(o) && canExist(o) && o.kind !== "door" && o.kind !== "light") trap(id, o);
+  for (const [id, o] of Object.entries(S.objects)) if (here(o) && canExist(o) && o.kind !== "door") trap(id, o);
   for (const a of Object.values(S.map.labels || {})) if (here(a) && seenByRules(a)) { const s = sprite(a.text || "", { color: a.color && a.color !== "#3d2632" ? a.color : "#e6ebf1", size: 0.45 * (a.size || 1) }); s.position.set(a.x / U, H + 0.3, a.y / U); world.add(s); }
-  // invisible boxes that make walls, doors and lights easy to click
+  // invisible boxes that make walls, doors and traps easy to click
   const hits = []; hitIds = [];
   const hit = (type, id, m) => { hits.push({ m }); hitIds.push({ type, id }); };
   if (S.isGM) {
@@ -823,12 +810,7 @@ function buildStatic() {
   }
   for (const w of data.walls) hit(w.door ? "object" : "wall", w.door || w.id, onSeg(w.seg, H / 2, H, 0.3));
   for (const d of data.doors) if (canExist(d.o) && d.kind !== "secret") hit("object", d.id, onSeg(d.seg, H / 2 + 0.05, H + 0.1, 0.5, 0.98));
-  if (S.isGM) for (const [id, o] of Object.entries(S.objects)) if (here(o) && o.kind === "light") {
-    const on = o.state === "on";
-    if (!on) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), new THREE.MeshBasicMaterial({ color: 0x55505c, wireframe: true })); m.position.set(o.x / U, 0.6, o.y / U); world.add(m); }
-    hit("object", id, matrix(o.x / U, 0.55, o.y / U, 0, 0.55, 1, 0.55));
-  }
-  for (const [id, o] of Object.entries(S.objects)) if (here(o) && canExist(o) && o.kind !== "door" && o.kind !== "light") {   // small pieces get a roomier click box
+  for (const [id, o] of Object.entries(S.objects)) if (here(o) && canExist(o) && o.kind !== "door") {   // small pieces get a roomier click box
     const n = o.kind === "tripwire" ? o.len || 3 : 1, v = o.dir === "v", wide = o.kind === "switch" || o.kind === "button" || o.kind === "tripwire" ? 0.5 : 0.85, tall = o.kind === "plate" || o.kind === "tripwire" ? 0.3 : 0.75;
     hit("object", id, matrix(o.x / U + (v ? 0 : (n - 1) / 2), tall / 2, o.y / U + (v ? (n - 1) / 2 : 0), 0, n > 1 && !v ? n : wide, tall, n > 1 && v ? n : wide));
   }
@@ -1311,7 +1293,7 @@ function loop(now) {
   }
   const changed = !fp && controls.update();
   syncFlat();
-  const flame = Q.flicker && (data?.lights.length || fxLive || hovering) && now - drawn >= 32;
+  const flame = Q.flicker && (data?.lights.some((l) => l.flame) || fxLive || hovering) && now - drawn >= 32;
   const quake = calm.matches ? 0 : Math.max(0, quakeUntil - now) / QUAKE_MS;
   if (quake) moving = true;
   const flowing = animated && !calm.matches && now - drawn >= (level === "low" ? 50 : 32);   // still for people who turn motion off

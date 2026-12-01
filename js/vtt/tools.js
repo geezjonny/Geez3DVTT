@@ -9,7 +9,7 @@ import { floatWindow, addBarButton, toolbar, svg } from "./ui.js";
 import { generateDungeon } from "./gen.js";
 import { cutWall, segmentDoors, doorKind, doorHalf } from "./door-segment.js";
 import { doorSeg } from "./reach.js";
-import { LIGHT_MATS, LIGHT_DEFAULT, lightSettings, clampIntensity, lightIntensity } from "./light-types.js";
+import { roomProps } from "./room.js";
 import { recentTokenRefs, tokenInitials, TOKEN_BASE, tokenFileName, artFor } from "./token-palette.js";
 import { loadArt } from "./tokenpics.js";
 import { grown, MAX_CELLS } from "./bounds.js";
@@ -22,11 +22,10 @@ import { put as rawPut } from "../store.js";
 const HINT = {
   token: "Click a cell to drop a token.", wall: "Drag to draw a wall (snaps to the grid).", floor: "Drag to paint a floor area.",
   fog: "Drag to fog a room (snaps to cells). Right-click fog to reveal it to players.", roof: "Drag to cover an area with a roof. Right-click a roof to lift it.", prop: "Click a cell to place it. Drag props to move them.",
-  label: "Click a cell to place a map label.", "obj:door": "Click or drag from one point to another to place doors.", "obj:light": "Click a cell to place a light.",
+  label: "Click a cell to place a map label.", "obj:door": "Click or drag from one point to another to place doors.", room: "Drag to build a room.",
 };
 export const WALL_MATS = ["stone", "ashlar", "marble", "brick", "fieldstone", "plaster", "timber", "wood", "palisade", "cave", "hedge", "earth", "cobble", "iron"];
 export const FLOOR_MATS = ["stone", "slab", "cobble", "marble", "tile", "wood", "carpet", "dirt", "cave", "sand", "grass", "snow", "water", "mud", "shallow", "ice", "lava", "swamp", "bone", "void", "gravel", "moss", "iron"];
-export const LIGHT_COLORS = Object.fromEntries(LIGHT_MATS.map((m) => [m.color, m.label]));
 const matSel = (list) => `<select data-o="mat"><option value="">default</option>${list.map((m) => `<option value="${m}">${m}</option>`).join("")}</select>`;
 let wallsAround = true;   // the Floors window's "Draw walls around it" box
 let curMat = "", curMode = "", curElev = 5;   // the active window's choices
@@ -45,7 +44,7 @@ function patchGrowing(changes, a, b) {
   patch(changes);
   if (next) S.map.size = next;   // after patch, so undo keeps the old size; before the echo, so the next wall sees it
 }
-const opt = (k) => $(`#toolbar [data-o="${k}"]`) || tokWin?.body.querySelector(`[data-o="${k}"]`) || kw.light?.body.querySelector(`[data-o="${k}"]`);
+const opt = (k) => $(`#toolbar [data-o="${k}"]`) || tokWin?.body.querySelector(`[data-o="${k}"]`);
 // Build > Token: a floating window (like the floor/prop palettes) with a PC / NPC dropdown; then click the map to drop it.
 let tokWin = null;
 let genWin = null;
@@ -143,17 +142,17 @@ export function snapFor(kind, p, o = {}) {
 }
 
 // ---- build windows ------------------------------------------------------
-// One small window per kind (Floors, Walls, Doors, Roofs, Lights, Props): its 5 most recently used swatches as icons, and
+// One small window per kind (Floors, Walls, Doors, Roofs, Props): its 5 most recently used swatches as icons, and
 // under them a dropdown with the rest. The window you last touched is what you draw with; close them all (or Esc) to stop.
 const KP = {
   floor: { key: "floor", label: "Floors", mats: FLOOR_MATS }, wall: { key: "wall", label: "Walls", mats: WALL_MATS, fixed: "line" },
   door: { key: "obj:door", label: "Doors", mats: WALL_MATS, fixed: "place", door: true }, roof: { key: "roof", label: "Roofs", mats: ROOF_MATS },
   elevation: { key: "elevation", label: "Elevation" },
-  light: { key: "obj:light", label: "Lights", mats: LIGHT_MATS, fixed: "place" }, object: { key: "obj:", label: "Objects", fixed: "place", object: true }, prop: { key: "prop", label: "Props", props: true, fixed: "place" },
+  room: { key: "room", label: "Room", fixed: "place" }, object: { key: "obj:", label: "Objects", fixed: "place", object: true }, prop: { key: "prop", label: "Props", props: true, fixed: "place" },
   fog: { key: "fog", label: "Fog" }, anim: { key: "anim", label: "Animation" }, label: { key: "label", label: "Labels", fixed: "place" },
   clear: { key: "clear", label: "Clear", fixed: "place" },
 };
-let palObj = "plate", palProp = "crate", palLight = LIGHT_DEFAULT.id, palRot = 0, palScale = 1, palColor = "", palRandomRot = false, palRandomScale = false, palFlip = false;
+let palObj = "plate", palProp = "crate", palRot = 0, palScale = 1, palColor = "", palRandomRot = false, palRandomScale = false, palFlip = false;
 let fogMode = "cover", floorMode = "paint", labelEdit = null;
 const anim = { mode: "apply", dir: "s", speed: "2" };
 const ANIM_ARROWS = { n: ["↑", "up"], w: ["←", "left"], still: ["•", "nowhere"], e: ["→", "right"], s: ["↓", "down"] };
@@ -169,38 +168,40 @@ function clearAll(scope) {
   if (Object.keys(changes).length && confirm(`Clear ${CLEAR_KINDS[clearKind].toLowerCase()} on ${scope === "all" ? "every floor" : "this floor"}? Ctrl+Z brings it back.`)) patch(changes);
 }
 function clearSome(where) { const changes = planClear(S, { kind: clearKind, level: S.level ?? S.map.level ?? 0, ...where }); if (Object.keys(changes).length) patch(changes); }
+const room = { floor: "", wall: "", props: new Set() };   // Room: "" is the default material, "none" leaves it out
+const roomHTML = () => {
+  const pick = (key, label, mats) => `<label>${label} <select data-room="${key}">${[["", "default"], ["none", "none"], ...mats.map((m) => [m, m])].map(([v, l]) => `<option value="${v}"${v === room[key] ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
+  const groups = {}; for (const [id, l] of Object.entries(PROPS)) (groups[PROP_CATALOG[id].category] ||= []).push([id, l]);
+  return `<div class="room-form">${pick("floor", "Floor", FLOOR_MATS)}${pick("wall", "Wall", WALL_MATS)}<details class="room-props"><summary>Props (<span data-room-count>${room.props.size}</span>)</summary><div>${Object.entries(groups).map(([cat, list]) => `<b>${cat}</b>${list.map(([id, l]) => `<label><input type="checkbox" data-room-prop="${id}"${room.props.has(id) ? " checked" : ""}> ${l}</label>`).join("")}`).join("")}</div></details><div class="tok-hint">Drag on the map to build the room.</div></div>`;
+};
 const labelSettings = { text: "", size: 1, color: "#3d2632" };
 let labelRecent = [];
 try { labelRecent = JSON.parse(localStorage.getItem("vtt-recent-labels") || "[]"); } catch { /* first run */ }
-const lightValues = Object.fromEntries(LIGHT_MATS.map((m) => [m.id, lightSettings(m)]));
 const bt = { kind: "floor", mats: {}, window: false };
-const SEED = { floor: ["default", "stone", "wood", "grass", "water"], wall: ["default", "stone", "brick", "wood", "plaster"], door: ["default", "wood", "iron", "stone", "brick"], roof: ["default", "thatch", "slate", "tile", "wood"], elevation: [-10, 5, 10, 15, 20], light: LIGHT_MATS.slice(0, 5).map((m) => m.id), prop: ["crate", "table", "chair", "barrel", "chest"], object: ["plate", "switch", "spawn", "tripwire", "dial"], fog: [] };
-const OBJ_KINDS = Object.entries(KINDS).filter(([k]) => k !== "door" && k !== "light");
+const SEED = { floor: ["default", "stone", "wood", "grass", "water"], wall: ["default", "stone", "brick", "wood", "plaster"], door: ["default", "wood", "iron", "stone", "brick"], roof: ["default", "thatch", "slate", "tile", "wood"], elevation: [-10, 5, 10, 15, 20], prop: ["torch_sconce", "crate", "table", "barrel", "chest"], object: ["plate", "switch", "spawn", "tripwire", "dial"], fog: [] };
+const OBJ_KINDS = Object.entries(KINDS).filter(([k]) => k !== "door");
 const OBJ_GLYPH = { button: "⏺", plate: "▣", tripwire: "┅", sight: "◉", gauge: "♥", switch: "⏻", dial: "◔", floor: "▦", spawn: "☠", stone: "●", catapult: "➶", initiative: "⚔" };
 const keyOf = (k) => (KP[k].object ? "obj:" + palObj : KP[k].key);
 let recent = SEED;
 try { const r = JSON.parse(localStorage.getItem("vtt-recent-swatches") || "null"); if (r) recent = { ...SEED, ...r }; } catch { /* first run */ }
 const kw = {};
 const remember = (kind, v) => { recent[kind] = [v, ...(recent[kind] || []).filter((x) => x !== v)].slice(0, 5); try { localStorage.setItem("vtt-recent-swatches", JSON.stringify(recent)); } catch { /* private mode */ } };
-const current = (k) => k === "elevation" ? curElev : KP[k].object ? palObj : KP[k].props ? palProp : k === "light" ? palLight : bt.mats[k] || "default";
+const current = (k) => k === "elevation" ? curElev : KP[k].object ? palObj : KP[k].props ? palProp : bt.mats[k] || "default";
 const propGlyph = (k) => { const s = PROP_CATALOG[k]?.shape || "mark"; return s === "rect" ? "<rect x='4' y='8' width='24' height='16' rx='3'/><path d='M7 11l18 10'/>" : s === "round" ? "<circle cx='16' cy='16' r='11'/><circle cx='16' cy='16' r='5' fill='none'/>" : s === "leaf" ? "<circle cx='10' cy='17' r='8'/><circle cx='22' cy='13' r='8'/><circle cx='16' cy='16' r='2'/>" : s === "rock" ? "<path d='M3 23l5-15 14-3 7 14-10 5z'/>" : "<circle cx='16' cy='16' r='9'/><path d='M4 16h24M16 4v24'/>"; };
 const chipHTML = (k, v) => KP[k].object || (KP[k].props && SOURCES.includes(v)) ? `<button type="button" class="swatch ico" data-v="${v}" title="${KINDS[v]?.label || v}">${OBJ_GLYPH[v] || "?"}</button>`
   : KP[k].props ? `<button type="button" class="swatch ico" data-v="${v}" title="${PROPS[v] || v}"><svg viewBox="0 0 32 32" aria-label="${PROPS[v] || v}">${propGlyph(v)}</svg></button>`
-  : k === "light" ? (() => { const m = LIGHT_MATS.find((x) => x.id === v) || LIGHT_DEFAULT; return `<button type="button" class="swatch ico" data-v="${v}" title="${m.label}"><svg viewBox="0 0 32 32" aria-label="${m.label}"><path d="M16 27c-6 0-8-4-6-8 1-2 3-3 3-7 4 3 7 6 7 10 0 3-1 5-4 5z" fill="${m.color}" stroke="currentColor"/></svg></button>`; })()
   : k === "elevation" ? `<button type="button" class="swatch elev-swatch" data-elev="${v}" title="${v} feet">${v}</button>`
   : `<button type="button" class="swatch ico" data-v="${v}" title="${v}"><i style="background:${FLOOR_COL[v] || "#d8d0c0"}"></i></button>`;
 function optionsHTML(k) {
   const c = KP[k]; let h = `<option value="" selected disabled>more…</option>`;
   if (c.object) h += OBJ_KINDS.map(([id, o]) => `<option value="${id}">${o.label}</option>`).join("");
   else if (c.props) { h += `<optgroup label="Interactive">${SOURCES.map((id) => `<option value="${id}">${KINDS[id].label}</option>`).join("")}</optgroup>`; const g = {}; for (const [id, l] of Object.entries(PROPS)) (g[PROP_CATALOG[id]?.category || "other"] ||= []).push([id, l]); for (const [cat, list] of Object.entries(g)) h += `<optgroup label="${cat}">${list.map(([id, l]) => `<option value="${id}">${l}</option>`).join("")}</optgroup>`; }
-  else if (k === "light") h += LIGHT_MATS.map((m) => `<option value="${m.id}">${m.label}</option>`).join("");
   else h += ["default", ...(c.mats || [])].map((m) => `<option value="${m}">${m}</option>`).join("");
   return h;
 }
-const winHTML = (k) => { const c = KP[k]; return k === "clear" ? clearHTML() : k === "anim" ? animHTML() : k === "elevation" ? `<label class="elev-value">Height <input data-elev type="number" step="5" value="${curElev}"></label><div class="bt-recent elev-presets">${SEED.elevation.map((v) => chipHTML(k, v)).join("")}</div>` : `<div class="bt-recent"></div>${c.props ? `<div class="bt-recent bt-fixed">${SOURCES.map((v) => chipHTML(k, v)).join("")}</div>` : ""}<select data-more aria-label="More ${c.label}">${optionsHTML(k)}</select>`
+const winHTML = (k) => { const c = KP[k]; return k === "room" ? roomHTML() : k === "clear" ? clearHTML() : k === "anim" ? animHTML() : k === "elevation" ? `<label class="elev-value">Height <input data-elev type="number" step="5" value="${curElev}"></label><div class="bt-recent elev-presets">${SEED.elevation.map((v) => chipHTML(k, v)).join("")}</div>` : `<div class="bt-recent"></div>${c.props ? `<div class="bt-recent bt-fixed">${SOURCES.map((v) => chipHTML(k, v)).join("")}</div>` : ""}<select data-more aria-label="More ${c.label}">${optionsHTML(k)}</select>`
   + (c.door ? `<button type="button" class="swatch bt-win" data-win title="Windows never open; sight passes">Window</button>` : "")
   + (c.key === "floor" ? `<div class="fog-modes"><button type="button" data-floor-mode="paint">Paint</button><button type="button" data-floor-mode="cut" title="Drag to cut away the map picture, showing the floor below">Cut picture</button><button type="button" data-floor-mode="restore" title="Drag over a cut to put the picture back">Restore</button></div><label class="bt-walls"><input type="checkbox" data-walls ${wallsAround ? "checked" : ""}> Draw walls around it</label>` : "")
-  + (k === "light" ? `<div class="light-values"><label>Radius <input data-o="radius" type="number" min="1" max="12" step="1"></label><label>Fog <input data-o="fog" type="number" min="0" max="12" step="1"></label><label>Intensity <input data-o="intensity" type="range" min="0.2" max="1.5" step="0.05"><output data-intensity></output></label></div>` : "")
   + (k === "fog" ? `<div class="fog-modes"><button type="button" data-fog-mode="reveal">Reveal</button><button type="button" data-fog-mode="cover">Cover</button><button type="button" data-fog-mode="clear">Clear</button></div><div class="fog-actions"><button type="button" data-fog-all="reveal">Clear all</button><button type="button" data-fog-all="cover">Cover all</button></div>` : "")
   + (c.props ? `<div class="prop-options"><label>Rotation <input data-pal="rot" type="number" min="0" max="359" value="${palRot}" style="width:4rem"></label><label><input data-pal="rrot" type="checkbox"> random</label><label>Scale <input data-pal="scale" type="number" min="0.1" max="30" step="0.1" value="${palScale}" style="width:4rem"></label><label>Color <input data-pal="color" type="color" value="${palColor || "#ffffff"}"></label><button type="button" data-pal-natural>natural</button><label><input data-pal="rscale" type="checkbox"> random</label><label><input data-pal="flip" type="checkbox"> Mirror</label></div>` : ""); };
 function renderRecent(k) { const box = kw[k]?.body.querySelector(".bt-recent"); if (box) box.innerHTML = (recent[k] || []).map((v) => chipHTML(k, v)).join(""); }
@@ -223,17 +224,16 @@ function syncPalette() {
     w.body.querySelectorAll("[data-clear-mode]").forEach((b) => b.classList.toggle("on", b.dataset.clearMode === clearMode));
   }
 }
-function renderLightValues() { const w = kw.light?.body, s = lightValues[palLight] || lightSettings(LIGHT_DEFAULT); if (!w) return; w.querySelector('[data-o="radius"]').value = s.radius; w.querySelector('[data-o="fog"]').value = s.fog; w.querySelector('[data-o="intensity"]').value = s.intensity; w.querySelector("[data-intensity]").value = s.intensity.toFixed(2); }
 function pick(kind, v) {
   const c = KP[kind];
-  if (c.object) palObj = v; else if (c.props) palProp = v; else if (kind === "light") { palLight = v; lightValues[v] ||= lightSettings(LIGHT_MATS.find((m) => m.id === v)); renderLightValues(); } else bt.mats[kind] = v === "default" ? "" : v;
+  if (c.object) palObj = v; else if (c.props) palProp = v; else bt.mats[kind] = v === "default" ? "" : v;
   if (!(c.props && SOURCES.includes(v))) { remember(kind, v); renderRecent(kind); }   // the four working props have their own row
   activate(kind);
 }
 function activate(kind) { bt.kind = kind; applyPal(); }
 function kindWin(kind) {
   if (kw[kind]) return kw[kind];
-  const c = KP[kind], at = { floor: [190, 90], anim: [190, 260], wall: [370, 90], door: [550, 90], roof: [730, 90], light: [910, 90], clear: [550, 260], elevation: [910, 260], prop: [190, 260], object: [370, 260] }[kind] || [190, 90];   // side by side
+  const c = KP[kind], at = { floor: [190, 90], anim: [190, 260], wall: [370, 90], door: [550, 90], roof: [730, 90], room: [370, 90], clear: [550, 260], elevation: [910, 260], prop: [190, 260], object: [370, 260] }[kind] || [190, 90];   // side by side
   const w = kw[kind] = floatWindow({ id: "pal-" + kind, title: c.label, x: at[0], y: at[1], hidden: true }); w.body.className += " palkind";
   w.body.innerHTML = winHTML(kind); renderRecent(kind);
   w.body.addEventListener("click", (e) => {
@@ -248,10 +248,9 @@ function kindWin(kind) {
     const chip = e.target.closest("[data-v]"); if (chip) { if (kind === "floor") floorMode = "paint"; pick(kind, chip.dataset.v); }
     const elev = e.target.closest("button[data-elev]"); if (elev) { curElev = Number(elev.dataset.elev); w.body.querySelector("input[data-elev]").value = curElev; bt.kind = kind; applyPal(); }
   });
-  w.body.addEventListener("change", (e) => { if (kind === "elevation" && e.target.matches("[data-elev]")) { curElev = Number(e.target.value) || 0; return; } if (e.target.matches("[data-clear-kind]")) { clearKind = e.target.value; return; } if (e.target.matches("[data-anim-speed]")) { anim.speed = e.target.value; return; } if (e.target.matches("[data-walls]")) { wallsAround = e.target.checked; return; } if (e.target.matches("[data-more]") && e.target.value) { pick(kind, e.target.value); e.target.value = ""; } });
-  w.body.addEventListener("input", (e) => { const p = e.target.dataset.pal; if (kind === "light" && e.target.dataset.o) { const s = lightValues[palLight]; s[e.target.dataset.o] = e.target.dataset.o === "intensity" ? clampIntensity(e.target.value) : Math.max(e.target.dataset.o === "fog" ? 0 : 1, Math.min(12, Number(e.target.value) || 0)); if (e.target.dataset.o === "intensity") e.target.value = s.intensity, w.body.querySelector("[data-intensity]").value = s.intensity.toFixed(2); return; } if (!p) return; if (p === "rot") palRot = +e.target.value || 0; if (p === "scale") { palScale = Math.max(.1, Math.min(30, +e.target.value || 1)); e.target.value = palScale; } if (p === "color") palColor = e.target.value; if (p === "rrot") palRandomRot = e.target.checked; if (p === "rscale") palRandomScale = e.target.checked; if (p === "flip") palFlip = e.target.checked; });
+  w.body.addEventListener("change", (e) => { if (kind === "elevation" && e.target.matches("[data-elev]")) { curElev = Number(e.target.value) || 0; return; } if (e.target.matches("[data-room]")) { room[e.target.dataset.room] = e.target.value; return; } if (e.target.matches("[data-room-prop]")) { room.props[e.target.checked ? "add" : "delete"](e.target.dataset.roomProp); w.body.querySelector("[data-room-count]").textContent = room.props.size; return; } if (e.target.matches("[data-clear-kind]")) { clearKind = e.target.value; return; } if (e.target.matches("[data-anim-speed]")) { anim.speed = e.target.value; return; } if (e.target.matches("[data-walls]")) { wallsAround = e.target.checked; return; } if (e.target.matches("[data-more]") && e.target.value) { pick(kind, e.target.value); e.target.value = ""; } });
+  w.body.addEventListener("input", (e) => { const p = e.target.dataset.pal; if (!p) return; if (p === "rot") palRot = +e.target.value || 0; if (p === "scale") { palScale = Math.max(.1, Math.min(30, +e.target.value || 1)); e.target.value = palScale; } if (p === "color") palColor = e.target.value; if (p === "rrot") palRandomRot = e.target.checked; if (p === "rscale") palRandomScale = e.target.checked; if (p === "flip") palFlip = e.target.checked; });
   if (kind === "elevation") w.body.addEventListener("input", (e) => { if (e.target.matches("input[data-elev]")) curElev = Number(e.target.value) || 0; });
-  if (kind === "light") { w.body.querySelector("[data-more]").value = palLight; renderLightValues(); }
   w.el.addEventListener("pointerdown", () => activate(kind));   // touching a window makes it the one you draw with
   w.el.addEventListener("fwin-close", () => {
     const next = Object.keys(kw).find((k) => k !== kind && kw[k].visible());
@@ -331,7 +330,7 @@ export function makeShip(id = null) {   // an id: keep building that ship
   if (!id) rawPut(`map/vehicles/${S.drawing}`, { drawn: true, name: "Ship" });   // not an undo step: undoing a first floor keeps the ship
   if (!shipWin) {
     shipWin = floatWindow({ id: "make-ship", title: "Make ship", x: 190, y: 330, hidden: true }); shipWin.body.className += " palkind";
-    shipWin.body.innerHTML = `<form class="prop-options"><span>Draw the ship now: floors, walls, doors, lights and props, on any floor. It all becomes one piece.</span><label>Name <input name="name" type="text" maxlength="40"></label><button type="submit">Done</button></form>`;
+    shipWin.body.innerHTML = `<form class="prop-options"><span>Draw the ship now: floors, walls, doors and props, on any floor. It all becomes one piece.</span><label>Name <input name="name" type="text" maxlength="40"></label><button type="submit">Done</button></form>`;
     shipWin.body.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); finishShip(); });
     shipWin.body.addEventListener("change", (e) => { if (S.map.vehicles?.[S.drawing]) put(`map/vehicles/${S.drawing}/name`, e.target.value.trim() || "Ship"); });
     shipWin.el.addEventListener("fwin-close", () => finishShip());
@@ -349,11 +348,11 @@ function finishShip() {
 // shortcut: roofs, elevation, labels and the dungeon generator have no button; add one here if wanted.
 const BUILD = [
   ["blank", "Blank grid", '<path d="M3 3h18v18H3ZM9 3v18m6-18v18M3 9h18M3 15h18"/>'],
+  ["room", "Room", '<path d="M3 3h18v18h-6M9 21H3V3M7 7h4v4H7Z"/>'],
   ["wall", "Walls", '<path d="M2 4h20v16H2ZM2 12h20M8 4v8m8 0v8"/>'],
   ["floor", "Floors", '<path d="m12 3 10 9-10 9L2 12Zm-5 4 10 10M7 17 17 7"/>'],
   ["anim", "Animation", '<path d="M2 7q2.5-3 5 0t5 0 5 0 5 0M2 13q2.5-3 5 0t5 0 5 0 5 0M2 19q2.5-3 5 0t5 0 5 0 5 0"/>'],
   ["door", "Doors and windows", '<path d="M4 21V3h16v18M7 21V5h10v16M13 13h1"/>'],
-  ["light", "Lights", '<path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0l-1 2H9Z"/>'],
   ["prop", "Props", '<path d="m3 6 9-4 9 4v12l-9 4-9-4Zm0 0 9 4 9-4M12 10v12"/>'],
   ["fog", "Fog", '<path d="M3 8h13m-9 4h14M3 16h12m-7 4h11"/>'],
   ["ship", "Make ship", '<path d="M3 15h18l-3 5H6ZM12 3v12M12 4l7 8h-7"/>'],
@@ -398,7 +397,7 @@ function placeObject(kind, p, set = {}) {
   const snap = snapFor(kind, p), n = Object.values(S.objects).filter((o) => o.kind === kind).length + 1;
   const extra = kind === "dial" ? { values: ["N", "E", "S", "W"] } : kind === "gauge" ? { token: Object.keys(S.tokens).find((k) => S.tokens[k].hp != null) }
     : kind === "tripwire" ? { len: 3, dir: "h" } : kind === "spawn" ? { hp: 5 } : kind === "door" ? { dir: snap.dir, doorKind: curMode === "window" ? "window" : "wood", ...(curMode === "window" ? { win: true } : {}), ...(matOf() ? { mat: matOf() } : {}) }
-    : kind === "light" ? (() => { const m = LIGHT_MATS.find((x) => x.id === palLight) || LIGHT_DEFAULT, s = lightValues[palLight] || lightSettings(m); return { lightType: m.id, radius: s.radius * 40, color: m.color, fog: s.fog, intensity: s.intensity }; })() : {};
+    : {};
   put(`objects/${kind}${Date.now().toString(36)}`, { ...newObject(kind, snap.x, snap.y, n, { ...extra, ...set }), lv: S.level ?? 0, ...onShip() });
 }
 function segmentEnd(a, p) {
@@ -438,10 +437,19 @@ function doorsUnder(a, b) {
 }
 // Doors and windows sitting on a new wall's line are replaced by it.
 function doorsClear(a, b, changes) { for (const [id] of doorsUnder(a, b)) changes[`objects/${id}`] = null; }
-function placeWall(a, b, mat, extra = {}) {
-  const changes = {}; wallClear(a, b, changes); doorsClear(a, b, changes);
-  changes[`map/walls/${uid("w")}`] = { x1: a.x, y1: a.y, x2: b.x, y2: b.y, lv: S.level ?? 0, ...(mat ? { mat } : {}), ...extra, ...onShip() };
-  patchGrowing(changes, a, b);
+function wallChanges(a, b, mat, changes, extra = {}, tag = "") {
+  wallClear(a, b, changes); doorsClear(a, b, changes);
+  changes[`map/walls/${uid("w")}${tag}`] = { x1: a.x, y1: a.y, x2: b.x, y2: b.y, lv: S.level ?? 0, ...(mat ? { mat } : {}), ...extra, ...onShip() };
+}
+function placeWall(a, b, mat) { const changes = {}; wallChanges(a, b, mat, changes); patchGrowing(changes, a, b); }
+const sidesOf = ({ x, y, w, h }) => [[x, y, x + w, y], [x + w, y, x + w, y + h], [x + w, y + h, x, y + h], [x, y + h, x, y]];
+// Build > Room: floor, walls and the ticked props in one drag (and one undo).
+function placeRoom(r) {
+  const changes = {}, lv = S.level ?? 0;
+  if (room.floor !== "none") changes[`map/floors/${uid("f")}`] = { ...r, lv, ...(room.floor ? { mat: room.floor } : {}), ...onShip() };
+  if (room.wall !== "none") sidesOf(r).forEach(([x1, y1, x2, y2], i) => wallChanges({ x: x1, y: y1 }, { x: x2, y: y2 }, room.wall, changes, {}, `r${i}`));
+  roomProps(r, [...room.props]).forEach((p, i) => { changes[`map/props/${uid("p")}${i}`] = { ...p, lv, ...onShip() }; });
+  patchGrowing(changes, r, { x: r.x + r.w, y: r.y + r.h });
 }
 function placeDoors(d) {
   const door = segmentDoors(d.a, d.b).door; if (!door) return;
@@ -514,7 +522,7 @@ export function toolDown(e, p) {
   else if (t === "prop") placeProp(p);
   else if (t === "wall") beginSegment("wall", e, p);
   else if (t === "floor" && floorMode !== "paint") { const c = openCell(p); drag = { type: "cut", mode: floorMode, a: c, b: c }; capture(e); preview(); }
-  else if (t === "floor" || t === "roof" || t === "fog" || t === "elevation" || t === "anim") { const c = t === "floor" ? openCell(p) : cellOf(p); drag = { type: t, a: c, b: c }; capture(e); preview(); }
+  else if (t === "floor" || t === "room" || t === "roof" || t === "fog" || t === "elevation" || t === "anim") { const c = t === "floor" || t === "room" ? openCell(p) : cellOf(p); drag = { type: t, a: c, b: c }; capture(e); preview(); }
   return true;
 }
 function rectOf(d) {
@@ -533,7 +541,7 @@ function preview() {
   const l = $("#preview"); l.textContent = ""; S.v3d?.preview(drag && drag.type !== "propmove" ? ghostSegments() : []); if (!drag || drag.type === "propmove") return;
   if (drag.type === "wall") el("line", { x1: drag.a.x, y1: drag.a.y, x2: drag.b.x, y2: drag.b.y, class: "wall ghost" }, l);
   else if (drag.type === "door") for (const [x1, y1, x2, y2] of ghostSegments()) el("line", { x1, y1, x2, y2, class: "doorbar ghost" }, l);
-  else { const r = rectOf(drag); el("rect", { x: r.x, y: r.y, width: r.w, height: r.h, class: `ghost ${drag.type}ghost` }, l); }
+  else { const r = rectOf(drag); el("rect", { x: r.x, y: r.y, width: r.w, height: r.h, class: `ghost ${drag.type === "room" ? "floor" : drag.type}ghost` }, l); }
 }
 export function toolMove(e, p) {
   if (!drag) return false;
@@ -543,7 +551,7 @@ export function toolMove(e, p) {
     return true;
   }
   if (drag.type === "wall" || drag.type === "door") { const b = segmentEnd(drag.a, p); drag.b = b; drag.moved = drag.a.x !== b.x || drag.a.y !== b.y; preview(); return true; }
-  drag.b = drag.type === "floor" || drag.type === "cut" ? openCell(p) : cellOf(p); preview(); return true;
+  drag.b = ["floor", "room", "cut"].includes(drag.type) ? openCell(p) : cellOf(p); preview(); return true;
 }
 export function toolUp() {
   if (!drag) return false;
@@ -563,6 +571,7 @@ export function toolUp() {
     else { const gone = Object.entries(S.map.holes || {}).filter(([, a]) => onLevel(a) && a.x < r.x + r.w && a.x + a.w > r.x && a.y < r.y + r.h && a.y + a.h > r.y); if (gone.length) patch(Object.fromEntries(gone.map(([id]) => [`map/holes/${id}`, null]))); }
   }
   else if (d.type === "clear") clearSome({ rect: r });
+  else if (d.type === "room") placeRoom(r);
   else if (d.type === "elevation") paintElevation([r]);
   else if (d.type === "anim") { const changes = paintAnim(S.map.anims, r, S.level ?? S.map.level ?? 0, anim.mode === "apply" ? `${anim.dir}:${anim.speed}` : null); if (Object.keys(changes).length) patch(changes); }
   else if (d.type === "roof") put(`map/roofs/${uid("r")}`, { ...r, open: false, lv: S.level ?? 0, ...(matOf() ? { mat: matOf() } : {}), ...onShip() });
@@ -596,10 +605,6 @@ export function settingsFor(type, id) {
     F("Picture URL", `tokens/${id}/img`, t.img || "", { type: "text" }),
     F("Floor", `tokens/${id}/lv`, t.lv ?? 0, { type: "number" })] }; }
   const o = S.objects[id], base = `objects/${id}/`, L = F("Name", base + "label", o.label || "", { type: "text" });
-  if (o.kind === "light") return { title: o.label || "Light", fields: [L, F("Colour", base + "color", o.color || "#ffb347", { opts: Object.entries(LIGHT_COLORS) }),
-    F("Radius (cells)", base + "radius", Math.round((o.radius || 120) / 40), { type: "number", min: 1, max: 12, to: (v) => Math.max(1, v) * 40 }),
-    F("Clears fog (cells)", base + "fog", o.fog ?? 2, { type: "number", min: 0, max: 12 }),
-    F("Intensity", base + "intensity", lightIntensity(o), { type: "range", min: .2, max: 1.5, step: .05, to: clampIntensity })] };
   const f = [L];
   if (o.kind === "door") f.push(F("Kind", base + "doorKind", doorKind(o), { opts: [["wood", "wood"], ["iron", "iron"], ["double", "double"], ["portcullis", "portcullis"], ["bars", "bars"], ["secret", "secret"], ["arch", "arch"], ["curtain", "curtain"], ["window", "window"]] }), F("Material", base + "mat", o.mat || "", { opts: matOpts(WALL_MATS) }), F("Direction", base + "dir", o.dir || "h", { opts: [["h", "horizontal"], ["v", "vertical"]] }));
   if (o.kind === "tripwire") f.push(F("Length", base + "len", o.len || 3, { type: "number", min: 1, max: 10 }), F("Direction", base + "dir", o.dir || "h", { opts: [["h", "across"], ["v", "down"]] }));

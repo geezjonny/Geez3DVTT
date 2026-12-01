@@ -47,6 +47,7 @@ import { initReplace, openReplace } from "./replace.js";
 import { addBarButton, dropMenu, toolbar, floatWindow } from "./ui.js";
 import { doorSeg } from "./door-segment.js";
 import { drawObjects, drawTokens, drawTray, drawMap, drawWalls, isPcToken, doorsList, wallPieces, PROPS } from "./draw.js";
+import { torchProps } from "./light-types.js";
 import { propParts } from "./propmodels.js";
 import { canReach } from "./reach.js";
 import { initTools, setTool, makeShip, duplicate, snapFor, toolDown, toolMove, toolUp, roofAt, fogAt, wallAt, floorAt, settingsFor } from "./tools.js";
@@ -103,8 +104,17 @@ S.exploredRedraw = () => { drawMap(); drawTokens(); };
   document.addEventListener("keydown", (e) => { if (!S.isGM || e.target.closest?.("input,textarea,select,[contenteditable]")) return; if (e.key === "PageUp" || e.key === "PageDown") { box.querySelector(`button[data-d="${e.key === "PageUp" ? 1 : -1}"]`)?.click(); e.preventDefault(); } });
 }
 watch("map/size", (v) => { S.map.size = v || null; applyView(); drawMap(); });
+// Lights are no longer objects of their own: any left in a table, scene or old file becomes a torch prop under the same
+// id, so lever links still reach it.
+async function retireLights(old) {
+  const [walls, props] = await Promise.all([read("map/walls"), read("map/props")]);
+  const torches = torchProps(old.map(([id, o]) => ({ ...o, id })), Object.values(walls || {}), Object.values(props || {}));
+  await rawPatch(Object.fromEntries([...old.map(([id]) => [`objects/${id}`, null]), ...torches.map(([id, t]) => [`map/props/${id}`, t])]));
+}
 watch("objects", (v) => {
-  const before = prevStates; S.objects = v || {};
+  const all = Object.entries(v || {}), old = all.filter(([, o]) => o.kind === "light");
+  const before = prevStates; S.objects = Object.fromEntries(all.filter(([, o]) => o.kind !== "light"));
+  if (S.isGM && old.length) retireLights(old);
   if (before) for (const [id, o] of Object.entries(S.objects)) if (o.kind === "door" && before[id] && before[id] !== o.state && (S.isGM || visibleToPlayer(o, Object.values(S.map.fog || {}), false, S.currentVisible, S.map.exploredEnabled !== false))) play(o.state === "open" ? "door-open" : "door-close");
   prevStates = Object.fromEntries(Object.entries(S.objects).map(([id, o]) => [id, o.state]));
   if (S.isGM && before) for (const [id, o] of Object.entries(S.objects))   // an event output just fired
@@ -195,7 +205,7 @@ map.addEventListener("pointerdown", (e) => {
   if (!S.puzzleMode) {   // normal play: the GM clicks switches and dials; players use right-click > Interact
     const o = S.isGM && objEl && objects[objEl.dataset.id];
     if (SOURCES.includes(o?.kind)) { objDrag = { id: objEl.dataset.id, el: objEl, x0: p.x, y0: p.y, moved: false, use: true }; map.setPointerCapture(e.pointerId); return; }   // drag moves it, a click uses it
-    if (o?.kind === "light" || o?.kind === "dial") return useObject(objEl.dataset.id);
+    if (o?.kind === "dial") return useObject(objEl.dataset.id);
   } else {
     if (S.pick) return pickSpot(p);
     if (objEl) { objDrag = { id: objEl.dataset.id, el: objEl, x0: p.x, y0: p.y, moved: false }; map.setPointerCapture(e.pointerId); return; }
@@ -420,7 +430,7 @@ map.addEventListener("contextmenu", (e) => {
   if (!S.isGM) return objEl && interactMenu(e, objEl.dataset.id);
   if (objEl) {
     const id = objEl.dataset.id, o = S.objects[id]; if (!o) return; e.preventDefault();
-    return showActionMenu(e, o.label || o.kind, [...(o.kind === "door" ? [[o.state === "open" ? "Close" : "Open", () => put(`objects/${id}/state`, o.state === "open" ? "closed" : "open")], [o.locked ? "Unlock" : "Lock", () => put(`objects/${id}/locked`, o.locked ? null : true)]] : []), ...(o.kind === "light" ? [[o.state === "on" ? "Turn light off" : "Turn light on", () => useObject(id)]] : []), ...(o.kind !== "door" && o.kind !== "light" ? [["Logic", () => openLogic(id)]] : []), ...(o.kind === "door" ? [["Replace all like this...", () => openReplace({ category: "door", from: o.doorKind || (o.win ? "window" : "wood") })]] : o.kind === "light" ? [["Replace all like this...", () => openReplace({ category: "light", from: o.color })]] : []), [o.hidden ? "Reveal to players" : "Hide from players", () => put(`objects/${id}/hidden`, !o.hidden)], ["Duplicate", () => duplicate("object", id)], ["Delete", () => put(`objects/${id}`, null)]], settingsFor("object", id).fields, (m) => linkMenu(m, id));
+    return showActionMenu(e, o.label || o.kind, [...(o.kind === "door" ? [[o.state === "open" ? "Close" : "Open", () => put(`objects/${id}/state`, o.state === "open" ? "closed" : "open")], [o.locked ? "Unlock" : "Lock", () => put(`objects/${id}/locked`, o.locked ? null : true)]] : []), ...(o.kind !== "door" ? [["Logic", () => openLogic(id)]] : []), ...(o.kind === "door" ? [["Replace all like this...", () => openReplace({ category: "door", from: o.doorKind || (o.win ? "window" : "wood") })]] : o.kind === "light" ? [["Replace all like this...", () => openReplace({ category: "light", from: o.color })]] : []), [o.hidden ? "Reveal to players" : "Hide from players", () => put(`objects/${id}/hidden`, !o.hidden)], ["Duplicate", () => duplicate("object", id)], ["Delete", () => put(`objects/${id}`, null)]], settingsFor("object", id).fields, (m) => linkMenu(m, id));
   }
   if (propEl) {
     const id = propEl.dataset.id, a = S.map.props[id]; if (!a) return; e.preventDefault();
@@ -674,7 +684,7 @@ function open3dMenu(e, hit) {
   const { type, id } = hit;
   if (type === "token") return showTokenMenu(e, id);
   if (!S.isGM) return type === "object" && interactMenu(e, id);
-  if (type === "object") { const o = S.objects[id]; if (o) showActionMenu(e, o.label || o.kind, [...(o.kind === "door" ? [[o.state === "open" ? "Close" : "Open", () => put(`objects/${id}/state`, o.state === "open" ? "closed" : "open")], [o.locked ? "Unlock" : "Lock", () => put(`objects/${id}/locked`, o.locked ? null : true)]] : []), ...(o.kind === "light" ? [[o.state === "on" ? "Turn light off" : "Turn light on", () => useObject(id)]] : []), ...(o.kind !== "door" && o.kind !== "light" ? [["Logic", () => openLogic(id)]] : []), [o.hidden ? "Reveal to players" : "Hide from players", () => put(`objects/${id}/hidden`, !o.hidden)], ["Duplicate", () => duplicate("object", id)], ["Delete", () => put(`objects/${id}`, null)]], settingsFor("object", id).fields, (m) => linkMenu(m, id)); }
+  if (type === "object") { const o = S.objects[id]; if (o) showActionMenu(e, o.label || o.kind, [...(o.kind === "door" ? [[o.state === "open" ? "Close" : "Open", () => put(`objects/${id}/state`, o.state === "open" ? "closed" : "open")], [o.locked ? "Unlock" : "Lock", () => put(`objects/${id}/locked`, o.locked ? null : true)]] : []), ...(o.kind !== "door" ? [["Logic", () => openLogic(id)]] : []), [o.hidden ? "Reveal to players" : "Hide from players", () => put(`objects/${id}/hidden`, !o.hidden)], ["Duplicate", () => duplicate("object", id)], ["Delete", () => put(`objects/${id}`, null)]], settingsFor("object", id).fields, (m) => linkMenu(m, id)); }
   else if (type === "prop") { const a = S.map.props[id]; if (a) showActionMenu(e, a.kind, [...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields); }
   else if (type === "wall") showActionMenu(e, "Wall", [wallItem(id), ["Delete", () => put(`map/walls/${id}`, null)]], settingsFor("wall", id).fields);
 }
@@ -686,7 +696,6 @@ function interactMenu(e, id) {   // players: right-click a lever, dial or door
 }
 function useObject(id) {
   const o = S.objects[id]; if (!o || (!S.isGM && (S.paused || o.hidden))) return;
-  if (S.isGM && o.kind === "light") { play("click"); return put(`objects/${id}/state`, o.state === "on" ? "off" : "on"); }
   if (!usable(o)) return;
   if (!S.isGM) { const mine = S.tokens[myTokenId()]; if (!mine || !canReach(mine, o)) return toast("You can't reach that from here."); }
   if (o.kind === "door") {

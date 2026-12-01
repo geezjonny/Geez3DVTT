@@ -4,7 +4,7 @@ import { planClear } from "../clear.js";
 
 const state = () => ({
   tokens: { t: { x: 20, y: 20 } },
-  objects: { d: { kind: "door", x: 60, y: 0, dir: "h" }, l: { kind: "light", x: 20, y: 20 }, s: { kind: "switch", x: 220, y: 20, lv: 1 } },
+  objects: { d: { kind: "door", x: 60, y: 0, dir: "h" }, l: { kind: "dial", x: 20, y: 20 }, s: { kind: "switch", x: 220, y: 20, lv: 1 } },
   groups: { g: {} },
   map: {
     floors: { f: { x: 0, y: 0, w: 120, h: 120, mat: "wood" } },
@@ -41,5 +41,5 @@ test("a single click takes the topmost thing of the chosen type", () => {
   assert.deepEqual(planClear(state(), { kind: "floors", level: 0, point: at }), { "map/floors/f": null, "map/anims/0_0_0": null });
   assert.deepEqual(planClear(state(), { kind: "walls", level: 0, point: { x: 60, y: 2 } }), { "objects/d": null });
   assert.deepEqual(planClear(state(), { level: 0, point: at, pick: { type: "wall", id: "side" } }), { "map/walls/side": null });
-  assert.deepEqual(planClear(state(), { kind: "lights", level: 0, point: { x: 300, y: 300 } }), {});
+  assert.deepEqual(planClear(state(), { kind: "props", level: 0, point: { x: 300, y: 300 } }), {});
 });

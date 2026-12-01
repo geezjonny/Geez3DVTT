@@ -7,7 +7,7 @@ import { drawIcon } from "./icons.js";
 import { activeEffects, effectRemaining } from "./effects.js";
 import { recordVisible, isCurrentlyVisible } from "./explored-vtt.js";
 import { visibleToPlayer } from "./visibility.js";
-import { lightIntensity } from "./light-types.js";
+import { mapLights } from "./light-types.js";
 import { visibilityPolygon, blockingSegments, polygonPath } from "./vision.js";
 import { darknessFor } from "./atmosphere.js";
 
@@ -22,7 +22,7 @@ export function el(name, attrs = {}, parent) {
   parent?.appendChild(e); return e;
 }
 function drawObject(id, o, layer) {
-  const g = el("g", { class: `obj ${o.kind} state-${o.state} ${o.kind === "light" ? "light-" + o.state : ""} ${S.selected.has(id) ? "sel" : ""} ${o.hidden ? "hidden-obj" : ""} ${o.locked ? "locked" : ""}`, "data-id": id }, layer);
+  const g = el("g", { class: `obj ${o.kind} state-${o.state} ${S.selected.has(id) ? "sel" : ""} ${o.hidden ? "hidden-obj" : ""} ${o.locked ? "locked" : ""}`, "data-id": id }, layer);
   if (o.kind === "door") {
     const v = o.dir === "v";
     const dk = doorKind(o), n = doorHalf(o), [x1, y1, x2, y2] = doorSeg(o), mat = dk === "iron" ? "iron" : o.mat, cls = dk === "window" || o.win ? "windowbar" : `doorbar ${mat ? "m-" + mat : ""}`;
@@ -37,7 +37,7 @@ function drawObject(id, o, layer) {
   el("title", {}, g).textContent = `${o.label}: ${o.state}`;
 }
 function glowFor(color, intensity = 1) {   // one radial gradient per light colour and intensity, created on demand
-  const power = lightIntensity({ intensity }), key = (!color || color === "#ffb347") ? "warm" : color.slice(1), id = `glow${key}${String(power).replace(".", "_")}`;
+  const power = intensity, key = (!color || color === "#ffb347") ? "warm" : color.slice(1), id = `glow${key}${String(power).replace(".", "_")}`;
   if (key === "warm" && power === 1) return "url(#glow)";
   if (!document.getElementById(id)) {
     const g = el("radialGradient", { id }, $("#map defs"));
@@ -51,29 +51,29 @@ export function drawObjects() {
   for (const [id, o] of Object.entries(S.objects)) {
     if ((o.lv ?? 0) !== (S.level ?? S.map.level ?? 0)) continue;
     if (!visibleToPlayer(o, fog, S.isGM, S.currentVisible, S.map.exploredEnabled !== false)) continue;
-    if (o.kind === "light" && o.state === "on") el("circle", { cx: o.x, cy: o.y, r: o.radius || 120, fill: glowFor(o.color, o.intensity), "pointer-events": "none" }, $("#lights"));
-    if (!(o.kind === "light" && !S.isGM)) drawObject(id, o, layer);   // players see the glow, not the light icon
+    drawObject(id, o, layer);
   }   // players never see hidden objects
+  for (const l of levelLights()) if (visibleToPlayer(l, fog, S.isGM, S.currentVisible, S.map.exploredEnabled !== false)) el("circle", { cx: l.x, cy: l.y, r: l.radius, fill: glowFor(l.color, l.intensity), "pointer-events": "none" }, $("#lights"));
   updateFogMask(); updateLightingMask(); S.refresh3d?.();
 }
+const levelLights = () => mapLights(S.map).filter((l) => l.lv === (S.level ?? S.map.level ?? 0));
 const mapBox = () => { const { cols, rows, x, y } = mapSize(); return { x: x * 40, y: y * 40, width: cols * 40, height: rows * 40 }; };
 function updateLightingMask() {
   const defs = $("#map defs"), old = document.getElementById("night-mask"); old?.remove(); document.getElementById("night-shade")?.remove(); defs.querySelectorAll('[id^="night-hole-"]').forEach((e) => e.remove());
   const darkness = darknessFor(S.atmosphere?.time ?? 12); if (!(darkness > 0)) return;
   const box = mapBox(), mask = el("mask", { id: "night-mask", maskUnits: "userSpaceOnUse", ...box }, defs);
   el("rect", { ...box, fill: "white" }, mask);
-  for (const o of Object.values(S.objects)) if ((o.lv ?? 0) === (S.level ?? S.map.level ?? 0) && o.kind === "light" && o.state === "on" && !o.hidden) {
-    const gid = `night-hole-${o.x}-${o.y}`, g = el("radialGradient", { id: gid }, defs), p = lightIntensity(o) * darkness;
+  for (const o of levelLights()) {
+    const gid = `night-hole-${o.x}-${o.y}`, g = el("radialGradient", { id: gid }, defs), p = o.intensity * darkness;
     [[0, 1 - p], [65, 1 - p * .7], [100, 1]].forEach(([offset, opacity]) => el("stop", { offset: `${offset}%`, "stop-color": `rgb(${Math.round(opacity * 255)},${Math.round(opacity * 255)},${Math.round(opacity * 255)})` }, g));
-    el("circle", { cx: o.x, cy: o.y, r: o.radius || 120, fill: `url(#${gid})` }, mask);
+    el("circle", { cx: o.x, cy: o.y, r: o.radius, fill: `url(#${gid})` }, mask);
   }
   el("rect", { id: "night-shade", ...box, fill: "#10152a", opacity: darkness, mask: "url(#night-mask)", "pointer-events": "none" }, $("#map"));
 }
-// Fog is carved out by lit lights (each light's own "fog" radius in cells).
+// Fog is carved out by held torches and, for players, by what their characters see. Lit props do not clear it.
 function updateFogMask() {
   $("#sightmask")?.remove();
   const holes = [];
-  for (const o of Object.values(S.objects)) if ((o.lv ?? 0) === (S.level ?? S.map.level ?? 0) && o.kind === "light" && o.state === "on" && o.fog > 0) holes.push([o.x, o.y, o.fog * 40]);
   for (const t of Object.values(S.tokens)) if ((t.lv ?? 0) === (S.level ?? S.map.level ?? 0) && t.torch && !t.hidden) holes.push([t.x, t.y, TORCH_CELLS * 40]);
   if (!S.isGM) {   // per-token vision: every PC token sees as far as its vision range (cells; token.vision overrides), stopped by walls and closed doors
     const lv = S.level ?? S.map.level ?? 0, doors = doorsList(), segs = blockingSegments(S.map.walls, doors, wallPieces, lv);
@@ -119,7 +119,7 @@ export function drawTray() {}   // HP is adjusted from the token right-click men
 
 // ---- static map: floors, walls, props, roofs -------------------------------
 const PROP_NAMES = `table chair stool bench bed barrel crate chest bookshelf torch_sconce campfire candelabra light rug statue cauldron coffin altar bone_pile gravestone skull_pillar iron_cage spike_trap chains guild_crest stairs ladder portal bush tree pine_tree dead_tree stump fallen_log rocks boulder mushrooms hearth_oven kitchen_counter pot_rack pantry_shelf butcher_block bar_counter keg_rack round_table fireplace mug_clutter desk lectern globe scroll_rack armchair alchemy_table crystal_pedestal book_pile summoning_circle_stones forge anvil grindstone workbench market_stall display_shelf pew holy_font brazier banner wardrobe dresser nightstand bunk_bed torture_rack stocks manacles_wall crystal_cluster stalagmite ore_pile mine_cart rope_coil anchor dock_post cannon blackship reeds flowers tall_grass_clump cliff_rock lamp_post standing_torch tall_brazier fountain water_trough hitching_post notice_board hay_bale shop_counter potion_shelf hat_stand hat_display mirror display_case jeweler_bench strongbox bridge fence well cart signpost tent woodpile sacks weapon_rack column pillar crate barrel table chest pillar statue bed rug tree pine bush rock stump well lamp fence decal_moss decal_cracks decal_blood_splatter decal_blood_pool decal_scorch decal_puddle decal_rubble decal_leaves decal_stains decal_rune_circle decal_footprints decal_ash obelisk`.split(" ");
-const CATS = { Furniture: "table chair stool bench bed bookshelf", Storage: "barrel crate chest", Lighting: "torch_sconce campfire candelabra light lamp", "Crypt & Death": "coffin altar bone_pile gravestone skull_pillar", "Traps & Dungeon": "iron_cage spike_trap chains", Decor: "guild_crest rug statue cauldron", Stairs: "stairs ladder portal", Nature: "bush tree pine_tree dead_tree stump fallen_log rocks boulder mushrooms", Kitchen: "hearth_oven kitchen_counter pot_rack pantry_shelf butcher_block", Tavern: "bar_counter keg_rack round_table fireplace mug_clutter", "Library & Study": "desk lectern globe scroll_rack armchair", "Alchemy & Wizard": "alchemy_table crystal_pedestal book_pile summoning_circle_stones", "Smithy & Shop": "forge anvil grindstone workbench market_stall display_shelf", Temple: "pew holy_font brazier banner", Bedroom: "wardrobe dresser nightstand bunk_bed", "Dungeon & Prison": "torture_rack stocks manacles_wall", "Mine & Cave": "crystal_cluster stalagmite ore_pile mine_cart", Docks: "rope_coil anchor dock_post cannon blackship", "Wild plants & cliffs": "reeds flowers tall_grass_clump cliff_rock", "Town & Street": "lamp_post standing_torch tall_brazier fountain water_trough hitching_post notice_board hay_bale", Shops: "shop_counter potion_shelf hat_stand hat_display mirror display_case jeweler_bench strongbox", Obelisks: "obelisk", Outdoor: "bridge fence well cart signpost tent woodpile sacks weapon_rack" };
+const CATS = { Furniture: "table chair stool bench bed bookshelf", Storage: "barrel crate chest", "Crypt & Death": "coffin altar bone_pile gravestone skull_pillar", "Traps & Dungeon": "iron_cage spike_trap chains", Decor: "guild_crest rug statue cauldron", Stairs: "stairs ladder portal", Nature: "bush tree pine_tree dead_tree stump fallen_log rocks boulder mushrooms", Kitchen: "hearth_oven kitchen_counter pot_rack pantry_shelf butcher_block", Tavern: "bar_counter keg_rack round_table fireplace mug_clutter", "Library & Study": "desk lectern globe scroll_rack armchair", "Alchemy & Wizard": "alchemy_table crystal_pedestal book_pile summoning_circle_stones", "Smithy & Shop": "forge anvil grindstone workbench market_stall display_shelf", Temple: "pew holy_font brazier banner", Bedroom: "wardrobe dresser nightstand bunk_bed", "Dungeon & Prison": "torture_rack stocks manacles_wall", "Mine & Cave": "crystal_cluster stalagmite ore_pile mine_cart", Docks: "rope_coil anchor dock_post cannon blackship", "Wild plants & cliffs": "reeds flowers tall_grass_clump cliff_rock", "Town & Street": "lamp_post standing_torch tall_brazier fountain water_trough hitching_post notice_board hay_bale", Shops: "shop_counter potion_shelf hat_stand hat_display mirror display_case jeweler_bench strongbox", Obelisks: "obelisk", Outdoor: "bridge fence well cart signpost tent woodpile sacks weapon_rack", Lighting: "torch_sconce standing_torch brazier tall_brazier campfire candelabra lamp lamp_post light" };
 const CAT_BY_PROP = Object.fromEntries(Object.entries(CATS).flatMap(([c, list]) => list.split(" ").map(k => [k, c])));
 const category = (k) => k.startsWith("decal_") ? "Decals" : CAT_BY_PROP[k] || "Decor";
 const sizeOf = (k) => k === "bed" || k === "bunk_bed" ? [1, 2] : k === "tent" ? [3, 3] : k === "blackship" ? [3, 6] : k === "bridge" ? [3, 1] : k === "table" || k === "round_table" ? [2, 1] : k === "bookshelf" || k === "wardrobe" ? [1, 2] : [1, 1];
