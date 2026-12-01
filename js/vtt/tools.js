@@ -180,7 +180,7 @@ try { labelRecent = JSON.parse(localStorage.getItem("vtt-recent-labels") || "[]"
 const bt = { kind: "floor", mats: {}, window: false };
 const SEED = { floor: ["default", "stone", "wood", "grass", "water"], wall: ["default", "stone", "brick", "wood", "plaster"], door: ["default", "wood", "iron", "stone", "brick"], roof: ["default", "thatch", "slate", "tile", "wood"], elevation: [-10, 5, 10, 15, 20], prop: ["torch_sconce", "crate", "table", "barrel", "chest"], object: ["plate", "switch", "spawn", "tripwire", "dial"], fog: [] };
 const OBJ_KINDS = Object.entries(KINDS).filter(([k]) => k !== "door");
-const OBJ_GLYPH = { button: "⏺", plate: "▣", tripwire: "┅", sight: "◉", gauge: "♥", switch: "⏻", dial: "◔", floor: "▦", spawn: "☠", stone: "●", catapult: "➶", initiative: "⚔" };
+const OBJ_GLYPH = { button: "⏺", plate: "▣", tripwire: "┅", sight: "◉", gauge: "♥", switch: "⏻", dial: "◔", floor: "▦", spawn: "☠", stone: "●", catapult: "➶", fire_cannon: "◉", ballista: "➳", initiative: "⚔" };
 const keyOf = (k) => (KP[k].object ? "obj:" + palObj : KP[k].key);
 let recent = SEED;
 try { const r = JSON.parse(localStorage.getItem("vtt-recent-swatches") || "null"); if (r) recent = { ...SEED, ...r }; } catch { /* first run */ }
@@ -188,14 +188,16 @@ const kw = {};
 const remember = (kind, v) => { recent[kind] = [v, ...(recent[kind] || []).filter((x) => x !== v)].slice(0, 5); try { localStorage.setItem("vtt-recent-swatches", JSON.stringify(recent)); } catch { /* private mode */ } };
 const current = (k) => k === "elevation" ? curElev : KP[k].object ? palObj : KP[k].props ? palProp : bt.mats[k] || "default";
 const propGlyph = (k) => { const s = PROP_CATALOG[k]?.shape || "mark"; return s === "rect" ? "<rect x='4' y='8' width='24' height='16' rx='3'/><path d='M7 11l18 10'/>" : s === "round" ? "<circle cx='16' cy='16' r='11'/><circle cx='16' cy='16' r='5' fill='none'/>" : s === "leaf" ? "<circle cx='10' cy='17' r='8'/><circle cx='22' cy='13' r='8'/><circle cx='16' cy='16' r='2'/>" : s === "rock" ? "<path d='M3 23l5-15 14-3 7 14-10 5z'/>" : "<circle cx='16' cy='16' r='9'/><path d='M4 16h24M16 4v24'/>"; };
-const chipHTML = (k, v) => KP[k].object || (KP[k].props && SOURCES.includes(v)) ? `<button type="button" class="swatch ico" data-v="${v}" title="${KINDS[v]?.label || v}">${OBJ_GLYPH[v] || "?"}</button>`
+const CAT_ORDER = ["Lights", "Traps", "Nature", "Dungeon", "Furniture", "Storage", "Magic", "Workshop & Shop", "Structures", "Decor", "Decals"];
+const isTrap = (v) => !!KINDS[v] && v !== "door";
+const chipHTML = (k, v) => KP[k].object || (KP[k].props && isTrap(v)) ? `<button type="button" class="swatch ico" data-v="${v}" title="${KINDS[v]?.label || v}">${OBJ_GLYPH[v] || "?"}</button>`
   : KP[k].props ? `<button type="button" class="swatch ico" data-v="${v}" title="${PROPS[v] || v}"><svg viewBox="0 0 32 32" aria-label="${PROPS[v] || v}">${propGlyph(v)}</svg></button>`
   : k === "elevation" ? `<button type="button" class="swatch elev-swatch" data-elev="${v}" title="${v} feet">${v}</button>`
   : `<button type="button" class="swatch ico" data-v="${v}" title="${v}"><i style="background:${FLOOR_COL[v] || "#d8d0c0"}"></i></button>`;
 function optionsHTML(k) {
   const c = KP[k]; let h = `<option value="" selected disabled>more…</option>`;
   if (c.object) h += OBJ_KINDS.map(([id, o]) => `<option value="${id}">${o.label}</option>`).join("");
-  else if (c.props) { h += `<optgroup label="Interactive">${SOURCES.map((id) => `<option value="${id}">${KINDS[id].label}</option>`).join("")}</optgroup>`; const g = {}; for (const [id, l] of Object.entries(PROPS)) (g[PROP_CATALOG[id]?.category || "other"] ||= []).push([id, l]); for (const [cat, list] of Object.entries(g)) h += `<optgroup label="${cat}">${list.map(([id, l]) => `<option value="${id}">${l}</option>`).join("")}</optgroup>`; }
+  else if (c.props) { const g = {}; for (const [id, { label: l }] of Object.entries(PROP_CATALOG)) (g[PROP_CATALOG[id]?.category || "other"] ||= []).push([id, l]); for (const [cat, list] of Object.entries(g).sort(([a], [b]) => (CAT_ORDER.indexOf(a) + 99) % 99 - (CAT_ORDER.indexOf(b) + 99) % 99)) h += `<optgroup label="${cat}">${list.map(([id, l]) => `<option value="${id}">${l}</option>`).join("")}</optgroup>`; }
   else h += ["default", ...(c.mats || [])].map((m) => `<option value="${m}">${m}</option>`).join("");
   return h;
 }
@@ -227,7 +229,7 @@ function syncPalette() {
 function pick(kind, v) {
   const c = KP[kind];
   if (c.object) palObj = v; else if (c.props) palProp = v; else bt.mats[kind] = v === "default" ? "" : v;
-  if (!(c.props && SOURCES.includes(v))) { remember(kind, v); renderRecent(kind); }   // the four working props have their own row
+  if (!(c.props && isTrap(v))) { remember(kind, v); renderRecent(kind); }   // the four working props have their own row
   activate(kind);
 }
 function activate(kind) { bt.kind = kind; applyPal(); }
@@ -474,7 +476,7 @@ function paintElevation(rects, elev = curElev) { const changes = applyElevation(
 export function fogAt(p) { return Object.entries(S.map.fog || {}).find(([, a]) => onLevel(a) && inRect(p, a))?.[0]; }
 export function roofAt(p) { return Object.entries(S.map.roofs).find(([, a]) => onLevel(a) && inRect(p, a))?.[0]; }
 function placeProp(p) {
-  if (SOURCES.includes(palProp)) return placeObject(palProp, p, palProp === "tripwire" ? { dir: palRot % 180 === 90 ? "v" : "h" } : { rot: palRot });   // these work, so they are puzzle objects
+  if (isTrap(palProp)) return placeObject(palProp, p, palProp === "tripwire" ? { dir: palRot % 180 === 90 ? "v" : "h" } : { rot: palRot });   // these work, so they are puzzle objects (the picker lists them under Traps)
   const c = cellOf(p), rot = palRandomRot ? Math.floor(Math.random() * 4) * 90 : palRot, s = palRandomScale ? .5 + Math.random() * 1.5 : palScale; put(`map/props/${uid("p")}`, { kind: opt("prop")?.value || palProp, x: c.x, y: c.y, lv: S.level ?? 0, rot, s, ...(palColor ? { color: palColor } : {}), ...(palFlip ? { flip: true } : {}), ...onShip() });
 }
 // Right-click > Duplicate: a copy one square along (a door slides along its own line).

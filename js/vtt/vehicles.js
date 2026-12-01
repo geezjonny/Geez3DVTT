@@ -41,11 +41,12 @@ export function shipsWithout(vehicles, lv) {
 }
 
 // A copy of anything on the map, moved by (dx, dy) map px.
-function shift(o, dx, dy) {
+export function shift(o, dx, dy) {
   const out = { ...o };
   for (const k of ["x", "x1", "x2", "sx"]) if (typeof o[k] === "number") out[k] = o[k] + dx;
   for (const k of ["y", "y1", "y2", "sy"]) if (typeof o[k] === "number") out[k] = o[k] + dy;
   if (o.seg) out.seg = o.seg.map((v, i) => v + (i % 2 ? dy : dx));
+  if (o.to && typeof o.to === "object" && typeof o.to.x === "number") out.to = { x: o.to.x + dx, y: o.to.y + dy };   // where a rolling stone goes
   if (o.patrol) out.patrol = o.patrol.map(([x, y]) => [x + dx, y + dy]);
   return out;
 }
@@ -59,7 +60,7 @@ export function asVehicle(data, id, record, cx, cy, lv) {
 
 // Everything tagged as part of these vehicles -> [[path, item]].
 const MAP_PARTS = ["floors", "walls", "props", "labels", "roofs"];
-function partsOf({ map, objects }, ids) {
+export function partsOf({ map, objects }, ids) {
   const out = MAP_PARTS.flatMap((part) => Object.entries(map[part] || {}).map(([k, o]) => [`map/${part}/${k}`, o]));
   return out.concat(Object.entries(objects || {}).map(([k, o]) => [`objects/${k}`, o])).filter(([, o]) => ids.includes(o.vehicle));
 }

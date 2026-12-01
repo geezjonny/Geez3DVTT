@@ -48,7 +48,13 @@ const catapult = (fired) => {
     box(IRON, 0.52, 0.07, 0.07, 0, 0.52, 0.05), box(WOOD, 0.08, 0.75, 0.08, 0, y - 0.375, z, [a, 0, 0]), box(IRON, 0.2, 0.06, 0.2, 0, tip[0] - 0.03, tip[1]), fired ? [] : rock(SLATE, 0.11, 0, tip[0] + 0.1, tip[1], 0.9)];
 };
 const swords = (a) => [box(0xc8ccd4, 0.07, 0.75, 0.025, 0, 0.2, a > 0 ? 0.02 : -0.02, [0, 0, a]), box(BRASS, 0.22, 0.05, 0.05, 0.37 * Math.sin(a), 0.575 - 0.37 * Math.cos(a), a > 0 ? 0.02 : -0.02, [0, 0, a])];
+// Both face +z and keep their muzzle ahead of the model: view3d puts the blast there.
+const cannon = (n = 0) => [box(DARK, 0.4, 0.12, 0.62, 0, 0.14), each([-0.24, 0.24], (x) => cyl(DARK, 0.2, 0.06, x, 0.17, 0.02, 0.2, 8, ALONG_X)), box(IRON, 0.5, 0.04, 0.04, 0, 0.2, 0.02),
+  cyl(IRON, 0.14, 0.7, 0, 0.1, 0.05 - n * 0.1, 0.1, 8, ALONG_Z), ring(BRASS, 0.12, 0.02, 0, 0.45, 0.05 - n * 0.1 + 0.25), n ? [] : each([0, 1, 2], (i) => ball(BLACK, 0.07, -0.34 + i * 0.1, 0.07, -0.34))];
+const ballista = (n = 0) => [cyl(DARK, 0.22, 0.07), box(WOOD, 0.1, 0.36, 0.1, 0, 0.07), box(WOOD, 0.1, 0.08, 0.84, 0, 0.43, 0.05), box(DARK, 0.5, 0.07, 0.07, 0, 0.45, 0.3),
+  each([-1, 1], (s) => box(WOOD, 0.4, 0.05, 0.06, s * 0.4, 0.45, 0.3 - n * 0.04, [0, s * 0.35, 0])), box(LINEN, 0.88, 0.015, 0.015, 0, 0.5, n ? 0.3 : -0.05), n ? [] : [box(IRON, 0.03, 0.03, 0.7, 0, 0.5, -0.05), box(BRASS, 0.06, 0.06, 0.1, 0, 0.5, 0.65)]];
 const TRAPS = {
+  trap_fire_cannon: cannon, trap_ballista: ballista,
   trap_catapult: (n) => catapult(n),
   trap_stone: (n) => [box(DARK, 0.82, 0.06, 0.76, 0, 0.09, -0.04, [0.18, 0, 0]), box(WOOD, 0.82, 0.14, 0.08, 0, 0, -0.4), rock(SLATE, 0.32, 0, n ? 0.34 : 0.45, n ? 0.34 : -0.1, 0.95), each([-0.28, 0.28], (x) => box(WOOD, 0.12, n ? 0.04 : 0.15, 0.12, x, 0, 0.4))],
   trap_spawn: (n) => [ring(IRON, 0.4, 0.035, 0, 0.035, 0, FLAT), glow(cyl(n ? RED : PURPLE, 0.24, 0.02, 0, 0.005, 0, 0.24, 8)), each([0, 1.571, 3.142, 4.712], (a) => cone(BONE, 0.06, 0.34, Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4, 4)),

@@ -18,6 +18,8 @@ export const KINDS = {
   spawn:    { label: "Spawn",    role: "event",  states: ["armed", "fired"],        start: "armed" },
   stone:    { label: "Rolling stone", role: "event", states: ["armed", "fired"],   start: "armed" },
   catapult: { label: "Catapult", role: "event",  states: ["armed", "fired"],        start: "armed" },
+  fire_cannon: { label: "Firing cannon",   role: "event",  states: ["armed", "fired"],        start: "armed" },
+  ballista: { label: "Ballista", role: "event",  states: ["armed", "fired"],        start: "armed" },
   initiative: { label: "Start initiative", role: "event", states: ["armed", "fired"], start: "armed" },
 };
 export const statesOf = (o) => { const s = KINDS[o?.kind]?.states; return typeof s === "function" ? s(o) : s || []; };
@@ -77,7 +79,7 @@ export function derive(o, tokens, blockers) {
 
 // What an event output does when it fires. Returns { changes, text }.
 export function onFired(id, o) {
-  const text = { spawn: `${o.label} summons enemies!`, stone: `${o.label} rolls!`, catapult: `${o.label} fires!`, initiative: "Initiative begins!" }[o.kind] || `${o.label} fires`;
+  const text = { spawn: `${o.label} summons enemies!`, stone: `${o.label} rolls!`, catapult: `${o.label} fires!`, fire_cannon: `${o.label} fires!`, ballista: `${o.label} fires!`, initiative: "Initiative begins!" }[o.kind] || `${o.label} fires`;
   const changes = {};
   if (o.kind === "spawn") changes[`tokens/${id}-${Date.now().toString(36)}`] = { x: o.x, y: o.y, hp: o.hp || 5, max: o.hp || 5 };
   if (o.kind === "stone" && o.to) { changes[`objects/${id}/x`] = o.to.x; changes[`objects/${id}/y`] = o.to.y; }
@@ -86,7 +88,7 @@ export function onFired(id, o) {
 }
 
 // Traps start hidden when placed. `hidden` is only about who can see it: rules ignore it.
-export const HIDDEN_AT_START = ["tripwire", "spawn", "stone", "catapult", "floor", "sight", "initiative"];
+export const HIDDEN_AT_START = ["tripwire", "spawn", "stone", "catapult", "fire_cannon", "ballista", "floor", "sight", "initiative"];
 const obj = (kind, label, x, y, extra = {}) => ({ kind, label, x, y, sx: x, sy: y, state: KINDS[kind].start, start: KINDS[kind].start, hidden: false, ...extra });
 export const newObject = (kind, x, y, n = 1, extra = {}) => obj(kind, `${KINDS[kind].label} ${n}`, x, y, { hidden: HIDDEN_AT_START.includes(kind), ...extra });
 

@@ -114,3 +114,19 @@ test("a drawn ship becomes a picture ship: one picture a floor, same frame, old 
   assert.deepEqual([c["map/floors/a"], c["map/floors/b"], c["map/walls/rail"], c["map/floors/sea"]], [null, null, null, undefined]);
   assert.equal(c["tokens/sailor"], undefined);   // the sailor stays, now standing on the picture
 });
+
+test("a ship round-trips through .geezship, renamed, moved and with its links kept", async () => {
+  const { buildShip, placeShip } = await import("../geezship.js");
+  const state = { map: { vehicles: { s1: { drawn: true, name: "Sloop" } }, floors: { f1: { x: 80, y: 120, w: 160, h: 80, lv: 2, vehicle: "s1" } }, walls: { w1: { x1: 80, y1: 120, x2: 240, y2: 120, lv: 2, vehicle: "s1" } }, props: { p1: { kind: "crate", x: 100, y: 140, lv: 2, vehicle: "s1" }, other: { kind: "crate", x: 0, y: 0 } } },
+    objects: { t1: { kind: "switch", x: 120, y: 140, lv: 2, vehicle: "s1", links: { t2: { activate: true }, away: { vis: true } } }, t2: { kind: "catapult", x: 200, y: 140, lv: 2, vehicle: "s1" } } };
+  const file = buildShip(state, "s1");
+  assert.equal(file.ship.parts["map/floors/f1"].x, 0);
+  assert.equal(file.ship.parts["map/floors/f1"].lv, 0);
+  assert.deepEqual(file.ship.size, { w: 160, h: 80 });
+  assert.equal(Object.keys(file.ship.parts).length, 5);   // not the prop that is not aboard
+  const { changes } = placeShip(JSON.parse(JSON.stringify(file)), { x: 400, y: 40, lv: 1 }, "-x");
+  assert.deepEqual(changes["map/floors/f1-x"], { x: 400, y: 40, w: 160, h: 80, lv: 1, vehicle: "s1-x" });
+  assert.deepEqual(changes["objects/t1-x"].links, { "t2-x": { activate: true } });
+  assert.equal(changes["map/vehicles/s1-x"].drawn, true);
+  assert.throws(() => placeShip({ format: "other" }, { x: 0, y: 0, lv: 0 }, "-x"));
+});

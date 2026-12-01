@@ -820,9 +820,23 @@ function modelName(o) {
   const n = ["dial", "gauge"].includes(o.kind) ? Math.max(0, statesOf(o).indexOf(o.state)) : Number(o.state !== startOf(o));
   return `trap_${o.kind}:${n}`;
 }
+// A mini explosion at the muzzle when a cannon or ballista goes armed -> fired (not when the map first loads).
+const lastShot = new Map(), MUZZLE = { fire_cannon: 0.7, ballista: 0.75 };
+function blast(piece, kind) {
+  const g = new THREE.Group(), mats = [0xffd060, 0xff7a20, 0x55504a].map((color) => new THREE.MeshBasicMaterial({ color, transparent: true }));
+  const puffs = mats.map((m, i) => { const p = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 0), m); p.userData.dir = new THREE.Vector3((i - 1) * 0.08, 0.05 * i, 0.12 + 0.1 * i); g.add(p); return p; });
+  g.position.copy(piece.localToWorld(new THREE.Vector3(0, 0.45, MUZZLE[kind]))); g.renderOrder = 12; fxRoot.add(g);
+  const t0 = performance.now(), a = () => {
+    const k = (performance.now() - t0) / 500;
+    if (k >= 1) { fxRoot.remove(g); disposeTree(g); anims.delete(a); dirty = true; return; }
+    puffs.forEach((p, i) => { p.scale.setScalar(1 + k * (2.2 + i)); p.position.copy(p.userData.dir).applyQuaternion(piece.quaternion).multiplyScalar(k * 3); p.material.opacity = 1 - k; });
+  };
+  anims.add(a);
+}
 function trap(id, o) {
   const g = new THREE.Group(), piece = new THREE.Group(); g.userData.pick = { type: "object", id };
   piece.position.set(o.x / U, 0, o.y / U); piece.rotation.y = o.kind === "tripwire" ? (o.dir === "v" ? -Math.PI / 2 : 0) : -(o.rot || 0) * Math.PI / 180; g.add(piece);
+  if (MUZZLE[o.kind]) { piece.updateMatrixWorld(true); if (lastShot.get(id) === "armed" && o.state === "fired") blast(piece, o.kind); lastShot.set(id, o.state); }
   for (const [geo, m] of kit(modelName(o))) { const mesh = new THREE.Mesh(geo, o.hidden ? ghost3() : m); mesh.castShadow = mesh.receiveShadow = m === solidMat && !o.hidden; piece.add(mesh); }
   if (S.isGM) { const name = sprite(`${o.label || o.kind}: ${o.state}${o.hidden ? " (hidden)" : ""}`, { size: 0.24 }); name.position.set(o.x / U, 1.35, o.y / U); g.add(name); }
   world.add(g);

@@ -2,6 +2,19 @@
 
 ## 2026-12-01
 
+### Done (latest: firing traps, merged prop categories, .geezship)
+- **Cannon and ballista traps** (`fire_cannon`, `ballista`): event traps like the catapult, with armed and fired models in
+  `js/vtt/propmodels.js`. Going armed to fired plays a half-second puff at the muzzle (`blast` in `js/vtt/view3d.js`).
+  `fire_cannon` is named so to not clash with the decor `cannon` prop.
+- **Prop picker categories:** Lights, Traps, Nature, Dungeon, Furniture, Storage, Magic, Workshop & Shop, Structures, Decor,
+  Decals (`CATS` in `js/vtt/draw.js`). Lit props go under Lights automatically; every trap and switch kind is listed under
+  Traps. Traps are still puzzle objects (placed with `placeObject`), not stored in `map/props`.
+- **.geezship:** right-click a ship > Export ship; Import Map accepts `.geezship` (`js/vtt/geezship.js` pure,
+  `js/vtt/shipfile.js` browser side). Positions are relative to the ship's corner and lowest floor, ids are renamed on
+  import, links inside the ship are kept, pictures travel in the file. No tokens or When/Then rule groups.
+- Tests pass (148). Not tried in Chrome: the picker, the blast, an export/import round trip.
+- Left: really moving traps into `map/props` (needs the rules code and drag/link handling reworked); a +Ship workspace.
+
 ### Done (latest: picture ships that turn, ship hulls)
 - **Picture ships turn:** a `.dd2vtt` or snapshot ship has `rot` (degrees) on its lead floor and turns about that floor's centre;
   all floors turn together. Walls, doors, lights and whatever stands on it (tokens, props, objects) swing with it
