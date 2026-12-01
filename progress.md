@@ -2,6 +2,16 @@
 
 ## 2026-12-01
 
+### Done (later: Clear tool)
+- **Build Controls > Clear** (`js/vtt/clear.js`): choose Everything, Walls, Floors, Lights, Props or Tokens, then **All**
+  (every floor), **Entire floor** (both ask first), **Select area** (drag; walls, floors, roofs and fog are cut at the
+  edge) or **Select single** (click). Ctrl+Z undoes. The window opens with neither Select button active.
+- Walls include doors and windows; Props include levers, buttons, plates and tripwires; Floors include animation.
+- Kept: the imported map picture, map size and floor names. Area and single leave imported ship pictures alone.
+- Tests pass (139). In Chrome: single, area and undo in 3D; single and area top-down; Entire floor (Walls) and All.
+- Left to check in the browser: several floors, ships, and the Floors, Lights, Props and Tokens choices. Undo may not
+  restore a deleted token's place in initiative; an imported wall a few pixels outside a dragged area stays.
+
 ### Done (later: Make ship, floors with depth, smoother drops)
 - **Build Controls > Make ship:** while on, every floor, wall, door, light and prop drawn, on any floor, is tagged as one
   ship (`map/vehicles/<id>` with `drawn: true`). **Done**, then drag it. Right-click: keep building, lock, unlink back

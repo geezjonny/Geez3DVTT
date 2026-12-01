@@ -4,6 +4,10 @@ What changed in Geez3DVTT, newest first.
 
 ## 2026-12-01
 
+### Clear
+- **Build Controls > Clear:** choose Everything, Walls, Floors, Lights, Props or Tokens, then **All** (every floor),
+  **Entire floor**, **Select area** (drag; walls and floors are cut at the edge) or **Select single** (click). Ctrl+Z undoes.
+
 ### Moving battles
 - **Blank grid** (Build Controls): an empty map of the size you choose.
 - **Animation** (Build Controls): choose a direction and speed, then drag over the map. Water ripples, lava churns and
