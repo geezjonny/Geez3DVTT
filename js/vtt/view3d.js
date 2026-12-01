@@ -20,6 +20,7 @@ import { CONDITIONS, conditionsOf } from "./conditions.js";
 import { propParts } from "./propmodels.js";
 import { SOURCES, statesOf, startOf } from "../puzzle/objects.js";
 import { animate, animKey, animPixels } from "./anim.js";
+import { vehicleImage } from "./mapimg.js";
 
 const U = 40, THICK = 0.22, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const stored = (k, d) => { try { return localStorage.getItem("geez3d." + k) ?? d; } catch { return d; } };
@@ -350,7 +351,7 @@ function cachedImage(url) {
 }
 function levels() { // every floor that has anything on it, plus the one you are on
   const set = new Set([nowLv()]);
-  for (const part of [S.map.floors, S.map.walls, S.map.props, S.objects]) for (const r of Object.values(part || {})) set.add(lvOf(r));
+  for (const part of [S.map.floors, S.map.walls, S.map.props, S.map.vehicles, S.objects]) for (const r of Object.values(part || {})) set.add(lvOf(r));
   for (const k of Object.keys(S.pictures || {})) set.add(Number(k));
   return [...set].sort((a, b) => a - b);
 }
@@ -407,12 +408,28 @@ function moving(material, lv) {   // gives a floor's material its animated cells
   material.userData.anim = tex; animated = true;
   return animate(material, { uAnim: { value: tex }, uAnimTime: U3.uAnimTime });
 }
+// Vehicles sit on their own layer just above a floor, so the floor under them keeps moving.
+function buildVehicles(into, lv, material) {
+  const max = Math.min(Q.tex, renderer.capabilities.maxTextureSize);
+  for (const [id, a] of Object.entries(S.map.vehicles || {})) {
+    const img = lvOf(a) === lv && vehicleImage(a); if (!img) continue;
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const look = material({ map: floorTexture(c), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(a.w / U, a.h / U).rotateX(-Math.PI / 2), look);
+    m.position.set((a.x + a.w / 2) / U, 0.01, (a.y + a.h / 2) / U); m.receiveShadow = true;
+    m.userData.pick = { type: "vehicle", id }; m.raycast = () => {}; into.add(m);   // the name is for dragPiece; clicks go through to the floor
+  }
+}
 let sampler = null; // small copy of the current floor picture, used to tint stone to match the art
 function buildFloor(bottom) {
   disposeTree(floorRoot); floorRoot.clear();
   const canvas = floorCanvas(nowLv(), Math.min(Q.tex, renderer.capabilities.maxTextureSize), bottom);
   const { cols, rows } = mapSize(), small = document.createElement("canvas"); small.width = Math.min(512, cols * 12); small.height = Math.min(512, rows * 12);
   const sg = small.getContext("2d", { willReadFrequently: true }); sg.drawImage(canvas, 0, 0, small.width, small.height);
+  const { x: x0, y: y0 } = mapSize(), kx = small.width / cols, ky = small.height / rows;
+  for (const a of Object.values(S.map.vehicles || {})) { const img = here(a) && vehicleImage(a); if (img) sg.drawImage(img, (a.x / U - x0) * kx, (a.y / U - y0) * ky, a.w / U * kx, a.h / U * ky); }
   try { sampler = sg.getImageData(0, 0, small.width, small.height); } catch { sampler = null; } // a picture from another site may not be readable
   ground(floorRoot, moving(lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, map: floorTexture(canvas), alphaTest: bottom ? 0 : 0.5 })), nowLv())).receiveShadow = true;
   if (bottom) slab(floorRoot);
@@ -679,6 +696,7 @@ function buildOtherFloor(lv, bottom) {
   if (above && fp) ceiling(shell, lv);
   if (!above) ground(shell, moving(dimmed(new THREE.MeshLambertMaterial({ map: floorTexture(floorCanvas(lv, Math.min(Q.other, renderer.capabilities.maxTextureSize), bottom)), alphaTest: bottom ? 0 : 0.5 }), mask), lv));
   if (bottom && !above) slab(shell);
+  if (!above) buildVehicles(shell, lv, (look) => dimmed(new THREE.MeshLambertMaterial(look), mask));
   const p = plan(lv), blocks = [], rnd = random(lv * 13 + 5), flat = { shadows: false, into: shell };
   for (const w of p.walls) blocks.push({ m: onSeg(w.seg, H / 2, H, THICK), c: new THREE.Color(WALL_COL[w.mat] ?? 0x6d6a76).multiplyScalar(0.85 + rnd() * 0.3) });
   for (const d of p.doors) if (d.window) blocks.push({ m: onSeg(d.seg, H * 0.18, H * 0.36, THICK), c: new THREE.Color(0x6d6a76) });
@@ -697,7 +715,8 @@ function signature() {
   const objects = Object.entries(S.objects).map(([id, o]) => { if (o.kind !== "door" || lvOf(o) !== lv) return [id, o]; const { state, locked, ...rest } = o; return [id, { ...rest, shut: o.doorKind === "secret" || o.win ? state : null }]; });
   const pictures = levels().map((l) => { const p = pictureOf(l); return p && [l, p.url.length, p.url.slice(-32), !!cachedImage(p.url)]; });
   const images = Object.values(S.map.images || {}).map((a) => [a, !!(a?.url && cachedImage(a.url))]);
-  return JSON.stringify([!!fp, cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, S.map.props, S.map.roofs, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, pictures, objects]);
+  const vehicles = Object.values(S.map.vehicles || {}).map((a) => [a, !!vehicleImage(a)]);
+  return JSON.stringify([!!fp, cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, S.map.props, S.map.roofs, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, vehicles, pictures, objects]);
 }
 function buildStatic() {
   const { cols, rows, x: x0, y: y0 } = mapSize(), sig = signature();
@@ -708,6 +727,7 @@ function buildStatic() {
   disposeTree(world); world.clear(); disposeTree(others); others.clear(); root = world;
   const all = levels(), H = WALL_H;
   buildFloor(all[0] === nowLv());
+  buildVehicles(world, nowLv(), (look) => lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, ...look })));
   for (const lv of all) if (lv !== nowLv()) buildOtherFloor(lv, lv === all[0]);
   buildWalls(H); buildDoors(H); buildFixtures(H);
   const elevation = (x, y) => Object.values(S.map.floors || {}).find((a) => here(a) && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h)?.elev / U || 0;
@@ -1071,7 +1091,7 @@ export function pickAt(clientX, clientY) {
   return found.pick;
 }
 export function dragPiece(type, id, to, from) {   // show a prop under the pointer while it is dragged
-  world.traverse((o) => {
+  for (const group of [world, others]) group.traverse((o) => {   // others: a ship's floors below the one you are on
     if (o.userData.pick?.type !== type || o.userData.pick.id !== id) return;
     o.userData.home ||= o.position.clone();
     o.position.set(o.userData.home.x + (to.x - from.x) / U, o.userData.home.y, o.userData.home.z + (to.y - from.y) / U);

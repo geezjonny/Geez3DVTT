@@ -3,7 +3,7 @@ import { watch, watchAt, read, readAt, txnAt, put as rawPut, patch as rawPatch }
 import { put, patch } from "./undo.js";
 import { play } from "./fx/fx.js";
 import { KINDS, SOURCES, behaviorsFor, statesOf, evaluate, onFired, newObject, demo, demoMap } from "../puzzle/index.js";
-import { $, S, cellOf } from "./state.js";
+import { $, S, cellOf, mapSize } from "./state.js";
 import { initWalk } from "./walk.js";
 // Players walk their own token smoothly with WASD / arrow keys: see walk.js.
 // Space opens or closes the nearest door within reach (1.5 cells) of your token; in 1st person it prefers the one you are facing.
@@ -40,7 +40,8 @@ import { fitToToken } from "./blockcreature-data.js";
 import { companionAct, EMOTES, SAYS, restOf } from "./acts.js";
 import { openInventory } from "./inventory.js";
 import { openEquipment } from "./equipment.js";
-import { initMapImage } from "./mapimg.js";
+import { initMapImage, movableAt, vehicleSolid } from "./mapimg.js";
+import { snap, vehicleAt, moveVehicle, removeVehicle, decks } from "./vehicles.js";
 import { initRefImage } from "./refimage.js";
 import { initReplace, openReplace } from "./replace.js";
 import { addBarButton, dropMenu, toolbar, floatWindow } from "./ui.js";
@@ -75,7 +76,7 @@ const loadedAt = Date.now();
     await rawPut("seeded", true);
   }
 })();
-for (const part of ["floors", "walls", "roofs", "props", "labels", "fog", "holes", "anims"]) watch(`map/${part}`, (v) => { S.map[part] = v || {}; drawMap(); drawObjects(); drawTokens(); document.dispatchEvent(new Event("vttvisibilitychange")); });
+for (const part of ["floors", "walls", "roofs", "props", "labels", "fog", "holes", "anims", "vehicles"]) watch(`map/${part}`, (v) => { S.map[part] = v || {}; drawMap(); drawObjects(); drawTokens(); document.dispatchEvent(new Event("vttvisibilitychange")); });
 function showLevel(lv) { S.level = S.map.level = lv; drawMap(); drawObjects(); drawTokens(); drawWalls(); document.dispatchEvent(new Event("levelchange")); }
 function followOwnFloor() {   // a player always looks at the floor their token is on
   const id = !S.isGM && myTokenId(); if (!id) return false;
@@ -89,11 +90,13 @@ watch("map/levelNames", (v) => { S.map.levelNames = v || {}; });
 watch("map/blank", (v) => { S.map.blank = !!v; S.refresh3d?.(); });
 initTools(); initView(); initInitiative(); initScenes(); initImages(); initRefImage(); initMapImage(); initReplace(); initMeasure(); initDice(); initHandouts(); initRollCall(); initAtmosphere(); initAttack(); initCmd(); initTable(); initExplored();
 S.exploredRedraw = () => { drawMap(); drawTokens(); };
-{   // floor switcher on the VTT toolbar: players see the floor name, the GM gets up/down
+{   // floor switcher on the VTT toolbar: players see the floor name, the GM gets up/down and can rename it
   const box = document.createElement("div"); box.id = "floorsw";
-  box.innerHTML = (S.isGM ? '<button type="button" data-d="1" title="Floor up">▲</button>' : "") + '<span class="fl"></span>' + (S.isGM ? '<button type="button" data-d="-1" title="Floor down">▼</button>' : "");
+  box.innerHTML = (S.isGM ? '<button type="button" data-d="1" title="Floor up">▲</button>' : "") + (S.isGM ? '<input type="text" class="fl" maxlength="40" aria-label="Floor name" title="Type to rename this floor">' : '<span class="fl"></span>') + (S.isGM ? '<button type="button" data-d="-1" title="Floor down">▼</button>' : "");
   toolbar("vtt", "VTT Controls", 16).body.append(box);
-  const label = () => { const lv = S.level ?? S.map.level ?? 0; box.querySelector(".fl").textContent = S.map.levelNames?.[lv] || (lv === 0 ? "Ground" : `Floor ${lv}`); };
+  const label = () => { const lv = S.level ?? S.map.level ?? 0, name = box.querySelector(".fl"); name[S.isGM ? "value" : "textContent"] = S.map.levelNames?.[lv] || (lv === 0 ? "Ground" : `Floor ${lv}`); };
+  box.addEventListener("change", (e) => { put(`map/levelNames/${S.level ?? S.map.level ?? 0}`, e.target.value.trim() || null); });   // emptied: back to the usual name
+  box.addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.matches("input") && e.target.blur(); });
   box.addEventListener("click", (e) => { const d = Number(e.target.closest("button")?.dataset.d); if (!d) return; const lv = (S.level ?? 0) + d; S.level = lv; rawPut("map/level", lv); label(); document.dispatchEvent(new Event("levelchange")); });
   box.addEventListener("pointerdown", (e) => e.stopPropagation());
   watch("map/level", label); watch("map/levelNames", label); document.addEventListener("levelchange", label); label();
@@ -168,6 +171,22 @@ function pickSpot(p) {   // the cell a trigger rule is waiting for
   renderPanel();
 }
 function toggleSelected(id) { S.selected.has(id) ? S.selected.delete(id) : S.selected.add(id); S.lastSel = id; drawObjects(); renderPanel(true); }
+// A vehicle drags like a token, a whole square at a time.
+let ride = null;
+const grabVehicle = (id, from) => { ride = { id, from, dx: 0, dy: 0 }; };
+function slideVehicle(p) {
+  const a = S.map.vehicles?.[ride.id]; if (!a) return;
+  const dx = (ride.dx = snap(p.x - ride.from.x)), dy = (ride.dy = snap(p.y - ride.from.y)), x = a.x + dx, y = a.y + dy;
+  const ids = decks(S.map.vehicles, ride.id);
+  for (const k of ids) S.v3d?.dragPiece("vehicle", k, { x: ride.from.x + dx, y: ride.from.y + dy }, ride.from);
+  const walls = Object.values(S.map.walls).filter((w) => w.vehicle === ride.id).map((w) => [w.x1 + dx, w.y1 + dy, w.x2 + dx, w.y2 + dy]);
+  S.v3d?.preview(dx || dy ? [[x, y, x + a.w, y], [x + a.w, y, x + a.w, y + a.h], [x + a.w, y + a.h, x, y + a.h], [x, y + a.h, x, y], ...walls] : []);
+}
+function dropVehicle() {
+  const { id, from, dx, dy } = ride; ride = null; S.v3d?.preview([]);
+  const changes = moveVehicle(S, mapSize(), id, dx, dy, vehicleSolid);
+  if (Object.keys(changes).length) patch(changes); else for (const k of decks(S.map.vehicles, id)) S.v3d?.dragPiece("vehicle", k, from, from);
+}
 map.addEventListener("pointerdown", (e) => {
   if (S.pick?.zone === "link") { if (e.button === 0) connectTo(e, e.target.closest(".obj, .prop, .wall")?.dataset.id || wallAt(mapPoint(e))); return; }
   if (S.pick?.zone === "patrol") { if (e.button === 0) patrolPoint(mapPoint(e)); return; }
@@ -184,10 +203,13 @@ map.addEventListener("pointerdown", (e) => {
     if (objEl) { objDrag = { id: objEl.dataset.id, el: objEl, x0: p.x, y0: p.y, moved: false }; map.setPointerCapture(e.pointerId); return; }
   }
   if (tokEl && !S.isGM) return;   // only the GM drags tokens; players use the keyboard
-  if (tokEl) { S.dragging = tokEl;tokEl.setPointerCapture(e.pointerId); e.preventDefault(); }
+  if (tokEl) { S.dragging = tokEl;tokEl.setPointerCapture(e.pointerId); e.preventDefault(); return; }
+  const vid = !S.puzzleMode && !objEl && movableAt(p);
+  if (vid) { grabVehicle(vid, p); map.setPointerCapture(e.pointerId); e.preventDefault(); }
 });
 map.addEventListener("pointermove", (e) => {
   if (toolMove(e, mapPoint(e))) return;
+  if (ride) return e.buttons & 1 ? slideVehicle(mapPoint(e)) : dropVehicle();   // a release that went missing still drops it
   if (objDrag) {
     const p = mapPoint(e);
     if (Math.hypot(p.x - objDrag.x0, p.y - objDrag.y0) > 6) objDrag.moved = true;
@@ -204,6 +226,7 @@ map.addEventListener("pointermove", (e) => {
 });
 const release = (e) => {
   if (e.button > 0 || toolUp()) return;
+  if (ride) return dropVehicle();
   if (objDrag) {
     const { id, moved, snap, use } = objDrag; objDrag = null;
     if (moved && snap) put(`objects/${id}`, { ...S.objects[id], x: snap.x, y: snap.y, sx: snap.x, sy: snap.y, ...(snap.dir ? { dir: snap.dir } : {}) });
@@ -416,6 +439,8 @@ function groundMenu(e, p) {
   if (fg) { e.preventDefault(); const f = S.map.fog[fg]; return showActionMenu(e, "Fog", [[f.open ? "Re-fog room" : "Reveal room", () => put(`map/fog/${fg}/open`, !f.open)], ["Delete", () => put(`map/fog/${fg}`, null)]]); }
   const r = roofAt(p);
   if (r) { e.preventDefault(); const rf = S.map.roofs[r]; return showActionMenu(e, "Roof", [["Replace all like this...", () => openReplace({ category: "roof", from: rf.mat || "" })], [rf.open ? "Drop roof" : "Lift roof", () => put(`map/roofs/${r}/open`, !rf.open)], ["Delete", () => put(`map/roofs/${r}`, null)]]); }
+  const vid = vehicleAt(S.map.vehicles, p, S.level ?? S.map.level ?? 0, vehicleSolid);
+  if (vid) { e.preventDefault(); const v = S.map.vehicles[vid]; return showActionMenu(e, v.name || "Vehicle", [[v.locked ? "Unlock (drag to move)" : "Lock in place", () => patch(Object.fromEntries(decks(S.map.vehicles, vid).map((k) => [`map/vehicles/${k}/locked`, v.locked ? null : true])))], ["Delete", () => patch(removeVehicle(S, vid))]]); }
   const im = imageAt(p);
   if (im) { e.preventDefault(); return showActionMenu(e, "Image", [["Delete", () => removeImage(im)]], imageFields(im).map((f) => ({ ...f, path: `map/images/${im}/${f.key}`, to: (v) => (f.key === "op" ? Math.max(0, Math.min(1, v)) : Math.max(f.key === "w" || f.key === "h" ? 1 : -99, v) * 40) }))); }
   const fl = floorAt(p);
@@ -612,7 +637,11 @@ if (!S.isGM) {   // players can look through their character's eyes: drag to loo
     drag = null; S.moving = false;
     if (!S.v3d || S.firstPerson || (S.tool && S.tool !== "prop") || S.placing || S.puzzleMode || S.pick || e.button !== 0 || !S.isGM || !e.target.closest?.("#view3d") || S.v3d.controlsBlocked()) return;
     const token = !S.tool && S.v3d.pickToken(e.clientX, e.clientY), hit = token ? null : S.v3d.peekAt(e.clientX, e.clientY), from = pieceAt(hit);
-    if (!token && !from) return;
+    if (!token && !from) {   // nothing to pick up there, so perhaps the vehicle under it
+      const g = !S.tool && S.v3d.groundAt(e.clientX, e.clientY), vid = g && movableAt(g); if (!vid) return;
+      grabVehicle(vid, g); drag = { vehicle: true, x0: e.clientX, y0: e.clientY, moved: false }; S.v3d.setControls(false);
+      return;
+    }
     drag = { id: token || hit.id, piece: token ? null : hit.type, from, x0: e.clientX, y0: e.clientY, moved: false, cell: null };
     S.moving = !token;   // the Props tool must not place a second one under the drag
     S.v3d.setControls(false);   // keep the camera still while it moves
@@ -621,12 +650,15 @@ if (!S.isGM) {   // players can look through their character's eyes: drag to loo
     if (!drag) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
     const g = S.v3d?.groundAt(e.clientX, e.clientY); if (!g) return;
-    drag.moved = true; drag.cell = cellOf(g);
+    drag.moved = true;
+    if (drag.vehicle) return slideVehicle(g);
+    drag.cell = cellOf(g);
     if (drag.piece) S.v3d.dragPiece(drag.piece, drag.id, drag.cell, drag.from); else S.v3d.dragToken(drag.id, drag.cell);
   });
   const end = (e) => {
     if (!drag) return; const d = drag; drag = null;
     S.v3d?.setControls(true);
+    if (d.vehicle) return dropVehicle();
     if (d.moved && d.cell) {
       const path = d.piece === "prop" ? `map/props/${d.id}` : d.piece ? `objects/${d.id}` : `tokens/${d.id}`;
       patch({ [`${path}/x`]: d.cell.x, [`${path}/y`]: d.cell.y, ...(d.piece === "object" ? { [`${path}/sx`]: d.cell.x, [`${path}/sy`]: d.cell.y } : {}) });

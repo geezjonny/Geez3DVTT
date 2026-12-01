@@ -2,6 +2,17 @@
 
 ## 2026-12-01
 
+### Done (later: ships and carts that move, floor names)
+- **Import > Battlemap** (or **Load > Battlemap**) **> Add as a vehicle:** a `.dd2vtt` goes on its own layer above the
+  floor (`map/vehicles`), so the animation under it keeps running. Drag it like a token, a square at a time. Its walls,
+  doors and lights are tagged to it, and tokens and props on its picture ride along. Right-click: lock or delete.
+- **Several floors:** import the next file one floor up and choose **Add as this floor of …**. All floors move, lock
+  and delete as one.
+- **Floor names:** the GM types in the floor name on VTT Controls; emptying it restores the usual name.
+- Tests pass (131). Checked in Chrome on a throwaway table with generated ships: both views, riders, undo, lock,
+  three floors, water, lava and dirt moving under a still ship, floor renaming, and Save Map, Save Scene and
+  Load > Scene reloading with no differences (a map file leaves tokens out, by design).
+
 ### Done (toward fights on moving carts, ships and flyers)
 - **Build > Blank grid:** pick a width and height for a plain slate map with clear grid lines.
 - **Build > Animation:** pick **Flows toward** and a speed, then drag over cells. Whatever is underneath moves: water,
@@ -11,16 +22,18 @@
 - Replaced the first version's Water / Lava / Moving ground / Clouds filters: the floor underneath decides now.
 
 ### Where it stands
-- Tests pass (126). In Chrome on the test table: blank grid, painting, reload, day and night, a floor seen from above,
-  erase and undo worked with the first version. The floor-decides version was checked as a test render of each style and
-  loaded on the test table with water.
-- Not tried: player page with fog of war, top-down view, an imported map picture, speed on a weak PC.
+- Not tried: real ship files, a library (GeezSheets) map as a vehicle, saving with initiative running, player movement
+  or fog on a ship, an imported map picture under animation, speed on a weak PC.
+- A ship picture must be see-through around the hull. Floor files line up by their top-left corner.
+- Walls drawn on a ship after importing stay behind when it moves. Upper floors show only faint walls from below.
 - Devices set to reduce motion show the floors still. Animation stays on a cell until erased.
+- Saves leave out wall height, explored areas, token poses, handouts and the stealth and pause switches.
 - Still not committed: the changed castle scene and the battlemap file.
 
 ### Left
-- Import a ship `.dd2vtt` as a piece: click where it lands (today it lands at the file's own coordinates), then maybe
-  move or turn it.
+- Offered, waiting for a yes: floor textures (port GeezVTT's code-drawn `js/material-textures.js`; slab, shallow, bone
+  and void need new patterns) and keeping ship pictures ready between rebuilds, so a drop does not stutter.
+- Turning a ship.
 - No clouds for flying yet; a "sky" floor could bring them back.
 
 ## 2026-11-28

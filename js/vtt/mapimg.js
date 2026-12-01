@@ -6,6 +6,7 @@ import { watch, put, read } from "../store.js";
 import { S } from "./state.js";
 import { setRefImage, clearRefImage, setRefOpacity } from "./refimage.js";
 import { parseDD2VTT } from "./dd2vtt.js";
+import { vehicleAt } from "./vehicles.js";
 
 const HOSTED = "https://geezjonny.github.io/GeezSheets/";   // the map library lives on the GeezSheets site
 const CHUNK = 400 * 1024, MAX_B64 = 6 * 1024 * 1024;
@@ -28,20 +29,47 @@ const levelNow = () => S.level ?? S.map.level ?? 0;
 const setLevelRec = async (lv, rec, replaceAll) => put("mapimg", { ...(replaceAll ? {} : byLevel(await read("mapimg"))), [lv]: rec });
 export async function saveMapImage(data, src = null, { replaceAll = false } = {}) {
   if (!data?.imageDataUrl) return;
-  const meta = { cols: data.cols, rows: data.rows, ppg: data.ppg || 70 }, lv = levelNow();
+  const lv = levelNow();
   for (const [id, a] of Object.entries((await read("map/holes")) || {})) if ((a.lv ?? 0) === lv) await put(`map/holes/${id}`, null);   // cuts belonged to the old picture
-  if (src) { await setLevelRec(lv, { ...meta, src }, replaceAll); return; }
+  await setLevelRec(lv, await storeImage(data, src), replaceAll);
+}
+// Keeps a picture and returns its record: a library path, or the pieces just uploaded.
+export async function storeImage(data, src = null) {
+  const meta = { cols: data.cols, rows: data.rows, ppg: data.ppg || 70 };
+  if (src) return { ...meta, src };
   let url = data.imageDataUrl;
   if (url.length > MAX_B64) { const r = await shrink(url); url = r.dataUrl; meta.ppg = Math.max(1, Math.round(meta.ppg * r.k)); }
   const mime = /^data:([^;,]+)/.exec(url)?.[1] || "image/png", chunks = splitChunks(url.split(",")[1] || ""), id = Date.now().toString(36);
   await put(`mapimgs/${id}`, Object.fromEntries(chunks.map((c, i) => [`c${i}`, c])));
-  await setLevelRec(lv, { ...meta, id, mime, chunks: chunks.length }, replaceAll);
+  return { ...meta, id, mime, chunks: chunks.length };
 }
 
 async function resolve(rec) {
   if (rec.src) { const j = await (await fetch(new URL(rec.src, HOSTED))).json(); return parseDD2VTT(j).imageDataUrl; }
   const parts = await read(`mapimgs/${rec.id}`); if (!parts) return null;
   return `data:${rec.mime || "image/png"};base64,` + Array.from({ length: rec.chunks }, (_, i) => parts[`c${i}`] || "").join("");
+}
+
+const loaded = new Map();   // vehicle picture id or library path -> its <img>, null while on the way
+export function vehicleImage(rec) {
+  const key = rec?.src || rec?.id; if (!key) return null;
+  if (!loaded.has(key)) {
+    loaded.set(key, null);
+    resolve(rec).then(async (url) => { if (!url) return; const img = new Image(); img.src = url; await img.decode(); loaded.set(key, img); S.refresh3d?.(); }).catch((e) => console.warn("vehicle picture failed", e));
+  }
+  return loaded.get(key);
+}
+let probe = null;
+export function vehicleSolid(a, p) {   // false where the picture is see-through; a vehicle without a picture is all solid
+  const img = vehicleImage(a); if (!img) return true;
+  probe ||= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+  probe.clearRect(0, 0, 1, 1); probe.drawImage(img, (p.x - a.x) / a.w * img.naturalWidth, (p.y - a.y) / a.h * img.naturalHeight, 1, 1, 0, 0, 1, 1);
+  return probe.getImageData(0, 0, 1, 1).data[3] > 8;
+}
+// The vehicle the GM would drag by pressing here (locked ones stay put).
+export function movableAt(p) {
+  const id = S.isGM ? vehicleAt(S.map.vehicles, p, levelNow(), vehicleSolid) : null;
+  return id && !S.map.vehicles[id].locked ? id : null;
 }
 
 let all = {};

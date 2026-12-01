@@ -40,7 +40,7 @@ const keepInLibrary = (name, data) => put(`scenes/${sceneId(name)}`, { name, ts:
 // kind "map" -> <name>.geezmap, "scene" -> <name>.geezscene
 async function download(kind, name, snap) {
   const images = {};
-  for (const id of imageIds(snap.mapimg)) images[id] = await read(`mapimgs/${id}`);
+  for (const id of [...imageIds(snap.mapimg), ...imageIds(snap.map?.vehicles)]) images[id] = await read(`mapimgs/${id}`);
   const outer = kind === "map" ? exportGeezMap({ name, map: snap.map || {}, objects: snap.objects || {}, atmosphere: snap.atmosphere || {} }) : {};
   const file = `${name.replace(/[\\/:*?"<>|]+/g, "_")}.geez${kind}`;
   const a = Object.assign(document.createElement("a"), { download: file, href: URL.createObjectURL(new Blob([JSON.stringify(buildFile(kind, name, snap, images, outer))], { type: "application/json" })) });

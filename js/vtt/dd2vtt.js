@@ -3,6 +3,7 @@
 
 import { doorSeg } from "./door-segment.js";
 import { MAX_CELLS } from "./bounds.js";
+import { asVehicle, shipsWithout } from "./vehicles.js";
 
 const CELL = 40;
 const MAX_WALLS = 3000;
@@ -133,6 +134,7 @@ export async function listGeezMaps() { const { readAt } = await import("../store
 
 // mode: "merge" adds the walls, doors and lights to the current scene; "new" starts a fresh scene
 // (the current one is saved first as "Before import ...", so nothing is lost). Only walls, doors and lights are imported.
+// "vehicle" is "merge" for data from asVehicle().
 export async function applyDD2VTT(data, mode = "merge") {
   const [{ S, mapSize }, { newObject }, store] = await Promise.all([
     import("./state.js"), import("../puzzle/objects.js"), import("../store.js"),
@@ -148,16 +150,18 @@ export async function applyDD2VTT(data, mode = "merge") {
     changes["map/size"] = { cols: Math.max(10, Math.min(MAX_CELLS, data.cols)), rows: Math.max(10, Math.min(MAX_CELLS, data.rows)), x: data.x || 0, y: data.y || 0 };
   } else {
     const x = Math.min(cur.x, data.x || 0), y = Math.min(cur.y, data.y || 0);
-    changes["map/size"] = { x, y, cols: Math.max(cur.x + cur.cols, (data.x || 0) + Math.min(MAX_CELLS, data.cols)) - x, rows: Math.max(cur.y + cur.rows, (data.y || 0) + Math.min(MAX_CELLS, data.rows)) - y };
+    changes["map/size"] = { x, y, cols: Math.max(cur.x + cur.cols, (data.x || 0) + Math.min(MAX_CELLS, data.cols)) - x, rows: Math.max(cur.y + cur.rows, (data.y || 0) + Math.min(MAX_CELLS, data.rows)) - y, ...(mode === "vehicle" ? { grown: true } : {}) };   // grown: the camera stays put
   }
   let n = 0;
+  const own = (o) => (o.vehicle ? { vehicle: o.vehicle } : {});
+  for (const [vid, v] of Object.entries(data.vehicles || {})) changes[`map/vehicles/${vid}`] = v;
   for (const f of data.floors || []) changes[`map/floors/${id("f", n++)}`] = { lv: 0, ...f, ...onFloor };
   for (const w of data.walls) changes[`map/walls/${id("w", n++)}`] = { lv: 0, ...w, ...onFloor };
   for (const r of data.roofs || []) changes[`map/roofs/${id("r", n++)}`] = { lv: 0, ...r, ...onFloor };
   for (const p of data.props || []) changes[`map/props/${id("p", n++)}`] = { lv: 0, ...p, ...onFloor };
   for (const l of data.labels || []) changes[`map/labels/${id("l", n++)}`] = { lv: 0, ...l, ...onFloor };
-  for (const d of data.doors) if (!data.objects?.[d.id]) changes[`objects/${d.id || id("d", n++)}`] = { ...newObject("door", d.x, d.y, n, { dir: d.dir, ...(d.len ? { len: d.len } : {}), state: d.state, mat: d.mat, doorKind: d.kind || (d.win ? "window" : "wood"), ...(d.win ? { win: true } : {}), ...(d.seg ? { seg: d.seg } : {}) }), lv: L ?? d.lv ?? 0 };
-  for (const l of data.lights) if (!data.objects?.[l.id]) changes[`objects/${l.id || id("l", n++)}`] = { ...newObject("light", l.x, l.y, n, { radius: l.radius, color: l.color, fog: 0, state: "on", ...(l.intensity != null ? { intensity: l.intensity } : {}) }), lv: L ?? l.lv ?? 0 };
+  for (const d of data.doors) if (!data.objects?.[d.id]) changes[`objects/${d.id || id("d", n++)}`] = { ...newObject("door", d.x, d.y, n, { dir: d.dir, ...(d.len ? { len: d.len } : {}), state: d.state, mat: d.mat, doorKind: d.kind || (d.win ? "window" : "wood"), ...(d.win ? { win: true } : {}), ...(d.seg ? { seg: d.seg } : {}) }), ...own(d), lv: L ?? d.lv ?? 0 };
+  for (const l of data.lights) if (!data.objects?.[l.id]) changes[`objects/${l.id || id("l", n++)}`] = { ...newObject("light", l.x, l.y, n, { radius: l.radius, color: l.color, fog: 0, state: "on", ...(l.intensity != null ? { intensity: l.intensity } : {}) }), ...own(l), lv: L ?? l.lv ?? 0 };
   for (const [oid, o] of Object.entries(data.objects || {})) changes[`objects/${oid}`] = o;
   for (const [gid, g] of Object.entries(data.groups || {})) changes[`groups/${gid}`] = g;
   for (const [fid, f] of Object.entries(data.fog || {})) changes[`map/fog/${id("g", n++)}`] = { open: false, ...f };
@@ -171,13 +175,17 @@ export async function applyDD2VTT(data, mode = "merge") {
 }
 
 // Ask where an import should go. Resolves "merge", "new" or null (cancelled).
-export async function askMode(label, hasImage = false, allowFloor = false) {
+export async function askMode(label, hasImage = false, allowFloor = false, ships = []) {
   const { floatWindow } = await import("./ui.js");
   return new Promise((resolve) => {
     const w = floatWindow({ id: "import-mode", title: "Import map", x: 300, y: 170 });
     const done = (v) => { resolve(v); w.hide(); w.el.remove(); };
-    w.body.innerHTML = `<div class="import-mode"><b></b><span>Imports the map and all supported floors.</span><label><input type="checkbox" data-atmo checked> Also set time, weather and light</label>${hasImage ? `<label><input type="checkbox" data-ref checked> Show the picture as a reference (not saved)</label>` : ""}<button type="button" data-m="merge">Add to current scene</button>${allowFloor ? `<button type="button" data-m="floor">Add to current scene, this floor only</button>` : ""}<button type="button" data-m="new">New scene (current one is saved first)</button><button type="button" data-m="">Cancel</button></div>`;
+    w.body.innerHTML = `<div class="import-mode"><b></b><span>Imports the map and all supported floors.</span><label><input type="checkbox" data-atmo checked> Also set time, weather and light</label>${hasImage ? `<label><input type="checkbox" data-ref checked> Show the picture as a reference (not saved)</label>` : ""}<button type="button" data-m="merge">Add to current scene</button>${allowFloor ? `<button type="button" data-m="floor">Add to current scene, this floor only</button><button type="button" data-m="vehicle">Add as a vehicle to drag around (ship, cart)</button>` : ""}<button type="button" data-m="new">New scene (current one is saved first)</button><button type="button" data-m="">Cancel</button></div>`;
     w.body.querySelector("b").textContent = label;
+    for (const s of ships) {   // one file per floor: this one joins a ship that has nothing on the floor you are viewing
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: `Add as this floor of ${s.name || "the vehicle"}` });
+      b.dataset.m = `deck:${s.ship}`; w.body.querySelector('[data-m="vehicle"]').after(b);
+    }
     const st = document.createElement("style"); st.textContent = ".import-mode{display:grid;gap:.4rem;max-width:18rem}.import-mode span{font-size:.8rem;opacity:.8}"; w.body.append(st);
     w.body.addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { askMode.lastAtmo = !!w.body.querySelector("[data-atmo]")?.checked; askMode.showReference = !!w.body.querySelector("[data-ref]")?.checked; done(b.dataset.m || null); } });
     w.el.querySelector(".fwin-x")?.addEventListener("click", () => resolve(null));
@@ -185,12 +193,24 @@ export async function askMode(label, hasImage = false, allowFloor = false) {
 }
 async function importWithChoice(label, load, src = null) {
   try {
-    const data = await load(), mode = await askMode(label, false, true); if (!mode) return;
+    const data = await load(), { S } = await import("./state.js"), ships = shipsWithout(S.map.vehicles, S.level ?? S.map.level ?? 0);
+    const mode = await askMode(label, false, true, ships); if (!mode) return;
+    const ship = ships.find((s) => mode === `deck:${s.ship}`);
+    if (mode === "vehicle" || ship) { await addVehicle(label.replace(/\.\w+$/, ""), data, src, ship); toast(`${label} added. Drag it to move it; right-click it to lock or delete.`); return; }
     const { saveMapImage } = await import("./mapimg.js"), store = await import("../store.js");
     await applyDD2VTT(data, mode);
     if (data.imageDataUrl) await saveMapImage(data, src, { replaceAll: mode === "new" }); else if (mode === "new") await store.put("mapimg", null);
     toast(`Imported ${label} (${mode === "new" ? "new scene" : mode === "floor" ? "this floor" : "added to scene"})`);
   } catch (e) { toast(e.message); }
+}
+// Dropped on the floor you are viewing: in the middle of the screen, or lined up over the ship it is a floor of.
+async function addVehicle(name, data, src, ship = null) {
+  const [{ S, mapSize, cellOf }, { storeImage }] = await Promise.all([import("./state.js"), import("./mapimg.js")]);
+  const picture = data.imageDataUrl ? await storeImage(data, src) : {}, m = mapSize();
+  const at = cellOf(S.v3d?.groundAt(innerWidth / 2, innerHeight / 2) || { x: (m.x + m.cols / 2) * CELL, y: (m.y + m.rows / 2) * CELL });
+  const corner = (v, n) => Math.round(v / CELL - n / 2);
+  const cx = ship ? ship.x / CELL : corner(at.x, data.cols), cy = ship ? ship.y / CELL : corner(at.y, data.rows);
+  await applyDD2VTT(asVehicle(data, id("v", 0), { ...picture, name, ...(ship ? { ship: ship.ship } : {}) }, cx, cy, S.level ?? S.map.level ?? 0), "vehicle");
 }
 async function importGeezChoice(file, button) {
   const { parseGeezMap, applyGeezMap } = await import("./geezmap.js");

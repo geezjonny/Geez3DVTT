@@ -57,6 +57,7 @@ summary { cursor: pointer; }
 .fwin-body.toolbar > .barbtn svg { width: 14px; height: 14px; pointer-events: none; }
 .fwin-body.toolbar .lbl { display: none; }
 #floorsw { order: 99; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: .2rem; font-size: .7rem; }
+#floorsw input { flex: 1; width: 4rem; min-width: 0; font: inherit; text-align: center; }
 #win-bar-init .fwin-body.toolbar, #win-bar-vtt .fwin-body.toolbar { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 #win-bar-init .fwin-body.toolbar.players { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 #win-bar-init .barbtn { font-size: .455rem; }

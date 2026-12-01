@@ -8,6 +8,13 @@ What changed in Geez3DVTT, newest first.
 - **Blank grid** (Build Controls): an empty map of the size you choose.
 - **Animation** (Build Controls): choose a direction and speed, then drag over the map. Water ripples, lava churns and
   glows, and any other surface rushes by, for rivers, ships and carts.
+- **Import > Battlemap > Add as a vehicle:** a `.dd2vtt` ship or cart goes on its own layer above the floor. Drag it a
+  square at a time; its walls, doors and lights and whatever stands on it come along. Right-click to lock or delete.
+- **Ships with several floors:** add the first floor as a vehicle, go up a floor and choose **Add as this floor of …**.
+  All floors then move, lock and delete as one.
+
+### Floors
+- The GM can rename a floor: type in the floor name on **VTT Controls**. Empty it to get the usual name back.
 
 ## 2026-11-28
 
