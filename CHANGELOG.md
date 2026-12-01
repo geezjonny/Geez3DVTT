@@ -2,6 +2,13 @@
 
 What changed in Geez3DVTT, newest first.
 
+## 2026-12-01
+
+### Moving battles
+- **Blank grid** (Build Controls): an empty map of the size you choose.
+- **Animation** (Build Controls): choose a direction and speed, then drag over the map. Water ripples, lava churns and
+  glows, and any other surface rushes by, for rivers, ships and carts.
+
 ## 2026-11-28
 
 ### Models

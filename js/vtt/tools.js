@@ -14,6 +14,7 @@ import { recentTokenRefs, tokenInitials, TOKEN_BASE, tokenFileName, artFor } fro
 import { loadArt } from "./tokenpics.js";
 import { grown, MAX_CELLS } from "./bounds.js";
 import { applyElevation } from "./elevation.js";
+import { paintAnim } from "./anim.js";
 
 const HINT = {
   token: "Click a cell to drop a token.", wall: "Drag to draw a wall (snaps to the grid).", floor: "Drag to paint a floor area.",
@@ -146,10 +147,15 @@ const KP = {
   door: { key: "obj:door", label: "Doors", mats: WALL_MATS, fixed: "place", door: true }, roof: { key: "roof", label: "Roofs", mats: ROOF_MATS },
   elevation: { key: "elevation", label: "Elevation" },
   light: { key: "obj:light", label: "Lights", mats: LIGHT_MATS, fixed: "place" }, object: { key: "obj:", label: "Objects", fixed: "place", object: true }, prop: { key: "prop", label: "Props", props: true, fixed: "place" },
-  fog: { key: "fog", label: "Fog" }, label: { key: "label", label: "Labels", fixed: "place" },
+  fog: { key: "fog", label: "Fog" }, anim: { key: "anim", label: "Animation" }, label: { key: "label", label: "Labels", fixed: "place" },
 };
 let palObj = "plate", palProp = "crate", palLight = LIGHT_DEFAULT.id, palRot = 0, palScale = 1, palColor = "", palRandomRot = false, palRandomScale = false, palFlip = false;
 let fogMode = "cover", floorMode = "paint", labelEdit = null;
+const anim = { mode: "apply", dir: "s", speed: "2" };
+const ANIM_ARROWS = { n: ["↑", "up"], w: ["←", "left"], still: ["•", "nowhere"], e: ["→", "right"], s: ["↓", "down"] };
+const animHTML = () => `<div class="fog-modes"><button type="button" class="swatch" data-anim-mode="apply">Apply</button><button type="button" class="swatch" data-anim-mode="erase">Erase</button></div>
+  <span>Flows toward</span><div class="fog-modes" role="group" aria-label="Flows toward">${Object.entries(ANIM_ARROWS).map(([v, [a, l]]) => `<button type="button" class="swatch" data-anim-dir="${v}" title="Flows ${l}" aria-label="Flows ${l}">${a}</button>`).join("")}</div>
+  <label>Speed <select data-anim-speed><option value="1">Slow</option><option value="2" selected>Medium</option><option value="3">Fast</option></select></label>`;
 const labelSettings = { text: "", size: 1, color: "#3d2632" };
 let labelRecent = [];
 try { labelRecent = JSON.parse(localStorage.getItem("vtt-recent-labels") || "[]"); } catch { /* first run */ }
@@ -178,7 +184,7 @@ function optionsHTML(k) {
   else h += ["default", ...(c.mats || [])].map((m) => `<option value="${m}">${m}</option>`).join("");
   return h;
 }
-const winHTML = (k) => { const c = KP[k]; return k === "elevation" ? `<label class="elev-value">Height <input data-elev type="number" step="5" value="${curElev}"></label><div class="bt-recent elev-presets">${SEED.elevation.map((v) => chipHTML(k, v)).join("")}</div>` : `<div class="bt-recent"></div>${c.props ? `<div class="bt-recent bt-fixed">${SOURCES.map((v) => chipHTML(k, v)).join("")}</div>` : ""}<select data-more aria-label="More ${c.label}">${optionsHTML(k)}</select>`
+const winHTML = (k) => { const c = KP[k]; return k === "anim" ? animHTML() : k === "elevation" ? `<label class="elev-value">Height <input data-elev type="number" step="5" value="${curElev}"></label><div class="bt-recent elev-presets">${SEED.elevation.map((v) => chipHTML(k, v)).join("")}</div>` : `<div class="bt-recent"></div>${c.props ? `<div class="bt-recent bt-fixed">${SOURCES.map((v) => chipHTML(k, v)).join("")}</div>` : ""}<select data-more aria-label="More ${c.label}">${optionsHTML(k)}</select>`
   + (c.door ? `<button type="button" class="swatch bt-win" data-win title="Windows never open; sight passes">Window</button>` : "")
   + (c.key === "floor" ? `<div class="fog-modes"><button type="button" data-floor-mode="paint">Paint</button><button type="button" data-floor-mode="cut" title="Drag to cut away the map picture, showing the floor below">Cut picture</button><button type="button" data-floor-mode="restore" title="Drag over a cut to put the picture back">Restore</button></div><label class="bt-walls"><input type="checkbox" data-walls ${wallsAround ? "checked" : ""}> Draw walls around it</label>` : "")
   + (k === "light" ? `<div class="light-values"><label>Radius <input data-o="radius" type="number" min="1" max="12" step="1"></label><label>Fog <input data-o="fog" type="number" min="0" max="12" step="1"></label><label>Intensity <input data-o="intensity" type="range" min="0.2" max="1.5" step="0.05"><output data-intensity></output></label></div>` : "")
@@ -199,6 +205,8 @@ function syncPalette() {
     w.body.querySelector("[data-win]")?.classList.toggle("on", bt.window);
     w.body.querySelectorAll("[data-fog-mode]").forEach((b) => b.classList.toggle("on", b.dataset.fogMode === fogMode));
     w.body.querySelectorAll("[data-floor-mode]").forEach((b) => b.classList.toggle("on", b.dataset.floorMode === floorMode));
+    w.body.querySelectorAll("[data-anim-mode]").forEach((b) => b.classList.toggle("on", b.dataset.animMode === anim.mode));
+    w.body.querySelectorAll("[data-anim-dir]").forEach((b) => b.classList.toggle("on", b.dataset.animDir === anim.dir));
   }
 }
 function renderLightValues() { const w = kw.light?.body, s = lightValues[palLight] || lightSettings(LIGHT_DEFAULT); if (!w) return; w.querySelector('[data-o="radius"]').value = s.radius; w.querySelector('[data-o="fog"]').value = s.fog; w.querySelector('[data-o="intensity"]').value = s.intensity; w.querySelector("[data-intensity]").value = s.intensity.toFixed(2); }
@@ -211,11 +219,12 @@ function pick(kind, v) {
 function activate(kind) { bt.kind = kind; applyPal(); }
 function kindWin(kind) {
   if (kw[kind]) return kw[kind];
-  const c = KP[kind], at = { floor: [190, 90], wall: [370, 90], door: [550, 90], roof: [730, 90], light: [910, 90], elevation: [910, 260], prop: [190, 260], object: [370, 260] }[kind] || [190, 90];   // side by side
+  const c = KP[kind], at = { floor: [190, 90], anim: [190, 260], wall: [370, 90], door: [550, 90], roof: [730, 90], light: [910, 90], elevation: [910, 260], prop: [190, 260], object: [370, 260] }[kind] || [190, 90];   // side by side
   const w = kw[kind] = floatWindow({ id: "pal-" + kind, title: c.label, x: at[0], y: at[1], hidden: true }); w.body.className += " palkind";
   w.body.innerHTML = winHTML(kind); renderRecent(kind);
   w.body.addEventListener("click", (e) => {
     if (e.target.closest("[data-pal-natural]")) { palColor = ""; w.body.querySelector('[data-pal="color"]').value = "#ffffff"; return; }
+    const ab = e.target.closest("[data-anim-mode], [data-anim-dir]"); if (ab) { if (ab.dataset.animDir) Object.assign(anim, { dir: ab.dataset.animDir, mode: "apply" }); else anim.mode = ab.dataset.animMode; syncPalette(); return; }
     const fm = e.target.closest("[data-fog-mode]"); if (fm) { fogMode = fm.dataset.fogMode; syncPalette(); return; }
     const cut = e.target.closest("[data-floor-mode]"); if (cut) { floorMode = cut.dataset.floorMode; activate(kind); return; }
     const fa = e.target.closest("[data-fog-all]"); if (fa) { const changes = {}; for (const [id, a] of Object.entries(S.map.fog || {})) if ((a.lv ?? 0) === (S.level ?? 0)) changes[`map/fog/${id}`] = fa.dataset.fogAll === "cover" ? { ...a, open: false } : null; return patch(changes); }
@@ -223,7 +232,7 @@ function kindWin(kind) {
     const chip = e.target.closest("[data-v]"); if (chip) { if (kind === "floor") floorMode = "paint"; pick(kind, chip.dataset.v); }
     const elev = e.target.closest("button[data-elev]"); if (elev) { curElev = Number(elev.dataset.elev); w.body.querySelector("input[data-elev]").value = curElev; bt.kind = kind; applyPal(); }
   });
-  w.body.addEventListener("change", (e) => { if (kind === "elevation" && e.target.matches("[data-elev]")) { curElev = Number(e.target.value) || 0; return; } if (e.target.matches("[data-walls]")) { wallsAround = e.target.checked; return; } if (e.target.matches("[data-more]") && e.target.value) { pick(kind, e.target.value); e.target.value = ""; } });
+  w.body.addEventListener("change", (e) => { if (kind === "elevation" && e.target.matches("[data-elev]")) { curElev = Number(e.target.value) || 0; return; } if (e.target.matches("[data-anim-speed]")) { anim.speed = e.target.value; return; } if (e.target.matches("[data-walls]")) { wallsAround = e.target.checked; return; } if (e.target.matches("[data-more]") && e.target.value) { pick(kind, e.target.value); e.target.value = ""; } });
   w.body.addEventListener("input", (e) => { const p = e.target.dataset.pal; if (kind === "light" && e.target.dataset.o) { const s = lightValues[palLight]; s[e.target.dataset.o] = e.target.dataset.o === "intensity" ? clampIntensity(e.target.value) : Math.max(e.target.dataset.o === "fog" ? 0 : 1, Math.min(12, Number(e.target.value) || 0)); if (e.target.dataset.o === "intensity") e.target.value = s.intensity, w.body.querySelector("[data-intensity]").value = s.intensity.toFixed(2); return; } if (!p) return; if (p === "rot") palRot = +e.target.value || 0; if (p === "scale") { palScale = Math.max(.1, Math.min(30, +e.target.value || 1)); e.target.value = palScale; } if (p === "color") palColor = e.target.value; if (p === "rrot") palRandomRot = e.target.checked; if (p === "rscale") palRandomScale = e.target.checked; if (p === "flip") palFlip = e.target.checked; });
   if (kind === "elevation") w.body.addEventListener("input", (e) => { if (e.target.matches("input[data-elev]")) curElev = Number(e.target.value) || 0; });
   if (kind === "light") { w.body.querySelector("[data-more]").value = palLight; renderLightValues(); }
@@ -279,10 +288,29 @@ export function renderToolbar() {   // the top strip is gone: the highlighted wi
   $("#toolbar").hidden = true;
   if (t === "token") renderTokenWin();   // Token lives in its own floating window
 }
+// Build > Blank grid: an empty plain map of the size you ask for, to build on or to import ships onto.
+let blankWin = null;
+function toggleBlank() {
+  if (blankWin?.visible()) return blankWin.hide();
+  if (!blankWin) {
+    blankWin = floatWindow({ id: "blank-grid", title: "Blank grid", x: 370, y: 260, hidden: true }); blankWin.body.className += " palkind";
+    blankWin.body.innerHTML = `<form class="prop-options"><label>Width <input name="cols" type="number" min="10" max="${MAX_CELLS}" required></label><label>Height <input name="rows" type="number" min="7" max="${MAX_CELLS}" required></label><button type="submit">Make blank grid</button></form>`;
+    blankWin.body.querySelector("form").addEventListener("submit", (e) => {
+      e.preventDefault(); const f = e.target.elements, { x, y } = mapSize();
+      patch({ "map/size": { cols: Number(f.cols.value), rows: Number(f.rows.value), x, y }, "map/blank": true });
+      S.v3d?.setGrid(true);
+    });
+  }
+  const f = blankWin.body.querySelector("form").elements, size = S.map.size;
+  f.cols.value = size?.cols || 40; f.rows.value = size?.rows || 30;
+  blankWin.show();
+}
 // shortcut: roofs, elevation, labels and the dungeon generator have no button; add one here if wanted.
 const BUILD = [
+  ["blank", "Blank grid", '<path d="M3 3h18v18H3ZM9 3v18m6-18v18M3 9h18M3 15h18"/>'],
   ["wall", "Walls", '<path d="M2 4h20v16H2ZM2 12h20M8 4v8m8 0v8"/>'],
   ["floor", "Floors", '<path d="m12 3 10 9-10 9L2 12Zm-5 4 10 10M7 17 17 7"/>'],
+  ["anim", "Animation", '<path d="M2 7q2.5-3 5 0t5 0 5 0 5 0M2 13q2.5-3 5 0t5 0 5 0 5 0M2 19q2.5-3 5 0t5 0 5 0 5 0"/>'],
   ["door", "Doors and windows", '<path d="M4 21V3h16v18M7 21V5h10v16M13 13h1"/>'],
   ["light", "Lights", '<path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0l-1 2H9Z"/>'],
   ["prop", "Props", '<path d="m3 6 9-4 9 4v12l-9 4-9-4Zm0 0 9 4 9-4M12 10v12"/>'],
@@ -290,6 +318,7 @@ const BUILD = [
   ["traps", "Traps and triggers", '<path d="M13 2 4 14h6l-1 8 9-12h-6Z"/>'],
 ];
 function toggleKind(kind) {   // a second click on the tool you are drawing with puts it away
+  if (kind === "blank") return toggleBlank();
   if (kind === "traps") { const on = S.puzzleMode; stopBuilding(); if (!on) $("#mode").click(); return syncPalette(); }
   const w = kw[kind];
   if (w?.visible() && bt.kind === kind && (S.tool || S.placing)) { w.hide(); w.el.dispatchEvent(new Event("fwin-close")); } else openKind(kind);
@@ -437,7 +466,7 @@ export function toolDown(e, p) {
   else if (t === "prop") placeProp(p);
   else if (t === "wall") beginSegment("wall", e, p);
   else if (t === "floor" && floorMode !== "paint") { const c = openCell(p); drag = { type: "cut", mode: floorMode, a: c, b: c }; capture(e); preview(); }
-  else if (t === "floor" || t === "roof" || t === "fog" || t === "elevation") { const c = t === "floor" ? openCell(p) : cellOf(p); drag = { type: t, a: c, b: c }; capture(e); preview(); }
+  else if (t === "floor" || t === "roof" || t === "fog" || t === "elevation" || t === "anim") { const c = t === "floor" ? openCell(p) : cellOf(p); drag = { type: t, a: c, b: c }; capture(e); preview(); }
   return true;
 }
 function rectOf(d) {
@@ -486,6 +515,7 @@ export function toolUp() {
     else { const gone = Object.entries(S.map.holes || {}).filter(([, a]) => onLevel(a) && a.x < r.x + r.w && a.x + a.w > r.x && a.y < r.y + r.h && a.y + a.h > r.y); if (gone.length) patch(Object.fromEntries(gone.map(([id]) => [`map/holes/${id}`, null]))); }
   }
   else if (d.type === "elevation") paintElevation([r]);
+  else if (d.type === "anim") { const changes = paintAnim(S.map.anims, r, S.level ?? S.map.level ?? 0, anim.mode === "apply" ? `${anim.dir}:${anim.speed}` : null); if (Object.keys(changes).length) patch(changes); }
   else if (d.type === "roof") put(`map/roofs/${uid("r")}`, { ...r, open: false, lv: S.level ?? 0, ...(matOf() ? { mat: matOf() } : {}) });
   else if (d.type === "fog") {
     if (fogMode === "clear") Object.entries(S.map.fog || {}).filter(([, a]) => (a.lv ?? 0) === (S.level ?? 0) && inRect({ x: a.x + a.w / 2, y: a.y + a.h / 2 }, r)).forEach(([id]) => put(`map/fog/${id}`, null));

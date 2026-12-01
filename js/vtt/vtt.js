@@ -75,7 +75,7 @@ const loadedAt = Date.now();
     await rawPut("seeded", true);
   }
 })();
-for (const part of ["floors", "walls", "roofs", "props", "labels", "fog", "holes"]) watch(`map/${part}`, (v) => { S.map[part] = v || {}; drawMap(); drawObjects(); drawTokens(); document.dispatchEvent(new Event("vttvisibilitychange")); });
+for (const part of ["floors", "walls", "roofs", "props", "labels", "fog", "holes", "anims"]) watch(`map/${part}`, (v) => { S.map[part] = v || {}; drawMap(); drawObjects(); drawTokens(); document.dispatchEvent(new Event("vttvisibilitychange")); });
 function showLevel(lv) { S.level = S.map.level = lv; drawMap(); drawObjects(); drawTokens(); drawWalls(); document.dispatchEvent(new Event("levelchange")); }
 function followOwnFloor() {   // a player always looks at the floor their token is on
   const id = !S.isGM && myTokenId(); if (!id) return false;
@@ -86,6 +86,7 @@ function followOwnFloor() {   // a player always looks at the floor their token 
 watch("map/level", (v) => { if (!followOwnFloor()) showLevel(Number(v) || 0); });
 addEventListener("vtt-me-changed", () => followOwnFloor());
 watch("map/levelNames", (v) => { S.map.levelNames = v || {}; });
+watch("map/blank", (v) => { S.map.blank = !!v; S.refresh3d?.(); });
 initTools(); initView(); initInitiative(); initScenes(); initImages(); initRefImage(); initMapImage(); initReplace(); initMeasure(); initDice(); initHandouts(); initRollCall(); initAtmosphere(); initAttack(); initCmd(); initTable(); initExplored();
 S.exploredRedraw = () => { drawMap(); drawTokens(); };
 {   // floor switcher on the VTT toolbar: players see the floor name, the GM gets up/down

@@ -1,5 +1,28 @@
 # Progress
 
+## 2026-12-01
+
+### Done (toward fights on moving carts, ships and flyers)
+- **Build > Blank grid:** pick a width and height for a plain slate map with clear grid lines.
+- **Build > Animation:** pick **Flows toward** and a speed, then drag over cells. Whatever is underneath moves: water,
+  shallow and swamp ripple, lava churns and glows (brighter at night), other floors and bare ground rush by, and map art
+  with no floor over it ripples. **Erase** removes it; applying again changes direction. Stored per cell in `map/anims`;
+  drawn by the floor shader in `js/vtt/anim.js`.
+- Replaced the first version's Water / Lava / Moving ground / Clouds filters: the floor underneath decides now.
+
+### Where it stands
+- Tests pass (126). In Chrome on the test table: blank grid, painting, reload, day and night, a floor seen from above,
+  erase and undo worked with the first version. The floor-decides version was checked as a test render of each style and
+  loaded on the test table with water.
+- Not tried: player page with fog of war, top-down view, an imported map picture, speed on a weak PC.
+- Devices set to reduce motion show the floors still. Animation stays on a cell until erased.
+- Still not committed: the changed castle scene and the battlemap file.
+
+### Left
+- Import a ship `.dd2vtt` as a piece: click where it lands (today it lands at the file's own coordinates), then maybe
+  move or turn it.
+- No clouds for flying yet; a "sky" floor could bring them back.
+
 ## 2026-11-28
 
 ### Done (later: sphinx, a whole creature cut into pieces)

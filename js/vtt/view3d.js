@@ -19,6 +19,7 @@ import { SAYS, restOf, RESTS } from "./acts.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
 import { propParts } from "./propmodels.js";
 import { SOURCES, statesOf, startOf } from "../puzzle/objects.js";
+import { animate, animKey, animPixels } from "./anim.js";
 
 const U = 40, THICK = 0.22, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const stored = (k, d) => { try { return localStorage.getItem("geez3d." + k) ?? d; } catch { return d; } };
@@ -45,7 +46,7 @@ if (choice !== "auto" && !PRESETS[choice]) choice = "auto";
 let level = choice === "auto" ? guessQuality() : choice, Q = PRESETS[level];
 
 /* ---------------- shared shader pieces ---------------- */
-const U3 = { uLM: { value: null }, uFog: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uOrigin: { value: new THREE.Vector2(0, 0) }, uGain: { value: 1 }, uSat: { value: 1 }, uTime: { value: 0 }, uPx: { value: 1 }, uCarry: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) } };
+const U3 = { uLM: { value: null }, uFog: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uOrigin: { value: new THREE.Vector2(0, 0) }, uGain: { value: 1 }, uSat: { value: 1 }, uTime: { value: 0 }, uAnimTime: { value: 0 }, uPx: { value: 1 }, uCarry: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) } };
 const WORLD_POS = `#include <fog_vertex>
   vec4 wp4 = vec4(transformed, 1.0);
   #ifdef USE_INSTANCING
@@ -363,20 +364,22 @@ function floorCanvas(lv, maxSize, solid) {
   const ppc = Math.min(64, maxSize / Math.max(cols, rows), img ? Math.max(24, img.naturalWidth / (pic.cols || cols)) : 48);
   const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(cols * ppc)); c.height = Math.max(1, Math.round(rows * ppc));
   const g = c.getContext("2d"); g.setTransform(c.width / cols, 0, 0, c.height / rows, -x0 * c.width / cols, -y0 * c.height / rows);
+  const bare = S.map.blank ? "#6b6f76" : "#26221f";   // a blank grid is plain slate, so the lines read
   if (solid) {
-    g.fillStyle = "#26221f"; g.fillRect(x0, y0, cols, rows);
+    g.fillStyle = bare; g.fillRect(x0, y0, cols, rows);
     const rnd = random(11);
-    for (let i = 0; i < cols * rows * 3; i++) { g.fillStyle = rnd() > 0.5 ? "rgba(255,240,220,0.035)" : "rgba(0,0,0,0.16)"; g.beginPath(); g.arc(x0 + rnd() * cols, y0 + rnd() * rows, 0.03 + rnd() * 0.12, 0, 7); g.fill(); }
+    for (let i = 0; !S.map.blank && i < cols * rows * 3; i++) { g.fillStyle = rnd() > 0.5 ? "rgba(255,240,220,0.035)" : "rgba(0,0,0,0.16)"; g.beginPath(); g.arc(x0 + rnd() * cols, y0 + rnd() * rows, 0.03 + rnd() * 0.12, 0, 7); g.fill(); }
   }
   if (img) g.drawImage(img, 0, 0, pic.cols || cols, pic.rows || rows);
   for (const a of Object.values(S.map.holes || {}).filter((a) => lvOf(a) === lv)) {   // cut out of the picture: the floors below show through
-    const at = [a.x / U, a.y / U, a.w / U, a.h / U]; g.clearRect(...at); if (solid) { g.fillStyle = "#26221f"; g.fillRect(...at); }
+    const at = [a.x / U, a.y / U, a.w / U, a.h / U]; g.clearRect(...at); if (solid) { g.fillStyle = bare; g.fillRect(...at); }
   }
   for (const a of floors) {
     const x = a.x / U, z = a.y / U, w = a.w / U, h = a.h / U;
     g.fillStyle = FLOOR_COL[a.mat] || "#5c5346"; g.fillRect(x, z, w, h);
     const r = random(Math.round(x * 91 + z * 17) | 0);
     for (let cx = x; cx < x + w - 0.01; cx++) for (let cz = z; cz < z + h - 0.01; cz++) {
+      if (S.map.anims?.[animKey(lv, Math.floor(cx), Math.floor(cz))]) { r(); r(); continue; }   // moving water has no tile seams
       g.fillStyle = r() > 0.5 ? `rgba(255,255,255,${r() * 0.07})` : `rgba(0,0,0,${r() * 0.16})`; g.fillRect(cx, cz, 1, 1);
       g.strokeStyle = "rgba(0,0,0,0.25)"; g.lineWidth = 0.025; g.strokeRect(cx, cz, 1, 1);
     }
@@ -396,6 +399,14 @@ function slab(into) { // the block of earth the whole stack stands on
   m.position.set(x + cols / 2, -0.47, y + rows / 2); into.add(m);
 }
 
+let animated = false; // something on screen moves by itself, so keep drawing
+function moving(material, lv) {   // gives a floor's material its animated cells, if it has any
+  const size = mapSize(), px = animPixels(S.map.anims, S.map.floors, lv, size, !!pictureOf(lv));
+  if (!px) return material;
+  const tex = new THREE.DataTexture(px, size.cols, size.rows, THREE.RGBAFormat); tex.needsUpdate = true;
+  material.userData.anim = tex; animated = true;
+  return animate(material, { uAnim: { value: tex }, uAnimTime: U3.uAnimTime });
+}
 let sampler = null; // small copy of the current floor picture, used to tint stone to match the art
 function buildFloor(bottom) {
   disposeTree(floorRoot); floorRoot.clear();
@@ -403,7 +414,7 @@ function buildFloor(bottom) {
   const { cols, rows } = mapSize(), small = document.createElement("canvas"); small.width = Math.min(512, cols * 12); small.height = Math.min(512, rows * 12);
   const sg = small.getContext("2d", { willReadFrequently: true }); sg.drawImage(canvas, 0, 0, small.width, small.height);
   try { sampler = sg.getImageData(0, 0, small.width, small.height); } catch { sampler = null; } // a picture from another site may not be readable
-  ground(floorRoot, lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, map: floorTexture(canvas), alphaTest: bottom ? 0 : 0.5 }))).receiveShadow = true;
+  ground(floorRoot, moving(lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, map: floorTexture(canvas), alphaTest: bottom ? 0 : 0.5 })), nowLv())).receiveShadow = true;
   if (bottom) slab(floorRoot);
   for (const a of Object.values(S.map.floors || {}).filter((a) => here(a) && Number(a.elev))) {
     const e = a.elev / U, m = new THREE.Mesh(boxGeo(a.w / U, Math.max(0.04, Math.abs(e)), a.h / U), mat(parseInt((FLOOR_COL[a.mat] || "#5c5346").slice(1), 16)));
@@ -622,7 +633,7 @@ function trap(id, o) {
 function disposeTree(t) {
   t.traverse((o) => {
     if (!o.geometry?.userData.shared) o.geometry?.dispose?.();
-    for (const m of [].concat(o.material || [])) if (!m.userData.shared) { if (m.map && m.map !== glowTex) m.map.dispose(); m.dispose(); }
+    for (const m of [].concat(o.material || [])) if (!m.userData.shared) { if (m.map && m.map !== glowTex) m.map.dispose(); m.userData.anim?.dispose(); m.dispose(); }
     if (o.isInstancedMesh) o.dispose();
   });
 }
@@ -666,7 +677,7 @@ function buildOtherFloor(lv, bottom) {
   shell.position.y = (lv - nowLv()) * floorGap(); others.add(shell);
   const faded = (m) => { if (above && !fp) Object.assign(m, { transparent: true, opacity: 0.2, depthWrite: false }); return dimmed(m, above && fp ? allSeen : mask); }; // floors overhead are see-through, except in first person
   if (above && fp) ceiling(shell, lv);
-  if (!above) ground(shell, dimmed(new THREE.MeshLambertMaterial({ map: floorTexture(floorCanvas(lv, Math.min(Q.other, renderer.capabilities.maxTextureSize), bottom)), alphaTest: bottom ? 0 : 0.5 }), mask));
+  if (!above) ground(shell, moving(dimmed(new THREE.MeshLambertMaterial({ map: floorTexture(floorCanvas(lv, Math.min(Q.other, renderer.capabilities.maxTextureSize), bottom)), alphaTest: bottom ? 0 : 0.5 }), mask), lv));
   if (bottom && !above) slab(shell);
   const p = plan(lv), blocks = [], rnd = random(lv * 13 + 5), flat = { shadows: false, into: shell };
   for (const w of p.walls) blocks.push({ m: onSeg(w.seg, H / 2, H, THICK), c: new THREE.Color(WALL_COL[w.mat] ?? 0x6d6a76).multiplyScalar(0.85 + rnd() * 0.3) });
@@ -686,14 +697,14 @@ function signature() {
   const objects = Object.entries(S.objects).map(([id, o]) => { if (o.kind !== "door" || lvOf(o) !== lv) return [id, o]; const { state, locked, ...rest } = o; return [id, { ...rest, shut: o.doorKind === "secret" || o.win ? state : null }]; });
   const pictures = levels().map((l) => { const p = pictureOf(l); return p && [l, p.url.length, p.url.slice(-32), !!cachedImage(p.url)]; });
   const images = Object.values(S.map.images || {}).map((a) => [a, !!(a?.url && cachedImage(a.url))]);
-  return JSON.stringify([!!fp, cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, S.map.props, S.map.roofs, S.map.labels, S.map.holes, images, pictures, objects]);
+  return JSON.stringify([!!fp, cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, S.map.props, S.map.roofs, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, pictures, objects]);
 }
 function buildStatic() {
   const { cols, rows, x: x0, y: y0 } = mapSize(), sig = signature();
   data = plan(nowLv());
   data.lights = Object.entries(S.objects).filter(([, o]) => o.kind === "light" && o.state === "on" && here(o) && canExist(o)).map(([id, o]) => ({ id, x: o.x / U, z: o.y / U, range: (o.radius || 120) / U, power: clamp(0.35 + (Number(o.intensity) || 1) * 0.55, 0.4, 1.2), color: o.color || "#ffb347" }));
   if (sig === staticSig) return false;
-  staticSig = sig;
+  staticSig = sig; animated = false;
   disposeTree(world); world.clear(); disposeTree(others); others.clear(); root = world;
   const all = levels(), H = WALL_H;
   buildFloor(all[0] === nowLv());
@@ -735,7 +746,7 @@ function buildStatic() {
   hitMesh = instances(boxGeo(1, 1, 1), new THREE.MeshBasicMaterial(), hits, { shadows: false });
   if (hitMesh) hitMesh.visible = false;
   const pts = []; for (let c = x0; c <= x0 + cols; c++) pts.push(c, 0, y0, c, 0, y0 + rows); for (let r = y0; r <= y0 + rows; r++) pts.push(x0, 0, r, x0 + cols, 0, r);
-  gridLines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 }));
+  gridLines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: S.map.blank ? 0.6 : 0.28 }));
   gridLines.position.y = 0.014; gridLines.visible = gridOn; world.add(gridLines);
   const size = Math.hypot(cols, rows) / 2, cx = x0 + cols / 2, cz = y0 + rows / 2;
   sun.target.position.set(cx, 0, cz); sun.position.set(cx - size * 0.7, size * 1.1, cz + size * 0.5); sun.castShadow = Q.shadow > 0;
@@ -1214,12 +1225,13 @@ function loop(now) {
   const flame = Q.flicker && (data?.lights.length || fxLive || hovering) && now - drawn >= 32;
   const quake = calm.matches ? 0 : Math.max(0, quakeUntil - now) / QUAKE_MS;
   if (quake) moving = true;
-  if (!(dirty || moving || changed || anims.size || flame)) return;
+  const flowing = animated && !calm.matches && now - drawn >= (level === "low" ? 50 : 32);   // still for people who turn motion off
+  if (!(dirty || moving || changed || anims.size || flame || flowing)) return;
   if (choice === "auto" && level !== "low" && document.hasFocus() && now - builtAt > 2500 && gap < 1000) {
     slow = Math.max(0, slow + (gap > 100 ? 8 : gap > 36 ? 1 : -1));
     if (slow > 45) { slow = 0; setLevel(level === "high" ? "medium" : "low"); return; }
   }
-  U3.uTime.value = now / 1000;
+  U3.uTime.value = now / 1000; U3.uAnimTime.value = calm.matches ? 0 : now / 1000;
   const reach = fp ? 14 : camera.position.distanceTo(controls.target);
   scene.fog.near = reach; scene.fog.far = reach * 2.8; U3.uPx.value = renderer.domElement.height;
   // a small shake after an attack or spell: moved only for this picture, so your view stays where you put it
