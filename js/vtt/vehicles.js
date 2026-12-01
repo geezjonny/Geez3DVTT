@@ -12,9 +12,21 @@ const level = (o) => o.lv ?? 0;
 // Whether a drawn ship `id` has floor under p, on floor lv.
 const covers = (map, id, p, lv) => Object.values(map.floors || {}).some((f) => f.vehicle === id && level(f) === lv && inside(f, p));
 
+// A picture ship can be turned: `rot` degrees clockwise on its lead floor, about that floor's centre. All its floors turn together.
+const lead = (vehicles, id) => vehicles?.[vehicles[id]?.ship || id];
+export const turnOf = (vehicles, id) => Number(lead(vehicles, id)?.rot) || 0;
+export const pivotOf = (vehicles, id) => { const a = lead(vehicles, id); return { x: a.x + a.w / 2, y: a.y + a.h / 2 }; };
+const spin = (p, c, deg) => { const r = deg * Math.PI / 180, s = Math.sin(r), k = Math.cos(r), dx = p.x - c.x, dy = p.y - c.y; return { x: c.x + dx * k - dy * s, y: c.y + dx * s + dy * k }; };
+const round = (v) => Math.round(v * 100) / 100;
+// p, in the ship's own unturned frame (where its floors' rectangles and picture are).
+const unturn = (vehicles, id, p) => { const r = turnOf(vehicles, id); return r ? spin(p, pivotOf(vehicles, id), -r) : p; };
+
 // The topmost vehicle on this floor at p. `solid(vehicle, p)`: an imported one's picture has something there.
 export function vehicleAt(map, p, lv, solid = () => true) {
-  return Object.keys(map.vehicles || {}).reverse().find((id) => { const a = map.vehicles[id]; return a.drawn ? covers(map, id, p, lv) : level(a) === lv && inside(a, p) && solid(a, p); }) || null;
+  return Object.keys(map.vehicles || {}).reverse().find((id) => {
+    const a = map.vehicles[id]; if (a.drawn) return covers(map, id, p, lv);
+    const q = unturn(map.vehicles, id, p); return level(a) === lv && inside(a, q) && solid(a, q);
+  }) || null;
 }
 
 // Every floor of the ship that vehicle `id` belongs to.
@@ -58,7 +70,34 @@ export function outline(map, id, lv, dx, dy) {
   const ids = decks(map.vehicles, id), rect = ({ x, y, w, h }) => [[x, y, x + w, y], [x + w, y, x + w, y + h], [x + w, y + h, x, y + h], [x, y + h, x, y]];
   const boxes = ids.map((k) => map.vehicles[k]).filter((a) => !a.drawn && level(a) === lv).concat(Object.values(map.floors || {}).filter((f) => ids.includes(f.vehicle) && level(f) === lv));
   const walls = Object.values(map.walls || {}).filter((w) => ids.includes(w.vehicle) && level(w) === lv).map((w) => [w.x1, w.y1, w.x2, w.y2]);
-  return boxes.flatMap(rect).concat(walls).map(([x1, y1, x2, y2]) => [x1 + dx, y1 + dy, x2 + dx, y2 + dy]);
+  const r = turnOf(map.vehicles, id), c = r && pivotOf(map.vehicles, id), turned = (s) => { if (!r) return s; const a = spin({ x: s[0], y: s[1] }, c, r), b = spin({ x: s[2], y: s[3] }, c, r); return [a.x, a.y, b.x, b.y]; };
+  return boxes.flatMap(rect).map(turned).concat(walls).map(([x1, y1, x2, y2]) => [x1 + dx, y1 + dy, x2 + dx, y2 + dy]);
+}
+
+// Whether a loose thing (a token, prop, object) is standing on one of the ship's floors.
+const aboardOf = (map, ids, solid) => (o) => !o.vehicle && ids.some((k) => {
+  const a = map.vehicles[k]; if (a.drawn) return covers(map, k, o, level(o));
+  const q = unturn(map.vehicles, k, o); return level(o) === level(a) && inside(a, q) && solid(a, q);
+});
+
+// Database changes for turning a picture ship to `deg`: its rot, its tagged walls/doors/lights, and whatever stands on it
+// swing about the pivot. {} for a drawn ship (its floors are rectangles, which cannot turn).
+export function turnVehicle(state, id, deg, solid = () => true) {
+  const { map, objects, tokens } = state, ids = decks(map.vehicles, id), by = deg - turnOf(map.vehicles, id);
+  if (!map.vehicles?.[id] || map.vehicles[id].drawn || !by) return {};
+  const c = pivotOf(map.vehicles, id), changes = {}, aboard = aboardOf(map, ids, solid);
+  const at = (path, o) => {
+    const set = (k, v) => { if (typeof v === "number" && round(v) !== o[k]) changes[`${path}/${k}`] = round(v); };
+    for (const [kx, ky] of [["x", "y"], ["x1", "y1"], ["x2", "y2"], ["sx", "sy"]]) if (typeof o[kx] === "number" && typeof o[ky] === "number") { const p = spin({ x: o[kx], y: o[ky] }, c, by); set(kx, p.x); set(ky, p.y); }
+    if (o.patrol) changes[`${path}/patrol`] = o.patrol.map(([x, y]) => { const p = spin({ x, y }, c, by); return [round(p.x), round(p.y)]; });
+    if (o.seg) changes[`${path}/seg`] = o.seg.map((v, i, s) => round(spin({ x: s[i - (i % 2)], y: s[i - (i % 2) + 1] }, c, by)[i % 2 ? "y" : "x"]));
+  };
+  for (const k of ids) changes[`map/vehicles/${k}/rot`] = ((deg % 360) + 360) % 360 || null;
+  for (const [path, o] of partsOf(state, ids)) at(path, o);
+  for (const [oid, o] of Object.entries(objects || {})) if (aboard(o)) at(`objects/${oid}`, o);
+  for (const part of ["props", "labels"]) for (const [pid, p] of Object.entries(map[part] || {})) if (aboard(p)) at(`map/${part}/${pid}`, p);
+  for (const [tid, t] of Object.entries(tokens || {})) if (aboard(t)) at(`tokens/${tid}`, t);
+  return changes;
 }
 
 // Database changes for dragging a ship: everything tagged to it, every floor of it, and whatever stands on those.
@@ -73,7 +112,7 @@ export function moveVehicle(state, size, id, dx, dy, solid = () => true) {
   if (box !== size && (box.cols > MAX_CELLS || box.rows > MAX_CELLS)) return {};
   const changes = box !== size ? { "map/size": box } : {};
   const move = (path, o) => { for (const [k, v] of Object.entries(shift(o, dx, dy))) if (v !== o[k]) changes[`${path}/${k}`] = v; };
-  const aboard = (o) => !o.vehicle && ids.some((k) => { const a = map.vehicles[k]; return a.drawn ? covers(map, k, o, level(o)) : level(o) === level(a) && inside(a, o) && solid(a, o); });
+  const aboard = aboardOf(map, ids, solid);
   for (const k of ids) move(`map/vehicles/${k}`, map.vehicles[k]);
   for (const [path, o] of own) move(path, o);
   for (const [oid, o] of Object.entries(objects || {})) if (aboard(o)) move(`objects/${oid}`, o);
@@ -92,4 +131,20 @@ export function removeVehicle(state, id) {
 export function unlinkVehicle(state, id) {
   const ids = decks(state.map.vehicles, id);
   return Object.fromEntries(ids.map((k) => [`map/vehicles/${k}`, null]).concat(partsOf(state, ids).map(([path]) => [`${path}/vehicle`, null])));
+}
+
+// The box (map px) that holds all of a drawn ship's floors, and the floors' levels low to high; null when it has none.
+export function shipFrame(map, id) {
+  const floors = Object.values(map.floors || {}).filter((f) => f.vehicle === id);
+  if (!floors.length) return null;
+  const x = Math.min(...floors.map((f) => f.x)), y = Math.min(...floors.map((f) => f.y));
+  return { x, y, w: Math.max(...floors.map((f) => f.x + f.w)) - x, h: Math.max(...floors.map((f) => f.y + f.h)) - y, levels: [...new Set(floors.map(level))].sort((a, b) => a - b) };
+}
+
+// Database changes that swap a drawn ship for a picture ship: one picture per level, all in the same frame.
+// records[lv]: that level's stored picture. The lowest keeps the ship's id and carries the hull.
+export function pictureShip(state, id, frame, records) {
+  const changes = removeVehicle(state, id), name = state.map.vehicles[id]?.name || "Ship";
+  frame.levels.forEach((lv, i) => { changes[`map/vehicles/${i ? `${id}-${lv}` : id}`] = { ...records[lv], name, x: frame.x, y: frame.y, w: frame.w, h: frame.h, lv, ...(i ? { ship: id } : { hull: true }) }; });
+  return changes;
 }

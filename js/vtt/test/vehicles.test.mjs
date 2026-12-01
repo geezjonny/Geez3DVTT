@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asVehicle, moveVehicle, removeVehicle, unlinkVehicle, vehicleAt, decks, shipsWithout, hasParts, outline } from "../vehicles.js";
+import { asVehicle, moveVehicle, turnVehicle, shipFrame, pictureShip, removeVehicle, unlinkVehicle, vehicleAt, decks, shipsWithout, hasParts, outline } from "../vehicles.js";
 import { imageIds } from "../scenefile.js";
 
 const data = { cols: 4, rows: 2, walls: [{ x1: 0, y1: 0, x2: 160, y2: 0 }], doors: [{ x: 40, y: 20, seg: [20, 20, 60, 20] }], lights: [{ x: 60, y: 60, radius: 80 }] };
@@ -86,4 +86,31 @@ test("a drawn ship is whatever carries its tag, on every floor", () => {
   assert.equal(loose["map/vehicles/s"], null);
   assert.equal(loose["map/floors/deck/vehicle"], null);
   assert.equal(Object.keys(loose).length, 6);
+});
+
+test("a picture ship turns about its centre, and what stands on it turns with it", () => {
+  const ship = { map: { vehicles: { s: { x: 0, y: 0, w: 160, h: 40, lv: 0 }, up: { x: 0, y: 0, w: 160, h: 40, lv: 1, ship: "s" } }, walls: {}, props: { crate: { x: 140, y: 20 } } }, objects: {}, tokens: { sailor: { x: 100, y: 20 }, swimmer: { x: 300, y: 20 } } };
+  const c = turnVehicle(ship, "s", 90);   // centre (80, 20): a point 20 right of it ends 20 below it
+  assert.equal(c["map/vehicles/s/rot"], 90); assert.equal(c["map/vehicles/up/rot"], 90);
+  assert.deepEqual([c["tokens/sailor/x"], c["tokens/sailor/y"]], [80, 40]);
+  assert.deepEqual([c["map/props/crate/x"], c["map/props/crate/y"]], [80, 80]);
+  assert.equal(c["tokens/swimmer/x"], undefined);
+  const after = { ...ship, map: { ...ship.map, vehicles: { s: { ...ship.map.vehicles.s, rot: 90 }, up: { ...ship.map.vehicles.up, rot: 90 } } } };
+  assert.equal(vehicleAt(after.map, { x: 80, y: 90 }, 0), "s");    // now the ship runs up and down
+  assert.equal(vehicleAt(after.map, { x: 150, y: 20 }, 0), null);
+  assert.deepEqual(turnVehicle(after, "s", 90), {});
+  assert.equal(turnVehicle(after, "s", 0)["map/vehicles/s/rot"], null);   // back to straight
+  assert.deepEqual(turnVehicle({ map: { vehicles: { d: { drawn: true } } } }, "d", 30), {});
+});
+
+test("a drawn ship becomes a picture ship: one picture a floor, same frame, old pieces gone", () => {
+  const drawn = { map: { vehicles: { s: { drawn: true, name: "Sloop" } }, floors: { sea: { x: 0, y: 0, w: 400, h: 400 }, a: { x: 40, y: 40, w: 160, h: 80, vehicle: "s" }, b: { x: 80, y: 40, w: 80, h: 80, lv: 1, vehicle: "s" } }, walls: { rail: { x1: 40, y1: 40, x2: 200, y2: 40, vehicle: "s" } }, props: {} }, objects: {}, tokens: { sailor: { x: 100, y: 60 } } };
+  const f = shipFrame(drawn.map, "s");
+  assert.deepEqual(f, { x: 40, y: 40, w: 160, h: 80, levels: [0, 1] });
+  assert.equal(shipFrame({ floors: {} }, "s"), null);
+  const c = pictureShip(drawn, "s", f, { 0: { id: "p0" }, 1: { id: "p1" } });
+  assert.deepEqual(c["map/vehicles/s"], { id: "p0", name: "Sloop", x: 40, y: 40, w: 160, h: 80, lv: 0, hull: true });
+  assert.deepEqual(c["map/vehicles/s-1"], { id: "p1", name: "Sloop", x: 40, y: 40, w: 160, h: 80, lv: 1, ship: "s" });
+  assert.deepEqual([c["map/floors/a"], c["map/floors/b"], c["map/walls/rail"], c["map/floors/sea"]], [null, null, null, undefined]);
+  assert.equal(c["tokens/sailor"], undefined);   // the sailor stays, now standing on the picture
 });

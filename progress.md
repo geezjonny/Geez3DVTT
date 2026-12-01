@@ -2,6 +2,25 @@
 
 ## 2026-12-01
 
+### Done (latest: picture ships that turn, ship hulls)
+- **Picture ships turn:** a `.dd2vtt` or snapshot ship has `rot` (degrees) on its lead floor and turns about that floor's centre;
+  all floors turn together. Walls, doors, lights and whatever stands on it (tokens, props, objects) swing with it
+  (`turnVehicle` in `js/vtt/vehicles.js`; `vehicleAt` and `aboard` un-turn the point first). Right-click: Turn right 15°,
+  left 15°, right 90°. Drawn ships cannot turn (floors are rectangles).
+- **Snapshot to picture ship** (right-click a drawn ship, `js/vtt/shipshot.js`): paints each floor flat from above into one
+  PNG, same frame for all, and replaces the drawn ship. Walls, doors and props become paint; lights are dropped; tokens stay.
+  `shipFrame` and `pictureShip` are pure.
+- **Hull and mast** (`shipHull` in `js/vtt/view3d.js`, for drawn ships and picture ships with `hull: true`; right-click to
+  add or remove): plank siding, portholes on floors above the lowest, a bulwark, a rail on posts and a mast and sail on the
+  top floor. The bow and stern rake in toward the waterline over the floors (a one-floor ship shows only bulwark and rail).
+  Every height row shares one texture measure so boards do not shear.
+- Tests pass (132). In Chrome, throwaway tables: a snapshot of a 3-floor drawn ship, turning 15° and 30°, riders turning,
+  hull from the top and lower floors, no console errors. Not tried: dragging a turned ship, the menu's 90° turn, undo of
+  the snapshot, a stern-heavy or L-shaped ship.
+- Left: on-canvas rotate and scale handles (OBR style); riders do not face the ship's heading; the map box does not grow for
+  a turned ship's corners; a snap-to-grid toggle and `feetPerCell`; Blockbench showpieces (figurehead, stern cabin); the hull is
+  the floors' box, not their outline.
+
 ### Done (latest: identical props draw together)
 - **Batching** (`batchProps` in `js/vtt/view3d.js`): props with the same shape and material on a floor draw as one
   instanced mesh. Each prop keeps its own meshes on layer 1 (the camera skips them; clicks, the selection ring and

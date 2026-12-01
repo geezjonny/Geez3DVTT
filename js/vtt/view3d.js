@@ -23,7 +23,7 @@ import { propParts } from "./propmodels.js";
 import { SOURCES, statesOf, startOf } from "../puzzle/objects.js";
 import { animate, animKey, animPixels, moves } from "./anim.js";
 import { vehicleImage, vehicleSolid } from "./mapimg.js";
-import { vehicleAt } from "./vehicles.js";
+import { vehicleAt, pivotOf, turnOf, decks } from "./vehicles.js";
 import { floorTile, TILE } from "./floor-textures.js";
 import { BLOCKS, SCATTER, layFloor, scatterFloor } from "./floor-blocks.js";
 
@@ -480,6 +480,87 @@ function vehicleTexture(a, img) {
 function dropVehicleTextures(keep = new Set()) {
   for (const [key, texture] of vehicleTextures) if (!keep.has(key)) { texture.dispose(); vehicleTextures.delete(key); }
 }
+// One floor of a drawn ship seen from above, in the box f (map px), ppc pixels to a square: floors, walls, doors and props flat on
+// a see-through picture. For Snapshot to picture ship.
+export function shipPicture(id, lv, f, ppc) {
+  const c = document.createElement("canvas"), mine = (a) => a.vehicle === id && lvOf(a) === lv, hex = (n) => `#${n.toString(16).padStart(6, "0")}`;
+  c.width = Math.max(1, Math.round(f.w / U * ppc)); c.height = Math.max(1, Math.round(f.h / U * ppc));
+  const g = c.getContext("2d"); g.setTransform(ppc, 0, 0, ppc, -f.x / U * ppc, -f.y / U * ppc); g.lineCap = "round";
+  paintFloors(g, Object.values(S.map.floors || {}).filter(mine), lv, false, false);
+  const line = (x1, y1, x2, y2, color, width) => { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); g.moveTo(x1 / U, y1 / U); g.lineTo(x2 / U, y2 / U); g.stroke(); };
+  for (const w of Object.values(S.map.walls || {}).filter(mine)) line(w.x1, w.y1, w.x2, w.y2, hex(WALL_COL[w.mat] ?? 0x6d6a76), 0.2);
+  for (const o of Object.values(S.objects || {}).filter((o) => o.kind === "door" && o.seg && mine(o))) line(o.seg[0], o.seg[1], o.seg[2], o.seg[3], "#7a4a22", 0.14);
+  g.fillStyle = "#4a3320"; for (const p of Object.values(S.map.props || {}).filter(mine)) { g.beginPath(); g.arc(p.x / U, p.y / U, 0.25, 0, 7); g.fill(); }
+  return c;
+}
+// The outside of a ship on one level: a planked side around the floors' box plus a curved, pointed bow (+x) and a rounded stern,
+// one storey deep so stacked levels read as one hull. The top level gets a bulwark, a rail on posts, a mast and a sail; levels
+// above the lowest get portholes (the lowest one's side is under the sea). shortcut: the box of the floors, not their exact outline.
+let plankTex = null;
+function planks() {   // four boards to a square, with seams and butt joints
+  if (plankTex) return plankTex;
+  const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), rnd = random(5);
+  for (let i = 0; i < 4; i++) { g.fillStyle = `hsl(28, 38%, ${30 + rnd() * 10}%)`; g.fillRect(0, i * 16, 64, 16); g.fillStyle = "#2c1a0c"; g.fillRect(0, i * 16, 64, 1.5); g.fillRect((i * 23 + 9) % 64, i * 16, 1.5, 16); }
+  plankTex = new THREE.CanvasTexture(c); plankTex.wrapS = plankTex.wrapT = THREE.RepeatWrapping; plankTex.colorSpace = THREE.SRGBColorSpace; plankTex.userData.shared = true;
+  return plankTex;
+}
+// The hull's outline as a closed ring of { x, z, nx, nz (outward), u (distance along) }, in cells.
+function hullRing(x, y, w, h, shrink = 0) {   // shrink: how far the bow and stern points are drawn in, 0 to 1 (a raked stem)
+  const z1 = y + h, zc = y + h / 2, X = x + w, b = Math.min(h * 0.6, 4) * (1 - shrink), s = Math.min(h / 4, 1) * (1 - shrink), pts = [[x, y], [X, y]];
+  const bend = (a, c, d) => { for (let i = 1; i <= 8; i++) { const t = i / 8, k = 1 - t; pts.push([k * k * a[0] + 2 * k * t * c[0] + t * t * d[0], k * k * a[1] + 2 * k * t * c[1] + t * t * d[1]]); } };
+  bend([X, y], [X + b * 0.6, y], [X + b, zc]); bend([X + b, zc], [X + b * 0.6, z1], [X, z1]); pts.push([x, z1]);
+  bend([x, z1], [x - s, z1], [x - s, zc]); bend([x - s, zc], [x - s, y], [x, y]);
+  pts.pop();   // the last point is the first again
+  const n = pts.length, sign = pts.reduce((a, p, i) => a + p[0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * p[1], 0) > 0 ? 1 : -1;
+  let u = 0;
+  const ring = pts.map((p, i) => {
+    const a = pts[(i + n - 1) % n], c = pts[(i + 1) % n], dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz) || 1;
+    if (i) u += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
+    return { x: p[0], z: p[1], nx: sign * dz / len, nz: -sign * dx / len, u };
+  });
+  return ring.concat({ ...ring[0], u: u + Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) });
+}
+function hullStrip(rows, along = rows[0].ring) {   // rows [{ ring, y }] from top to bottom, joined into one band; u is the distance along `along` (the same for every row, so boards do not shear where the bow is drawn in), v is the height
+  const pos = [], uv = [], idx = [], n = rows[0].ring.length;
+  rows.forEach(({ ring, y }) => ring.forEach((p, i) => { pos.push(p.x, y, p.z); uv.push(along[i].u, y); }));
+  for (let j = 1; j < rows.length; j++) for (let i = 1; i < n; i++) { const a = (j - 1) * n + i - 1, b = j * n + i - 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)).setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)).setIndex(idx);
+  geo.computeVertexNormals(); return geo;
+}
+function alongRing(ring, step) {   // points every `step` cells along the outline
+  const out = []; let next = 0;
+  for (let i = 1; i < ring.length; i++) while (next <= ring[i].u) { const a = ring[i - 1], b = ring[i], t = (next - a.u) / ((b.u - a.u) || 1); out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, nx: a.nx, nz: a.nz }); next += step; }
+  return out;
+}
+// above: how many floors of the ship are over this one; count: how many floors it has. The stem rakes in toward the waterline.
+function shipHull(group, material, x, y, w, h, above, count) {
+  const masted = above === 0, lowest = above === count - 1, zc = y + h / 2, deep = floorGap(), both = { side: THREE.DoubleSide };
+  const waterline = (count - 1) * deep, shrinkAt = (d) => (waterline > 0 ? 0.6 * Math.min(1, (Math.max(0, d) / waterline) ** 2) : 0);   // how far in the bow and stern are at depth d below the top deck
+  const ringAt = (d) => hullRing(x, y, w, h, shrinkAt(d)), ring = ringAt(above * deep);
+  const add = (geo, mat) => { const o = new THREE.Mesh(geo, mat); group.add(o); return o; };
+  const dots = (geo, mat, list, up) => {   // one batch of small flat things on the side or standing on the deck
+    const inst = new THREE.InstancedMesh(geo, mat, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion();
+    list.forEach((p, i) => { q.setFromEuler(new THREE.Euler(0, Math.atan2(p.nx, p.nz), 0)); inst.setMatrixAt(i, m.compose(new THREE.Vector3(p.x + p.nx * (p.out || 0), up ?? p.y, p.z + p.nz * (p.out || 0)), q, new THREE.Vector3(1, 1, 1))); });
+    group.add(inst);
+  };
+  const rows = [...(masted ? [{ ring, y: 0.18 }] : []), ...[0, 1, 2, 3, 4].map((j) => ({ ring: ringAt((above + j / 4) * deep), y: -deep * j / 4 }))];
+  add(hullStrip(rows, hullRing(x, y, w, h)), material({ map: planks(), color: 0xffffff, ...both }));   // the side, with a bulwark on the top level
+  add(new THREE.ShapeGeometry(new THREE.Shape(ring.slice(0, -1).map((p) => new THREE.Vector2(p.x, -p.z)))).rotateX(-Math.PI / 2).translate(0, -0.004, 0), material({ color: 0x7a5530, ...both }));   // deck out to the bow and stern
+  if (!lowest) {
+    const spots = alongRing(ringAt((above + 0.5) * deep), 0.9).filter((p) => p.nx < 0.8);
+    dots(new THREE.CircleGeometry(0.14, 10), material({ color: 0xb08a3a }), spots.map((p) => ({ ...p, out: 0.012, y: -deep / 2 })));
+    dots(new THREE.CircleGeometry(0.1, 10), material({ color: 0x141e28 }), spots.map((p) => ({ ...p, out: 0.02, y: -deep / 2 })));
+  }
+  if (!masted) return;
+  const dark = material({ color: 0x3a2614, ...both });
+  add(hullStrip([{ ring, y: 0.42 }, { ring, y: 0.48 }]), dark);
+  dots(new THREE.BoxGeometry(0.05, 0.26, 0.05), material({ color: 0x3a2614 }), alongRing(ring, 0.5), 0.31);
+  const m = clamp(w * 0.5, 3, 6), mx = x + w * 0.45, wood = material({ color: 0x4a3320 }), put = (geo, mat, px, py) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, zc); group.add(o); };
+  put(new THREE.CylinderGeometry(0.07, 0.1, m, 6), wood, mx, m / 2);
+  const sail = Math.min(w * 0.35, 4);   // a fore-and-aft sail behind the mast, so the side camera sees it flat on
+  put(new THREE.CylinderGeometry(0.05, 0.05, sail, 5).rotateZ(Math.PI / 2), wood, mx - sail / 2, m * 0.35);
+  put(boxGeo(sail, m * 0.55, 0.04), material({ color: 0xe9e2cf }), mx - sail / 2, m * 0.65);
+}
 // A drawn ship's floors on this level: one group, so it drags as one, a little above the ground.
 function buildShips(into, lv, material, built) {
   for (const [id, v] of Object.entries(S.map.vehicles || {})) {
@@ -493,6 +574,8 @@ function buildShips(into, lv, material, built) {
     const group = new THREE.Group(), deck = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), material({ map: floorTexture(c), alphaTest: 0.5 }));
     deck.position.set(x + w / 2, 0, y + h / 2); deck.receiveShadow = true; group.add(deck);
     if (built) buildFloorBlocks(group, lv, floors, false);
+    const levels = [...new Set(Object.values(S.map.floors || {}).filter((a) => a.vehicle === id).map(lvOf))];
+    shipHull(group, material, x, y, w, h, levels.filter((l) => l > lv).length, levels.length);
     group.position.y = 0.016; group.userData.pick = { type: "vehicle", id }; group.traverse((o) => { o.raycast = () => {}; }); into.add(group);
   }
 }
@@ -501,9 +584,13 @@ function buildVehicles(into, lv, material) {
   for (const [id, a] of Object.entries(S.map.vehicles || {})) {
     const img = lvOf(a) === lv && vehicleImage(a); if (!img) continue;
     const look = material({ map: vehicleTexture(a, img), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(a.w / U, a.h / U).rotateX(-Math.PI / 2), look);
-    m.position.set((a.x + a.w / 2) / U, 0.016, (a.y + a.h / 2) / U); m.receiveShadow = true;
-    m.userData.pick = { type: "vehicle", id }; m.raycast = () => {}; into.add(m);   // the name is for dragPiece; clicks go through to the floor
+    // One group per floor, placed at the ship's pivot and turned by its rot, so a ship's floors turn together.
+    const pv = pivotOf(S.map.vehicles, id), g = new THREE.Group(), m = new THREE.Mesh(new THREE.PlaneGeometry(a.w / U, a.h / U).rotateX(-Math.PI / 2), look);
+    g.position.set(pv.x / U, 0.016, pv.y / U); g.rotation.y = -turnOf(S.map.vehicles, id) * Math.PI / 180;
+    m.position.set((a.x + a.w / 2 - pv.x) / U, 0, (a.y + a.h / 2 - pv.y) / U); m.receiveShadow = true; g.add(m);
+    const lead = S.map.vehicles[a.ship || id], levels = [...new Set(decks(S.map.vehicles, id).map((k) => lvOf(S.map.vehicles[k])))];
+    if (lead?.hull) shipHull(g, material, (a.x - pv.x) / U, (a.y - pv.y) / U, a.w / U, a.h / U, levels.filter((l) => l > lvOf(a)).length, levels.length);
+    g.userData.pick = { type: "vehicle", id }; g.traverse((o) => { o.raycast = () => {}; }); into.add(g);   // the name is for dragPiece; clicks go through to the floor
   }
 }
 let sampler = null; // small copy of the current floor picture, used to tint stone to match the art

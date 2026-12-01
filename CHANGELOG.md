@@ -4,6 +4,14 @@ What changed in Geez3DVTT, newest first.
 
 ## 2026-12-01
 
+### Ships that turn
+- **Picture ships turn:** right-click a picture ship (an imported one, or a snapshot) and choose **Turn right 15°**, **Turn left 15°**
+  or **Turn right 90°**. All its floors turn together, and its walls, doors, lights, tokens and props go with them.
+- **Snapshot to picture ship:** right-click a drawn ship to turn it into flat pictures, one per floor, so it can turn. It
+  replaces the drawn ship; its walls, doors and props become part of the picture.
+- **Hull and mast:** ships get a planked hull with portholes, a rail and a curved bow, and a mast and sail on the top floor.
+  Right-click a picture ship to add or remove it.
+
 ### Clear
 - **Build Controls > Clear:** choose Everything, Walls, Floors, Lights, Props or Tokens, then **All** (every floor),
   **Entire floor**, **Select area** (drag; walls and floors are cut at the edge) or **Select single** (click). Ctrl+Z undoes.

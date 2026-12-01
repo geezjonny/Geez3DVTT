@@ -41,7 +41,8 @@ import { companionAct, EMOTES, SAYS, restOf } from "./acts.js";
 import { openInventory } from "./inventory.js";
 import { openEquipment } from "./equipment.js";
 import { initMapImage, movableAt, vehicleSolid } from "./mapimg.js";
-import { snap, vehicleAt, moveVehicle, removeVehicle, unlinkVehicle, outline, decks } from "./vehicles.js";
+import { snapshotShip } from "./shipshot.js";
+import { snap, vehicleAt, moveVehicle, turnVehicle, turnOf, removeVehicle, unlinkVehicle, outline, decks } from "./vehicles.js";
 import { initRefImage } from "./refimage.js";
 import { initReplace, openReplace } from "./replace.js";
 import { addBarButton, dropMenu, toolbar, floatWindow } from "./ui.js";
@@ -450,7 +451,8 @@ function groundMenu(e, p) {
   const vid = !S.drawing && vehicleAt(S.map, p, S.level ?? S.map.level ?? 0, vehicleSolid);   // while making one, the menus are for its pieces
   if (vid) {
     e.preventDefault(); const v = S.map.vehicles[vid], lock = () => patch(Object.fromEntries(decks(S.map.vehicles, vid).map((k) => [`map/vehicles/${k}/locked`, v.locked ? null : true])));
-    return showActionMenu(e, v.name || "Vehicle", [...(v.drawn ? [["Keep building", () => makeShip(vid)]] : []), [v.locked ? "Unlock (drag to move)" : "Lock in place", lock], ...(v.drawn ? [["Unlink (keeps the pieces)", () => patch(unlinkVehicle(S, vid))]] : []), ["Delete", () => patch(removeVehicle(S, vid))]]);
+    const turn = (d) => () => patch(turnVehicle(S, vid, turnOf(S.map.vehicles, vid) + d, vehicleSolid)), leadId = v.ship || vid, hull = S.map.vehicles[leadId]?.hull;
+    return showActionMenu(e, v.name || "Vehicle", [...(v.drawn ? [["Keep building", () => makeShip(vid)], ...(S.v3d ? [["Snapshot to picture ship (replaces it)", () => snapshotShip(vid)]] : [])] : [["Turn right 15°", turn(15)], ["Turn left 15°", turn(-15)], ["Turn right 90°", turn(90)], [hull ? "Remove hull and mast" : "Add hull and mast", () => put(`map/vehicles/${leadId}/hull`, hull ? null : true)]]), [v.locked ? "Unlock (drag to move)" : "Lock in place", lock], ...(v.drawn ? [["Unlink (keeps the pieces)", () => patch(unlinkVehicle(S, vid))]] : []), ["Delete", () => patch(removeVehicle(S, vid))]]);
   }
   const im = imageAt(p);
   if (im) { e.preventDefault(); return showActionMenu(e, "Image", [["Delete", () => removeImage(im)]], imageFields(im).map((f) => ({ ...f, path: `map/images/${im}/${f.key}`, to: (v) => (f.key === "op" ? Math.max(0, Math.min(1, v)) : Math.max(f.key === "w" || f.key === "h" ? 1 : -99, v) * 40) }))); }
