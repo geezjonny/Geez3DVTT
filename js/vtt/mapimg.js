@@ -68,7 +68,7 @@ export function vehicleSolid(a, p) {   // false where the picture is see-through
 }
 // The vehicle the GM would drag by pressing here (locked ones stay put).
 export function movableAt(p) {
-  const id = S.isGM ? vehicleAt(S.map.vehicles, p, levelNow(), vehicleSolid) : null;
+  const id = S.isGM ? vehicleAt(S.map, p, levelNow(), vehicleSolid) : null;
   return id && !S.map.vehicles[id].locked ? id : null;
 }
 

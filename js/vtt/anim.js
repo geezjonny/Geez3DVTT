@@ -2,8 +2,9 @@
 // Stored one per cell: map/anims/<floor>_<x>_<y> = "direction:speed". Pure: no DOM, no three.js.
 export const ANIM_DIRS = { n: [0, -1], w: [-1, 0], still: [0, 0], e: [1, 0], s: [0, 1] };
 export const ANIM_SPEEDS = { 1: 0.5, 2: 1.5, 3: 4 };   // cells a second
-// How a surface moves, by the floor material under it. Any other floor, and bare ground, slides along (SLIDE).
-const WATER = 1, LAVA = 2, SLIDE = 3, ART = 4, STYLE = { water: WATER, shallow: WATER, swamp: WATER, lava: LAVA };
+// How a surface moves, by the floor material under it. Any other floor's own texture scrolls along (SCROLL); bare ground
+// and floors with no material rush by as speckles (SLIDE).
+const WATER = 1, LAVA = 2, SLIDE = 3, ART = 4, SCROLL = 5, STYLE = { water: WATER, shallow: WATER, swamp: WATER, lava: LAVA };
 
 export const animKey = (lv, x, y) => `${lv}_${x}_${y}`;
 // Database changes for a dragged rectangle (map px, whole cells). A null value erases.
@@ -15,6 +16,9 @@ export function paintAnim(cells, { x, y, w, h }, lv, value) {
   }
   return changes;
 }
+
+// Whether a painted cell goes anywhere: solid ground told to stay "still" does not.
+export const moves = (value, mat) => !!value && (!!STYLE[mat] || !String(value).split(":").includes("still"));
 
 // The material of the top floor in each cell of this level ("" for a floor with no material).
 function materials(floors, lv) {
@@ -33,8 +37,8 @@ export function animPixels(cells, floors, lv, { x, y, cols, rows }, picture = fa
     const [l, cx, cy] = key.split("_").map(Number);
     if (l !== lv || !(cx >= x && cy >= y && cx < x + cols && cy < y + rows)) continue;
     const [dir, speed] = String(value).split(":").slice(-2), [dx, dy] = ANIM_DIRS[dir] || ANIM_DIRS.still, v = (ANIM_SPEEDS[speed] || ANIM_SPEEDS[2]) * 16;
-    const mat = (under ||= materials(floors, lv)).get(`${cx},${cy}`), style = STYLE[mat] || (mat === undefined && picture ? ART : SLIDE);
-    if (style === SLIDE && !dx && !dy) continue;   // solid ground with no direction just stays put
+    const mat = (under ||= materials(floors, lv)).get(`${cx},${cy}`), style = STYLE[mat] || (mat === undefined && picture ? ART : mat ? SCROLL : SLIDE);
+    if ((style === SLIDE || style === SCROLL) && !dx && !dy) continue;   // solid ground with no direction just stays put
     px ||= new Uint8Array(cols * rows * 4);
     px.set([style, 128 + dx * v, 128 + dy * v, 255], ((cy - y) * cols + (cx - x)) * 4);
   }
@@ -66,7 +70,14 @@ const BODY = `
       n = aNoise(aP * 1.7); m = aNoise(aP * 3.3 + 31.0);
       aShift = (vec2(n, m) - 0.5) * 0.18 / uSize;
     }
-    vec4 aTex = texture2D(map, vMapUv + aShift);
+    vec2 aSoft = vec2(0.0);
+    if (aKind == 5) {   // the floor's own tile, one to a square, so each square can scroll within itself without a join
+      vec2 aStep = fract(aP) - fract(vWp.xz);
+      aShift = vec2(aStep.x, -aStep.y) / uSize;
+      aSoft = 1.0 / (uSize * 16.0);   // and a soft copy, about 16 texels to a square, reads as speed
+    }
+    // slopes from the unshifted spot, so the wrap does not upset the choice of mip level
+    vec4 aTex = textureGrad(map, vMapUv + aShift, dFdx(vMapUv) + vec2(aSoft.x, 0.0), dFdy(vMapUv) + vec2(0.0, aSoft.y));
     if (aKind == 1) {
       aTex.rgb *= 0.75 + 0.5 * n;
       aTex.rgb += vec3(0.16, 0.22, 0.25) * smoothstep(0.55, 0.85, n * 0.5 + m * 0.5);

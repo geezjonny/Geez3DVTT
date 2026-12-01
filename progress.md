@@ -2,6 +2,19 @@
 
 ## 2026-12-01
 
+### Done (later: Make ship, floors with depth, smoother drops)
+- **Build Controls > Make ship:** while on, every floor, wall, door, light and prop drawn, on any floor, is tagged as one
+  ship (`map/vehicles/<id>` with `drawn: true`). **Done**, then drag it. Right-click: keep building, lock, unlink back
+  into ordinary pieces, or delete.
+- **Floors like the walls** (the first painted-texture try looked too flat): wood, stone, slab, cobble, cave, tile,
+  marble and iron are low 3D blocks (`js/vtt/floor-blocks.js`); loose ground has pebbles, tufts or drifts. Low quality
+  and other floors show painted tiles (`js/vtt/floor-textures.js`). Walls are code-built 3D, not Blockbench.
+- **Moving floors** show a soft, lower-resolution copy of their own texture scrolling; bare ground keeps the speckles.
+- **Ship drops:** pictures are kept between rebuilds; the large three-floor test ship went from about 1.2 s to 0.18 s.
+- A sailing ship is usually about 20x5 squares (galley 26x4, keelboat 12x4).
+- Tests pass (136). In Chrome: floor materials, still against moving floors, Low quality, drop timing, and a drawn ship
+  on two floors (floors, walls, door, light, prop, token) moving over animated water, plus unlink.
+
 ### Done (later: ships and carts that move, floor names)
 - **Import > Battlemap** (or **Load > Battlemap**) **> Add as a vehicle:** a `.dd2vtt` goes on its own layer above the
   floor (`map/vehicles`), so the animation under it keeps running. Drag it like a token, a square at a time. Its walls,
@@ -22,17 +35,23 @@
 - Replaced the first version's Water / Lava / Moving ground / Clouds filters: the floor underneath decides now.
 
 ### Where it stands
-- Not tried: real ship files, a library (GeezSheets) map as a vehicle, saving with initiative running, player movement
-  or fog on a ship, an imported map picture under animation, speed on a weak PC.
-- A ship picture must be see-through around the hull. Floor files line up by their top-left corner.
-- Walls drawn on a ship after importing stay behind when it moves. Upper floors show only faint walls from below.
+- Not tried: real ship files, a library (GeezSheets) map as a vehicle, saving and reloading a drawn ship or saving with
+  initiative running, undo while making a ship, labels on a ship, player movement or fog on a ship or the new floors,
+  raised floors, an imported map picture under animation, frame rates on a large map or weak PC.
+- Draw water and ground before turning Make ship on, or they join the ship. Animation, fog and picture cuts never join.
+  Ships drawn before Make ship existed are not linked: redraw them. One piece cannot yet be released on its own.
+- An imported ship picture must be see-through around the hull; its floor files line up by their top-left corner, and
+  walls drawn on it after importing stay behind. Upper floors show only faint walls from below.
+- Large maps have many 3D floor pieces (a 61x61 gravel map is about 900,000 triangles).
+- Moving water has bright foam that still water does not.
 - Devices set to reduce motion show the floors still. Animation stays on a cell until erased.
 - Saves leave out wall height, explored areas, token poses, handouts and the stealth and pause switches.
 - Still not committed: the changed castle scene and the battlemap file.
+- The throwaway table `geez3d-claude-vehicle` (the user tried the floors there) has not been deleted.
 
 ### Left
-- Offered, waiting for a yes: floor textures (port GeezVTT's code-drawn `js/material-textures.js`; slab, shallow, bone
-  and void need new patterns) and keeping ship pictures ready between rebuilds, so a drop does not stutter.
+- Save one ship as its own `.geezmap` and import it later (its pieces already share one tag).
+- Limit 3D floor pieces on very large maps, if frame rates need it.
 - Turning a ship.
 - No clouds for flying yet; a "sky" floor could bring them back.
 

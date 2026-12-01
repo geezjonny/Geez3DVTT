@@ -15,6 +15,8 @@ import { loadArt } from "./tokenpics.js";
 import { grown, MAX_CELLS } from "./bounds.js";
 import { applyElevation } from "./elevation.js";
 import { paintAnim } from "./anim.js";
+import { hasParts } from "./vehicles.js";
+import { put as rawPut } from "../store.js";
 
 const HINT = {
   token: "Click a cell to drop a token.", wall: "Drag to draw a wall (snaps to the grid).", floor: "Drag to paint a floor area.",
@@ -198,7 +200,7 @@ function applyPal() {
 function syncPalette() {
   tokWin?.el.classList.toggle("pal-active", S.tool === "token");
   const drawing = S.tool !== "token" && !!(S.tool || S.placing);
-  document.querySelectorAll("#win-bar-build [data-kind]").forEach((b) => b.classList.toggle("on", b.dataset.kind === "traps" ? !!S.puzzleMode : drawing && !S.puzzleMode && b.dataset.kind === bt.kind));
+  document.querySelectorAll("#win-bar-build [data-kind]").forEach((b) => b.classList.toggle("on", b.dataset.kind === "ship" ? !!S.drawing : b.dataset.kind === "traps" ? !!S.puzzleMode : drawing && !S.puzzleMode && b.dataset.kind === bt.kind));
   for (const [k, w] of Object.entries(kw)) {
     w.el.classList.toggle("pal-active", drawing && k === bt.kind);
     w.body.querySelectorAll("[data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === current(k)));
@@ -305,6 +307,30 @@ function toggleBlank() {
   f.cols.value = size?.cols || 40; f.rows.value = size?.rows || 30;
   blankWin.show();
 }
+// Build > Make ship: while it is on, whatever is drawn, on any floor, is tagged as one ship that moves as a whole.
+const onShip = () => (S.map.vehicles?.[S.drawing] ? { vehicle: S.drawing } : {});
+let shipWin = null;
+export function makeShip(id = null) {   // an id: keep building that ship
+  if (S.drawing) finishShip();
+  S.drawing = id || uid("v");
+  if (!id) rawPut(`map/vehicles/${S.drawing}`, { drawn: true, name: "Ship" });   // not an undo step: undoing a first floor keeps the ship
+  if (!shipWin) {
+    shipWin = floatWindow({ id: "make-ship", title: "Make ship", x: 190, y: 330, hidden: true }); shipWin.body.className += " palkind";
+    shipWin.body.innerHTML = `<form class="prop-options"><span>Draw the ship now: floors, walls, doors, lights and props, on any floor. It all becomes one piece.</span><label>Name <input name="name" type="text" maxlength="40"></label><button type="submit">Done</button></form>`;
+    shipWin.body.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); finishShip(); });
+    shipWin.body.addEventListener("change", (e) => { if (S.map.vehicles?.[S.drawing]) put(`map/vehicles/${S.drawing}/name`, e.target.value.trim() || "Ship"); });
+    shipWin.el.addEventListener("fwin-close", () => finishShip());
+  }
+  shipWin.body.querySelector("input").value = S.map.vehicles?.[S.drawing]?.name || "Ship";
+  shipWin.show(); syncPalette();
+}
+function finishShip() {
+  const id = S.drawing; if (!id) return;
+  S.drawing = null; shipWin?.hide();
+  if (!hasParts(S, id)) rawPut(`map/vehicles/${id}`, null);   // nothing was drawn
+  stopBuilding(); syncPalette();   // drawing over, so the next drag moves the ship
+}
+
 // shortcut: roofs, elevation, labels and the dungeon generator have no button; add one here if wanted.
 const BUILD = [
   ["blank", "Blank grid", '<path d="M3 3h18v18H3ZM9 3v18m6-18v18M3 9h18M3 15h18"/>'],
@@ -315,10 +341,12 @@ const BUILD = [
   ["light", "Lights", '<path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0l-1 2H9Z"/>'],
   ["prop", "Props", '<path d="m3 6 9-4 9 4v12l-9 4-9-4Zm0 0 9 4 9-4M12 10v12"/>'],
   ["fog", "Fog", '<path d="M3 8h13m-9 4h14M3 16h12m-7 4h11"/>'],
+  ["ship", "Make ship", '<path d="M3 15h18l-3 5H6ZM12 3v12M12 4l7 8h-7"/>'],
   ["traps", "Traps and triggers", '<path d="M13 2 4 14h6l-1 8 9-12h-6Z"/>'],
 ];
 function toggleKind(kind) {   // a second click on the tool you are drawing with puts it away
   if (kind === "blank") return toggleBlank();
+  if (kind === "ship") return S.drawing ? finishShip() : makeShip();
   if (kind === "traps") { const on = S.puzzleMode; stopBuilding(); if (!on) $("#mode").click(); return syncPalette(); }
   const w = kw[kind];
   if (w?.visible() && bt.kind === kind && (S.tool || S.placing)) { w.hide(); w.el.dispatchEvent(new Event("fwin-close")); } else openKind(kind);
@@ -355,7 +383,7 @@ function placeObject(kind, p, set = {}) {
   const extra = kind === "dial" ? { values: ["N", "E", "S", "W"] } : kind === "gauge" ? { token: Object.keys(S.tokens).find((k) => S.tokens[k].hp != null) }
     : kind === "tripwire" ? { len: 3, dir: "h" } : kind === "spawn" ? { hp: 5 } : kind === "door" ? { dir: snap.dir, doorKind: curMode === "window" ? "window" : "wood", ...(curMode === "window" ? { win: true } : {}), ...(matOf() ? { mat: matOf() } : {}) }
     : kind === "light" ? (() => { const m = LIGHT_MATS.find((x) => x.id === palLight) || LIGHT_DEFAULT, s = lightValues[palLight] || lightSettings(m); return { lightType: m.id, radius: s.radius * 40, color: m.color, fog: s.fog, intensity: s.intensity }; })() : {};
-  put(`objects/${kind}${Date.now().toString(36)}`, { ...newObject(kind, snap.x, snap.y, n, { ...extra, ...set }), lv: S.level ?? 0 });
+  put(`objects/${kind}${Date.now().toString(36)}`, { ...newObject(kind, snap.x, snap.y, n, { ...extra, ...set }), lv: S.level ?? 0, ...onShip() });
 }
 function segmentEnd(a, p) {
   const v = vertex(p), s = segmentDoors(a, v);
@@ -396,7 +424,7 @@ function doorsUnder(a, b) {
 function doorsClear(a, b, changes) { for (const [id] of doorsUnder(a, b)) changes[`objects/${id}`] = null; }
 function placeWall(a, b, mat, extra = {}) {
   const changes = {}; wallClear(a, b, changes); doorsClear(a, b, changes);
-  changes[`map/walls/${uid("w")}`] = { x1: a.x, y1: a.y, x2: b.x, y2: b.y, lv: S.level ?? 0, ...(mat ? { mat } : {}), ...extra };
+  changes[`map/walls/${uid("w")}`] = { x1: a.x, y1: a.y, x2: b.x, y2: b.y, lv: S.level ?? 0, ...(mat ? { mat } : {}), ...extra, ...onShip() };
   patchGrowing(changes, a, b);
 }
 function placeDoors(d) {
@@ -408,7 +436,7 @@ function placeDoors(d) {
   const under = doorsUnder(a, b), id = under[0]?.[0] || `do${Date.now().toString(36)}`;   // reusing the id keeps its connections
   for (const [other] of under.slice(1)) changes[`objects/${other}`] = null;
   const { seg, ...kept } = under[0]?.[1] || newObject("door", door.x, door.y, n + 1);   // an imported line would override the new place
-  changes[`objects/${id}`] = { ...kept, ...extra, sx: door.x, sy: door.y, lv: S.level ?? 0 };
+  changes[`objects/${id}`] = { ...kept, ...extra, sx: door.x, sy: door.y, lv: S.level ?? 0, ...onShip() };
   patchGrowing(changes, d.a, d.b);
 }
 const distToSeg = (p, a) => {
@@ -423,7 +451,7 @@ export function fogAt(p) { return Object.entries(S.map.fog || {}).find(([, a]) =
 export function roofAt(p) { return Object.entries(S.map.roofs).find(([, a]) => onLevel(a) && inRect(p, a))?.[0]; }
 function placeProp(p) {
   if (SOURCES.includes(palProp)) return placeObject(palProp, p, palProp === "tripwire" ? { dir: palRot % 180 === 90 ? "v" : "h" } : { rot: palRot });   // these work, so they are puzzle objects
-  const c = cellOf(p), rot = palRandomRot ? Math.floor(Math.random() * 4) * 90 : palRot, s = palRandomScale ? .5 + Math.random() * 1.5 : palScale; put(`map/props/${uid("p")}`, { kind: opt("prop")?.value || palProp, x: c.x, y: c.y, lv: S.level ?? 0, rot, s, ...(palColor ? { color: palColor } : {}), ...(palFlip ? { flip: true } : {}) });
+  const c = cellOf(p), rot = palRandomRot ? Math.floor(Math.random() * 4) * 90 : palRot, s = palRandomScale ? .5 + Math.random() * 1.5 : palScale; put(`map/props/${uid("p")}`, { kind: opt("prop")?.value || palProp, x: c.x, y: c.y, lv: S.level ?? 0, rot, s, ...(palColor ? { color: palColor } : {}), ...(palFlip ? { flip: true } : {}), ...onShip() });
 }
 // Right-click > Duplicate: a copy one square along (a door slides along its own line).
 export function duplicate(type, id) {
@@ -460,7 +488,7 @@ export function toolDown(e, p) {
     const c = cellOf(p), text = labelSettings.text.trim(); if (!text) return true;
     const old = labelEdit && S.map.labels[labelEdit];
     if (old) { put(`map/labels/${labelEdit}`, { ...old, text, size: labelSettings.size, color: labelSettings.color }); labelEdit = null; }
-    else put(`map/labels/${uid("l")}`, { x: c.x, y: c.y, text, size: labelSettings.size, color: labelSettings.color, rot: 0, lv: S.level ?? 0 });
+    else put(`map/labels/${uid("l")}`, { x: c.x, y: c.y, text, size: labelSettings.size, color: labelSettings.color, rot: 0, lv: S.level ?? 0, ...onShip() });
     rememberLabel(text); renderLabelWindow();
   }
   else if (t === "prop") placeProp(p);
@@ -516,13 +544,13 @@ export function toolUp() {
   }
   else if (d.type === "elevation") paintElevation([r]);
   else if (d.type === "anim") { const changes = paintAnim(S.map.anims, r, S.level ?? S.map.level ?? 0, anim.mode === "apply" ? `${anim.dir}:${anim.speed}` : null); if (Object.keys(changes).length) patch(changes); }
-  else if (d.type === "roof") put(`map/roofs/${uid("r")}`, { ...r, open: false, lv: S.level ?? 0, ...(matOf() ? { mat: matOf() } : {}) });
+  else if (d.type === "roof") put(`map/roofs/${uid("r")}`, { ...r, open: false, lv: S.level ?? 0, ...(matOf() ? { mat: matOf() } : {}), ...onShip() });
   else if (d.type === "fog") {
     if (fogMode === "clear") Object.entries(S.map.fog || {}).filter(([, a]) => (a.lv ?? 0) === (S.level ?? 0) && inRect({ x: a.x + a.w / 2, y: a.y + a.h / 2 }, r)).forEach(([id]) => put(`map/fog/${id}`, null));
     else put(`map/fog/${uid("g")}`, { ...r, open: fogMode === "reveal", lv: S.level ?? 0 });
   }
   else {
-    patchGrowing({ [`map/floors/${uid("f")}`]: { ...r, lv: S.level ?? 0, ...(matOf() ? { mat: matOf() } : {}) } }, r, { x: r.x + r.w, y: r.y + r.h });
+    patchGrowing({ [`map/floors/${uid("f")}`]: { ...r, lv: S.level ?? 0, ...(matOf() ? { mat: matOf() } : {}), ...onShip() } }, r, { x: r.x + r.w, y: r.y + r.h });
     if (curMode === "shape" && wallsAround) [[r.x, r.y, r.x + r.w, r.y], [r.x + r.w, r.y, r.x + r.w, r.y + r.h], [r.x + r.w, r.y + r.h, r.x, r.y + r.h], [r.x, r.y + r.h, r.x, r.y]]
       .forEach(([x1, y1, x2, y2]) => placeWall({ x: x1, y: y1 }, { x: x2, y: y2 }, ""));
   }

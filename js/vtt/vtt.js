@@ -41,7 +41,7 @@ import { companionAct, EMOTES, SAYS, restOf } from "./acts.js";
 import { openInventory } from "./inventory.js";
 import { openEquipment } from "./equipment.js";
 import { initMapImage, movableAt, vehicleSolid } from "./mapimg.js";
-import { snap, vehicleAt, moveVehicle, removeVehicle, decks } from "./vehicles.js";
+import { snap, vehicleAt, moveVehicle, removeVehicle, unlinkVehicle, outline, decks } from "./vehicles.js";
 import { initRefImage } from "./refimage.js";
 import { initReplace, openReplace } from "./replace.js";
 import { addBarButton, dropMenu, toolbar, floatWindow } from "./ui.js";
@@ -49,7 +49,7 @@ import { doorSeg } from "./door-segment.js";
 import { drawObjects, drawTokens, drawTray, drawMap, drawWalls, isPcToken, doorsList, wallPieces, PROPS } from "./draw.js";
 import { propParts } from "./propmodels.js";
 import { canReach } from "./reach.js";
-import { initTools, setTool, duplicate, snapFor, toolDown, toolMove, toolUp, roofAt, fogAt, wallAt, floorAt, settingsFor } from "./tools.js";
+import { initTools, setTool, makeShip, duplicate, snapFor, toolDown, toolMove, toolUp, roofAt, fogAt, wallAt, floorAt, settingsFor } from "./tools.js";
 import { renderPanel, openLogic } from "./panel.js";
 import { initAttack, attackOptions, beginAttack, sheetOf } from "./attack.js";
 import { initJoin } from "./join.js";
@@ -175,12 +175,10 @@ function toggleSelected(id) { S.selected.has(id) ? S.selected.delete(id) : S.sel
 let ride = null;
 const grabVehicle = (id, from) => { ride = { id, from, dx: 0, dy: 0 }; };
 function slideVehicle(p) {
-  const a = S.map.vehicles?.[ride.id]; if (!a) return;
-  const dx = (ride.dx = snap(p.x - ride.from.x)), dy = (ride.dy = snap(p.y - ride.from.y)), x = a.x + dx, y = a.y + dy;
-  const ids = decks(S.map.vehicles, ride.id);
-  for (const k of ids) S.v3d?.dragPiece("vehicle", k, { x: ride.from.x + dx, y: ride.from.y + dy }, ride.from);
-  const walls = Object.values(S.map.walls).filter((w) => w.vehicle === ride.id).map((w) => [w.x1 + dx, w.y1 + dy, w.x2 + dx, w.y2 + dy]);
-  S.v3d?.preview(dx || dy ? [[x, y, x + a.w, y], [x + a.w, y, x + a.w, y + a.h], [x + a.w, y + a.h, x, y + a.h], [x, y + a.h, x, y], ...walls] : []);
+  if (!S.map.vehicles?.[ride.id]) return;
+  const dx = (ride.dx = snap(p.x - ride.from.x)), dy = (ride.dy = snap(p.y - ride.from.y));
+  for (const k of decks(S.map.vehicles, ride.id)) S.v3d?.dragPiece("vehicle", k, { x: ride.from.x + dx, y: ride.from.y + dy }, ride.from);
+  S.v3d?.preview(dx || dy ? outline(S.map, ride.id, S.level ?? S.map.level ?? 0, dx, dy) : []);
 }
 function dropVehicle() {
   const { id, from, dx, dy } = ride; ride = null; S.v3d?.preview([]);
@@ -439,8 +437,11 @@ function groundMenu(e, p) {
   if (fg) { e.preventDefault(); const f = S.map.fog[fg]; return showActionMenu(e, "Fog", [[f.open ? "Re-fog room" : "Reveal room", () => put(`map/fog/${fg}/open`, !f.open)], ["Delete", () => put(`map/fog/${fg}`, null)]]); }
   const r = roofAt(p);
   if (r) { e.preventDefault(); const rf = S.map.roofs[r]; return showActionMenu(e, "Roof", [["Replace all like this...", () => openReplace({ category: "roof", from: rf.mat || "" })], [rf.open ? "Drop roof" : "Lift roof", () => put(`map/roofs/${r}/open`, !rf.open)], ["Delete", () => put(`map/roofs/${r}`, null)]]); }
-  const vid = vehicleAt(S.map.vehicles, p, S.level ?? S.map.level ?? 0, vehicleSolid);
-  if (vid) { e.preventDefault(); const v = S.map.vehicles[vid]; return showActionMenu(e, v.name || "Vehicle", [[v.locked ? "Unlock (drag to move)" : "Lock in place", () => patch(Object.fromEntries(decks(S.map.vehicles, vid).map((k) => [`map/vehicles/${k}/locked`, v.locked ? null : true])))], ["Delete", () => patch(removeVehicle(S, vid))]]); }
+  const vid = !S.drawing && vehicleAt(S.map, p, S.level ?? S.map.level ?? 0, vehicleSolid);   // while making one, the menus are for its pieces
+  if (vid) {
+    e.preventDefault(); const v = S.map.vehicles[vid], lock = () => patch(Object.fromEntries(decks(S.map.vehicles, vid).map((k) => [`map/vehicles/${k}/locked`, v.locked ? null : true])));
+    return showActionMenu(e, v.name || "Vehicle", [...(v.drawn ? [["Keep building", () => makeShip(vid)]] : []), [v.locked ? "Unlock (drag to move)" : "Lock in place", lock], ...(v.drawn ? [["Unlink (keeps the pieces)", () => patch(unlinkVehicle(S, vid))]] : []), ["Delete", () => patch(removeVehicle(S, vid))]]);
+  }
   const im = imageAt(p);
   if (im) { e.preventDefault(); return showActionMenu(e, "Image", [["Delete", () => removeImage(im)]], imageFields(im).map((f) => ({ ...f, path: `map/images/${im}/${f.key}`, to: (v) => (f.key === "op" ? Math.max(0, Math.min(1, v)) : Math.max(f.key === "w" || f.key === "h" ? 1 : -99, v) * 40) }))); }
   const fl = floorAt(p);

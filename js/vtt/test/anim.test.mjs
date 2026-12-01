@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { paintAnim, animPixels, animate, FOG_LINE } from "../anim.js";
+import { paintAnim, animPixels, animate, moves, FOG_LINE } from "../anim.js";
 
 const size = { x: 0, y: 0, cols: 4, rows: 3 };
 
@@ -19,13 +19,14 @@ test("the floor underneath decides how a cell moves", () => {
   const px = animPixels(cells, floors, 0, size);
   assert.deepEqual(texel(px, 0, 0), [1, 64, 128, 255]);   // water
   assert.equal(texel(px, 1, 0)[0], 2);                    // lava painted over water wins
-  assert.deepEqual(texel(px, 2, 0), [3, 128, 136, 255]);  // marble slides
+  assert.deepEqual(texel(px, 2, 0), [5, 128, 136, 255]);  // marble's own texture scrolls
   assert.equal(texel(px, 0, 1)[0], 3);                    // bare ground slides
   assert.equal(texel(animPixels(cells, floors, 0, size, true), 0, 1)[0], 4);   // map art ripples instead
 });
 
 test("only this level's cells inside the map count, and still solid ground stays still", () => {
   assert.equal(animPixels({ "1_0_0": "e:2", "0_9_9": "e:2", "0_0_0": "still:2" }, {}, 0, size), null);
+  assert.deepEqual([moves("still:2", "dirt"), moves("e:2", "dirt"), moves("still:2", "lava"), moves(undefined, "lava")], [false, true, true, false]);
   const water = { a: { x: 0, y: 0, w: 40, h: 40, mat: "water" } };
   assert.deepEqual(texel(animPixels({ "0_0_0": "still:2" }, water, 0, size), 0, 0), [1, 128, 128, 255]);
 });

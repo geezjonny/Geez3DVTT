@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asVehicle, moveVehicle, removeVehicle, vehicleAt, decks, shipsWithout } from "../vehicles.js";
+import { asVehicle, moveVehicle, removeVehicle, unlinkVehicle, vehicleAt, decks, shipsWithout, hasParts, outline } from "../vehicles.js";
 import { imageIds } from "../scenefile.js";
 
 const data = { cols: 4, rows: 2, walls: [{ x1: 0, y1: 0, x2: 160, y2: 0 }], doors: [{ x: 40, y: 20, seg: [20, 20, 60, 20] }], lights: [{ x: 60, y: 60, radius: 80 }] };
@@ -40,9 +40,9 @@ test("the map grows to hold a vehicle, up to its limit", () => {
 });
 
 test("finding and deleting a vehicle", () => {
-  assert.equal(vehicleAt(table.map.vehicles, { x: 20, y: 20 }, 0), "v1");
-  assert.equal(vehicleAt(table.map.vehicles, { x: 20, y: 60 }, 0, sea), null);
-  assert.equal(vehicleAt(table.map.vehicles, { x: 20, y: 20 }, 1), null);
+  assert.equal(vehicleAt(table.map, { x: 20, y: 20 }, 0), "v1");
+  assert.equal(vehicleAt(table.map, { x: 20, y: 60 }, 0, sea), null);
+  assert.equal(vehicleAt(table.map, { x: 20, y: 20 }, 1), null);
   assert.deepEqual(removeVehicle(table, "v1"), { "map/vehicles/v1": null, "map/walls/own": null, "objects/door": null });
 });
 
@@ -60,4 +60,30 @@ test("a three-floor ship moves and deletes as one", () => {
   assert.deepEqual(shipsWithout(ship.map.vehicles, 1).map((s) => s.ship), ["cart"]);
   assert.deepEqual(shipsWithout(ship.map.vehicles, 3).map((s) => s.ship), ["low", "cart"]);
   assert.deepEqual(Object.keys(removeVehicle(ship, "mid")), ["map/vehicles/low", "map/vehicles/mid", "map/vehicles/top", "map/walls/rail"]);
+});
+
+test("a drawn ship is whatever carries its tag, on every floor", () => {
+  const drawn = {
+    map: { vehicles: { s: { drawn: true, name: "Ship" } },
+      floors: { sea: { x: 0, y: 0, w: 400, h: 400 }, deck: { x: 40, y: 40, w: 80, h: 40, vehicle: "s" }, up: { x: 40, y: 40, w: 40, h: 40, lv: 1, vehicle: "s" } },
+      walls: { rail: { x1: 40, y1: 40, x2: 120, y2: 40, lv: 1, vehicle: "s" } }, props: { mast: { x: 60, y: 60, vehicle: "s" }, buoy: { x: 300, y: 300 } } },
+    objects: { lamp: { x: 100, y: 60, vehicle: "s" } },
+    tokens: { crew: { x: 100, y: 60 }, aloft: { x: 60, y: 60, lv: 1 }, swim: { x: 220, y: 60 }, under: { x: 100, y: 60, lv: -1 } },
+  };
+  assert.equal(vehicleAt(drawn.map, { x: 100, y: 60 }, 0), "s");
+  assert.equal(vehicleAt(drawn.map, { x: 100, y: 60 }, 1), null);   // that floor is smaller
+  assert.equal(vehicleAt(drawn.map, { x: 220, y: 60 }, 0), null);
+  assert.deepEqual(moveVehicle(drawn, size, "s", 40, 0), {
+    "map/floors/deck/x": 80, "map/floors/up/x": 80, "map/walls/rail/x1": 80, "map/walls/rail/x2": 160, "map/props/mast/x": 100,
+    "objects/lamp/x": 140, "tokens/crew/x": 140, "tokens/aloft/x": 100,
+  });
+  assert.equal(moveVehicle(drawn, size, "s", -80, 0)["map/size"].x, -1);
+  assert.equal(outline(drawn.map, "s", 1, 40, 0).length, 5);   // one floor's box and its wall
+  assert.deepEqual(shipsWithout(drawn.map.vehicles, 3), []);
+  assert.deepEqual([hasParts(drawn, "s"), hasParts(drawn, "other")], [true, false]);
+  assert.deepEqual(Object.keys(removeVehicle(drawn, "s")).sort(), ["map/floors/deck", "map/floors/up", "map/props/mast", "map/vehicles/s", "map/walls/rail", "objects/lamp"]);
+  const loose = unlinkVehicle(drawn, "s");
+  assert.equal(loose["map/vehicles/s"], null);
+  assert.equal(loose["map/floors/deck/vehicle"], null);
+  assert.equal(Object.keys(loose).length, 6);
 });

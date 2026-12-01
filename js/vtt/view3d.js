@@ -19,8 +19,11 @@ import { SAYS, restOf, RESTS } from "./acts.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
 import { propParts } from "./propmodels.js";
 import { SOURCES, statesOf, startOf } from "../puzzle/objects.js";
-import { animate, animKey, animPixels } from "./anim.js";
-import { vehicleImage } from "./mapimg.js";
+import { animate, animKey, animPixels, moves } from "./anim.js";
+import { vehicleImage, vehicleSolid } from "./mapimg.js";
+import { vehicleAt } from "./vehicles.js";
+import { floorTile, TILE } from "./floor-textures.js";
+import { BLOCKS, SCATTER, layFloor, scatterFloor } from "./floor-blocks.js";
 
 const U = 40, THICK = 0.22, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const stored = (k, d) => { try { return localStorage.getItem("geez3d." + k) ?? d; } catch { return d; } };
@@ -182,7 +185,7 @@ function init() {
   if (flat) { document.body.append(flat); flat.setAttribute("preserveAspectRatio", "none"); }
 }
 function setLevel(next) {
-  level = next; Q = PRESETS[level]; makeRenderer();
+  level = next; Q = PRESETS[level]; dropVehicleTextures(); makeRenderer();   // sizes depend on the quality
   U3.uLM.value?.dispose(); U3.uLM.value = null; staticSig = ""; pending = true;
 }
 function resize() {
@@ -359,9 +362,29 @@ function levels() { // every floor that has anything on it, plus the one you are
 const pictureOf = (lv) => (lv === nowLv() ? getRefImage() && { url: getRefImage().dataUrl, cols: getRefImage().cols, rows: getRefImage().rows } : S.pictures?.[lv]) || null;
 // One floor painted flat: ground, map picture, floor swatches drawn over it, placed images. The bottom floor is solid; higher floors
 // are see-through where they have nothing, so the floors under them show.
-function floorCanvas(lv, maxSize, solid) {
+// Floors of a drawn ship are not part of the ground: they ride on their own layer above it.
+const onShip = (a) => !!S.map.vehicles?.[a.vehicle]?.drawn;
+const groundFloors = (lv) => Object.values(S.map.floors || {}).filter((a) => lvOf(a) === lv && !onShip(a));
+// The floor swatches, drawn in squares. ground: painted animations move these.
+function paintFloors(g, floors, lv, built, ground) {
+  for (const a of floors) {
+    const x = a.x / U, z = a.y / U, w = a.w / U, h = a.h / U;
+    const flat = FLOOR_COL[a.mat] || "#5c5346", pattern = FLOOR_COL[a.mat] && g.createPattern(floorTile(a.mat, flat), "repeat");
+    pattern?.setTransform(new DOMMatrix().scaleSelf(1 / TILE));   // one tile to a square
+    const mortar = built && BLOCKS[a.mat] && `#${new THREE.Color(flat).multiplyScalar(0.35).getHexString()}`;
+    g.fillStyle = mortar || pattern || flat; g.fillRect(x, z, w, h);
+    const r = random(Math.round(x * 91 + z * 17) | 0);
+    for (let cx = x; cx < x + w - 0.01; cx++) for (let cz = z; cz < z + h - 0.01; cz++) {
+      if (ground && moves(S.map.anims?.[animKey(lv, Math.floor(cx), Math.floor(cz))], a.mat)) { if (pattern) { g.fillStyle = pattern; g.fillRect(cx, cz, 1, 1); } r(); r(); continue; }   // moving floors show the tile alone, with no seams to hold still
+      if (mortar) { r(); r(); continue; }
+      g.fillStyle = r() > 0.5 ? `rgba(255,255,255,${r() * 0.07})` : `rgba(0,0,0,${r() * 0.16})`; g.fillRect(cx, cz, 1, 1);
+      g.strokeStyle = "rgba(0,0,0,0.25)"; g.lineWidth = 0.025; g.strokeRect(cx, cz, 1, 1);
+    }
+  }
+}
+function floorCanvas(lv, maxSize, solid, built = false, ships = false) {   // built: block floors get 3D pieces, so only their mortar is painted
   const { cols, rows, x: x0, y: y0 } = mapSize(), pic = pictureOf(lv), img = pic && cachedImage(pic.url);
-  const floors = Object.values(S.map.floors || {}).filter((a) => lvOf(a) === lv), images = Object.values(S.map.images || {}).filter((a) => a?.url && lvOf(a) === lv);
+  const floors = ships ? Object.values(S.map.floors || {}).filter((a) => lvOf(a) === lv) : groundFloors(lv), images = Object.values(S.map.images || {}).filter((a) => a?.url && lvOf(a) === lv);
   const ppc = Math.min(64, maxSize / Math.max(cols, rows), img ? Math.max(24, img.naturalWidth / (pic.cols || cols)) : 48);
   const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(cols * ppc)); c.height = Math.max(1, Math.round(rows * ppc));
   const g = c.getContext("2d"); g.setTransform(c.width / cols, 0, 0, c.height / rows, -x0 * c.width / cols, -y0 * c.height / rows);
@@ -375,16 +398,7 @@ function floorCanvas(lv, maxSize, solid) {
   for (const a of Object.values(S.map.holes || {}).filter((a) => lvOf(a) === lv)) {   // cut out of the picture: the floors below show through
     const at = [a.x / U, a.y / U, a.w / U, a.h / U]; g.clearRect(...at); if (solid) { g.fillStyle = bare; g.fillRect(...at); }
   }
-  for (const a of floors) {
-    const x = a.x / U, z = a.y / U, w = a.w / U, h = a.h / U;
-    g.fillStyle = FLOOR_COL[a.mat] || "#5c5346"; g.fillRect(x, z, w, h);
-    const r = random(Math.round(x * 91 + z * 17) | 0);
-    for (let cx = x; cx < x + w - 0.01; cx++) for (let cz = z; cz < z + h - 0.01; cz++) {
-      if (S.map.anims?.[animKey(lv, Math.floor(cx), Math.floor(cz))]) { r(); r(); continue; }   // moving water has no tile seams
-      g.fillStyle = r() > 0.5 ? `rgba(255,255,255,${r() * 0.07})` : `rgba(0,0,0,${r() * 0.16})`; g.fillRect(cx, cz, 1, 1);
-      g.strokeStyle = "rgba(0,0,0,0.25)"; g.lineWidth = 0.025; g.strokeRect(cx, cz, 1, 1);
-    }
-  }
+  paintFloors(g, floors, lv, built, true);
   for (const a of images) { const im = cachedImage(a.url); if (im) { g.globalAlpha = a.op ?? 1; g.drawImage(im, a.x / U, a.y / U, a.w / U, a.h / U); g.globalAlpha = 1; } }
   return c;
 }
@@ -402,37 +416,66 @@ function slab(into) { // the block of earth the whole stack stands on
 
 let animated = false; // something on screen moves by itself, so keep drawing
 function moving(material, lv) {   // gives a floor's material its animated cells, if it has any
-  const size = mapSize(), px = animPixels(S.map.anims, S.map.floors, lv, size, !!pictureOf(lv));
+  const size = mapSize(), px = animPixels(S.map.anims, groundFloors(lv), lv, size, !!pictureOf(lv));
   if (!px) return material;
   const tex = new THREE.DataTexture(px, size.cols, size.rows, THREE.RGBAFormat); tex.needsUpdate = true;
   material.userData.anim = tex; animated = true;
   return animate(material, { uAnim: { value: tex }, uAnimTime: U3.uAnimTime });
 }
-// Vehicles sit on their own layer just above a floor, so the floor under them keeps moving.
-function buildVehicles(into, lv, material) {
-  const max = Math.min(Q.tex, renderer.capabilities.maxTextureSize);
-  for (const [id, a] of Object.entries(S.map.vehicles || {})) {
-    const img = lvOf(a) === lv && vehicleImage(a); if (!img) continue;
-    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+// A vehicle's picture is made into a texture once and kept, so a rebuild (every drop) does not upload it again.
+const vehicleTextures = new Map(); // picture -> texture
+const pictureKey = (a) => a.src || a.id;
+function vehicleTexture(a, img) {
+  if (!vehicleTextures.has(pictureKey(a))) {
+    const k = Math.min(1, Math.min(Q.tex, renderer.capabilities.maxTextureSize) / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    const look = material({ map: floorTexture(c), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const texture = floorTexture(c); texture.userData.shared = true; vehicleTextures.set(pictureKey(a), texture);
+  }
+  return vehicleTextures.get(pictureKey(a));
+}
+function dropVehicleTextures(keep = new Set()) {
+  for (const [key, texture] of vehicleTextures) if (!keep.has(key)) { texture.dispose(); vehicleTextures.delete(key); }
+}
+// A drawn ship's floors on this level: one group, so it drags as one, a little above the ground.
+function buildShips(into, lv, material, built) {
+  for (const [id, v] of Object.entries(S.map.vehicles || {})) {
+    const floors = v.drawn ? Object.values(S.map.floors || {}).filter((a) => a.vehicle === id && lvOf(a) === lv) : [];
+    if (!floors.length) continue;
+    const x = Math.min(...floors.map((a) => a.x)) / U, y = Math.min(...floors.map((a) => a.y)) / U;
+    const w = Math.max(...floors.map((a) => a.x + a.w)) / U - x, h = Math.max(...floors.map((a) => a.y + a.h)) / U - y, ppc = Math.min(48, Math.min(Q.other, renderer.capabilities.maxTextureSize) / Math.max(w, h));
+    const c = document.createElement("canvas"); c.width = Math.ceil(w * ppc); c.height = Math.ceil(h * ppc);
+    const g = c.getContext("2d"); g.setTransform(c.width / w, 0, 0, c.height / h, -x * c.width / w, -y * c.height / h);
+    paintFloors(g, floors, lv, built, false);
+    const group = new THREE.Group(), deck = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), material({ map: floorTexture(c), alphaTest: 0.5 }));
+    deck.position.set(x + w / 2, 0, y + h / 2); deck.receiveShadow = true; group.add(deck);
+    if (built) buildFloorBlocks(group, lv, floors, false);
+    group.position.y = 0.016; group.userData.pick = { type: "vehicle", id }; group.traverse((o) => { o.raycast = () => {}; }); into.add(group);
+  }
+}
+// Vehicles sit on their own layer just above a floor, so the floor under them keeps moving.
+function buildVehicles(into, lv, material) {
+  for (const [id, a] of Object.entries(S.map.vehicles || {})) {
+    const img = lvOf(a) === lv && vehicleImage(a); if (!img) continue;
+    const look = material({ map: vehicleTexture(a, img), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(a.w / U, a.h / U).rotateX(-Math.PI / 2), look);
-    m.position.set((a.x + a.w / 2) / U, 0.01, (a.y + a.h / 2) / U); m.receiveShadow = true;
+    m.position.set((a.x + a.w / 2) / U, 0.016, (a.y + a.h / 2) / U); m.receiveShadow = true;
     m.userData.pick = { type: "vehicle", id }; m.raycast = () => {}; into.add(m);   // the name is for dragPiece; clicks go through to the floor
   }
 }
 let sampler = null; // small copy of the current floor picture, used to tint stone to match the art
 function buildFloor(bottom) {
   disposeTree(floorRoot); floorRoot.clear();
-  const canvas = floorCanvas(nowLv(), Math.min(Q.tex, renderer.capabilities.maxTextureSize), bottom);
+  const canvas = floorCanvas(nowLv(), Math.min(Q.tex, renderer.capabilities.maxTextureSize), bottom, Q.blocks);
   const { cols, rows } = mapSize(), small = document.createElement("canvas"); small.width = Math.min(512, cols * 12); small.height = Math.min(512, rows * 12);
   const sg = small.getContext("2d", { willReadFrequently: true }); sg.drawImage(canvas, 0, 0, small.width, small.height);
   const { x: x0, y: y0 } = mapSize(), kx = small.width / cols, ky = small.height / rows;
   for (const a of Object.values(S.map.vehicles || {})) { const img = here(a) && vehicleImage(a); if (img) sg.drawImage(img, (a.x / U - x0) * kx, (a.y / U - y0) * ky, a.w / U * kx, a.h / U * ky); }
+  for (const a of Object.values(S.map.floors || {})) if (here(a) && onShip(a)) { sg.fillStyle = FLOOR_COL[a.mat] || "#5c5346"; sg.fillRect((a.x / U - x0) * kx, (a.y / U - y0) * ky, a.w / U * kx, a.h / U * ky); }
   try { sampler = sg.getImageData(0, 0, small.width, small.height); } catch { sampler = null; } // a picture from another site may not be readable
   ground(floorRoot, moving(lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, map: floorTexture(canvas), alphaTest: bottom ? 0 : 0.5 })), nowLv())).receiveShadow = true;
   if (bottom) slab(floorRoot);
+  if (Q.blocks) buildFloorBlocks(floorRoot, nowLv(), groundFloors(nowLv()), true);
   for (const a of Object.values(S.map.floors || {}).filter((a) => here(a) && Number(a.elev))) {
     const e = a.elev / U, m = new THREE.Mesh(boxGeo(a.w / U, Math.max(0.04, Math.abs(e)), a.h / U), mat(parseInt((FLOOR_COL[a.mat] || "#5c5346").slice(1), 16)));
     m.position.set((a.x + a.w / 2) / U, e / 2, (a.y + a.h / 2) / U); m.receiveShadow = true; floorRoot.add(m);
@@ -448,6 +491,29 @@ function stone(x, z, rnd, matName) {
   }
   const hsl = base.getHSL({});
   return base.setHSL(hsl.h, hsl.s * 0.6, clamp(hsl.l, 0.11, 0.34) * (0.75 + rnd() * 0.5));
+}
+// The floor you are on, laid like the walls: low jittered blocks over dark mortar. On the ground, animated squares and
+// squares under a vehicle stay painted.
+function buildFloorBlocks(into, lv, floors, ground) {
+  const cells = new Map();
+  for (const a of floors) {
+    for (let y = Math.floor(a.y / U); y < (a.y + a.h) / U; y++) for (let x = Math.floor(a.x / U); x < (a.x + a.w) / U; x++) cells.set(`${x},${y}`, { mat: a.mat, elev: Number(a.elev) || 0 });
+  }
+  if (ground) for (const [key, { mat }] of cells) {
+    const [x, y] = key.split(",").map(Number);
+    if (moves(S.map.anims?.[animKey(lv, x, y)], mat) || vehicleAt(S.map, { x: (x + 0.5) * U, y: (y + 0.5) * U }, lv, vehicleSolid)) cells.delete(key);
+  }
+  const moss = new THREE.Color(0x2c3a1c);
+  const list = layFloor(cells).map((b) => {
+    const c = new THREE.Color(FLOOR_COL[b.mat]).multiplyScalar(0.75 + b.shade * 0.5); if (b.moss) c.lerp(moss, 0.55);
+    const h = 0.05, top = Math.max(0, b.elev / U) + 0.004 + b.lift * 0.006;
+    return { m: matrix(b.x, top - h / 2, b.z, b.turn, b.w, h, b.d), c };
+  });
+  const bits = scatterFloor(cells).map((b) => ({ tuft: b.tuft, c: new THREE.Color(FLOOR_COL[b.mat]).multiplyScalar(SCATTER[b.mat].tint * (0.75 + b.shade * 0.5)), m: matrix(b.x, Math.max(0, b.elev / U) + b.tall * 0.4, b.z, b.turn, b.size * b.long, b.tall, b.size) }));
+  for (const [geo, some] of [[chunk(0.025), list], [new THREE.IcosahedronGeometry(0.55, 0), bits.filter((b) => !b.tuft)], [new THREE.ConeGeometry(0.5, 1, 3), bits.filter((b) => b.tuft)]]) {
+    const mesh = instances(geo, stoneMat(), some, { into, shadows: false });
+    if (mesh) mesh.receiveShadow = true;
+  }
 }
 function buildWalls(H) {
   const blocks = [], posts = [], spires = [], rnd = random(7), moss = new THREE.Color(0x1f2b16);
@@ -650,7 +716,7 @@ function trap(id, o) {
 function disposeTree(t) {
   t.traverse((o) => {
     if (!o.geometry?.userData.shared) o.geometry?.dispose?.();
-    for (const m of [].concat(o.material || [])) if (!m.userData.shared) { if (m.map && m.map !== glowTex) m.map.dispose(); m.userData.anim?.dispose(); m.dispose(); }
+    for (const m of [].concat(o.material || [])) if (!m.userData.shared) { if (m.map && m.map !== glowTex && !m.map.userData.shared) m.map.dispose(); m.userData.anim?.dispose(); m.dispose(); }
     if (o.isInstancedMesh) o.dispose();
   });
 }
@@ -672,7 +738,7 @@ const allSeen = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1
 // First person: the floor above seen from underneath. Only its shape is used, so players don't get its picture early;
 // where it has no floor (or a cut in its picture) the sky and higher floors show.
 function ceiling(into, lv) {
-  const c = floorCanvas(lv, Math.min(Q.other, renderer.capabilities.maxTextureSize), false), g = c.getContext("2d"), { cols, rows } = mapSize();
+  const c = floorCanvas(lv, Math.min(Q.other, renderer.capabilities.maxTextureSize), false, false, true), g = c.getContext("2d"), { cols, rows } = mapSize();
   g.setTransform(c.width / cols, 0, 0, c.height / rows, 0, 0);
   g.globalCompositeOperation = "source-in"; g.fillStyle = "#4a3c30"; g.fillRect(0, 0, cols, rows);
   g.globalCompositeOperation = "source-atop"; g.fillStyle = "#0006";
@@ -697,6 +763,7 @@ function buildOtherFloor(lv, bottom) {
   if (!above) ground(shell, moving(dimmed(new THREE.MeshLambertMaterial({ map: floorTexture(floorCanvas(lv, Math.min(Q.other, renderer.capabilities.maxTextureSize), bottom)), alphaTest: bottom ? 0 : 0.5 }), mask), lv));
   if (bottom && !above) slab(shell);
   if (!above) buildVehicles(shell, lv, (look) => dimmed(new THREE.MeshLambertMaterial(look), mask));
+  if (!above) buildShips(shell, lv, (look) => dimmed(new THREE.MeshLambertMaterial(look), mask), false);
   const p = plan(lv), blocks = [], rnd = random(lv * 13 + 5), flat = { shadows: false, into: shell };
   for (const w of p.walls) blocks.push({ m: onSeg(w.seg, H / 2, H, THICK), c: new THREE.Color(WALL_COL[w.mat] ?? 0x6d6a76).multiplyScalar(0.85 + rnd() * 0.3) });
   for (const d of p.doors) if (d.window) blocks.push({ m: onSeg(d.seg, H * 0.18, H * 0.36, THICK), c: new THREE.Color(0x6d6a76) });
@@ -725,9 +792,11 @@ function buildStatic() {
   if (sig === staticSig) return false;
   staticSig = sig; animated = false;
   disposeTree(world); world.clear(); disposeTree(others); others.clear(); root = world;
+  dropVehicleTextures(new Set(Object.values(S.map.vehicles || {}).map(pictureKey)));   // forget deleted ships
   const all = levels(), H = WALL_H;
   buildFloor(all[0] === nowLv());
   buildVehicles(world, nowLv(), (look) => lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, ...look })));
+  buildShips(world, nowLv(), (look) => lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, ...look })), Q.blocks);
   for (const lv of all) if (lv !== nowLv()) buildOtherFloor(lv, lv === all[0]);
   buildWalls(H); buildDoors(H); buildFixtures(H);
   const elevation = (x, y) => Object.values(S.map.floors || {}).find((a) => here(a) && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h)?.elev / U || 0;
@@ -767,7 +836,7 @@ function buildStatic() {
   if (hitMesh) hitMesh.visible = false;
   const pts = []; for (let c = x0; c <= x0 + cols; c++) pts.push(c, 0, y0, c, 0, y0 + rows); for (let r = y0; r <= y0 + rows; r++) pts.push(x0, 0, r, x0 + cols, 0, r);
   gridLines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: S.map.blank ? 0.6 : 0.28 }));
-  gridLines.position.y = 0.014; gridLines.visible = gridOn; world.add(gridLines);
+  gridLines.position.y = 0.032; gridLines.visible = gridOn; world.add(gridLines);
   const size = Math.hypot(cols, rows) / 2, cx = x0 + cols / 2, cz = y0 + rows / 2;
   sun.target.position.set(cx, 0, cz); sun.position.set(cx - size * 0.7, size * 1.1, cz + size * 0.5); sun.castShadow = Q.shadow > 0;
   if (sun.castShadow) { sun.shadow.mapSize.set(Q.shadow, Q.shadow); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; Object.assign(sun.shadow.camera, { left: -size - 2, right: size + 2, top: size + 2, bottom: -size - 2, near: 0.5, far: size * 4 }); sun.shadow.camera.updateProjectionMatrix(); }

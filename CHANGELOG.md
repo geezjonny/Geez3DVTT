@@ -13,7 +13,15 @@ What changed in Geez3DVTT, newest first.
 - **Ships with several floors:** add the first floor as a vehicle, go up a floor and choose **Add as this floor of …**.
   All floors then move, lock and delete as one.
 
+### Make ship
+- **Build Controls > Make ship:** while it is on, every floor, wall, door, light and prop you draw, on any floor, is one
+  ship. Press **Done**, then drag it. Right-click: keep building, lock, unlink back into ordinary pieces, or delete.
+
 ### Floors
+- Floor materials have depth: wood, stone, slab, cobble, cave, tile, marble and iron are built from low 3D blocks like
+  the walls; loose ground has pebbles, tufts or drifts. Low quality and other floors show a painted texture.
+- Moving floors show a soft copy of their own texture scrolling by, so moving ground matches still ground.
+- Ship pictures are kept between rebuilds, so dropping a ship no longer reloads them.
 - The GM can rename a floor: type in the floor name on **VTT Controls**. Empty it to get the usual name back.
 
 ## 2026-11-28
