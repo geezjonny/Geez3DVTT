@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert";
+import { readFileSync } from "node:fs";
+
+const src = readFileSync(new URL("../bark.js", import.meta.url), "utf8");
+const barkActive = new Function(`return ${src.slice(src.indexOf("function barkActive"), src.indexOf("const GROW_MS"))}`)();
+
+test("bark shows only while a bark ability is running", () => {
+  const pc = (left, label = "Bark Arm") => ({ effects: { x: { label } }, activeEffects: { "effects:x": { remainingMinutes: left } } });
+  assert.equal(barkActive(pc(60)), true);
+  assert.equal(barkActive(pc(-1)), true);
+  assert.equal(barkActive(pc(0)), false);
+  assert.equal(barkActive(pc(60, "Rage")), false);
+  assert.equal(barkActive({ effects: { x: { label: "Bark Arm" } } }), false);
+  assert.equal(barkActive(null), false);
+});

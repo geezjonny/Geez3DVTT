@@ -1,0 +1,107 @@
+// Bark vines grow in around the edges of a player's table while their sheet has a bark ability (Bark Arm, Barkskin) active.
+import { watchAt } from "../store.js";
+
+export function barkActive(pc) {
+  return Object.entries(pc?.activeEffects || {}).some(([id, a]) => {
+    const [group, key] = id.split(":"), left = a?.remainingMinutes;
+    return (left === -1 || left > 0) && /bark/i.test(pc[group]?.[key]?.label || "");
+  });
+}
+
+const GROW_MS = 4500;
+export function initBark(myPc) {
+  const canvas = document.createElement("canvas"), g = canvas.getContext("2d");
+  canvas.id = "bark"; canvas.setAttribute("aria-hidden", "true");
+  // under the floating windows (z 7) and never in the way of a click
+  canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none";
+  canvas.hidden = true; document.body.append(canvas);
+
+  let off = null, goal = 0, grown = 0, frame = 0, last = 0, vines = [];
+
+  // Woody vines creep from both ends of every edge, throwing curled tendrils inward as they go.
+  function build() {
+    const w = canvas.width = innerWidth, h = canvas.height = innerHeight;
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    vines = [];
+    for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]])
+      for (const dir of [1, -1])
+        for (const [thick, share] of [[7, .62], [4, .45]]) {
+          const reach = len * share * (.85 + rnd() * .3), phase = rnd() * 6, wave = 45 + rnd() * 30, main = { x, y, turn, thick, pts: [] };
+          vines.push(main);
+          for (let d = 0, next = 30 + rnd() * 40; d <= reach; d += 5) {
+            const u = dir > 0 ? d - 8 : len + 8 - d, v = 4 + Math.sin(d / wave + phase) * 2.5 + Math.sin(d / 13 + phase) * 1.4 + (rnd() - .5) * 1.6, born = d / reach * .8;
+            main.pts.push([u, v, born]);
+            if (d < next) continue;
+            next = d + 45 + rnd() * 60;
+            const twig = { x, y, turn, thick: thick * .45, pts: [[u, v, born]] }, curl = (rnd() < .5 ? -1 : 1) * (.08 + rnd() * .1), n = 8 + Math.floor(rnd() * 8);
+            for (let k = 1, a = Math.atan2(1, dir * (.4 + rnd())), tu = u, tv = v; k <= n; k++) {
+              a += curl * (.3 + 2 * (k / n) ** 2); tu += Math.cos(a) * 1.8; tv += Math.sin(a) * 1.8;
+              twig.pts.push([tu, Math.max(2, tv), born + k / n * .2]);
+            }
+            vines.push(twig);
+          }
+        }
+  }
+
+  // Hooked thorns on alternating sides, drawn under the stem so their roots are hidden.
+  function thorns({ thick, pts }, live) {
+    for (let i = 2; i < live.length - 1; i += 3) {
+      const [u, v, born] = live[i], [pu, pv] = live[i - 1], along = Math.atan2(v - pv, u - pu), side = i % 2 ? 1 : -1;
+      const grow = Math.min(1, (grown - born) * 6), long = (4.5 + thick) * (1 - .6 * i / pts.length) * grow, a = along + side * 1.15;
+      g.beginPath(); g.moveTo(u - Math.cos(along) * 3, v - Math.sin(along) * 3);
+      g.quadraticCurveTo(u + Math.cos(a) * long * .6, v + Math.sin(a) * long * .6, u + Math.cos(a - side * .5) * long * 1.3, v + Math.sin(a - side * .5) * long * 1.3);
+      g.lineTo(u + Math.cos(along) * 3, v + Math.sin(along) * 3); g.closePath();
+      g.fillStyle = "#140b08"; g.fill(); g.lineWidth = 1.2; g.strokeStyle = "#9a8470"; g.stroke();
+    }
+  }
+
+  // Tapers toward the growing tip. Outline, bark, ridge and glowing sap are separate passes so segments don't band.
+  function vine(it) {
+    const { x, y, turn, thick, pts } = it, live = pts.filter((p) => p[2] <= grown);
+    if (live.length < 2) return;
+    g.save(); g.translate(x, y); g.rotate(turn); g.lineCap = "round";
+    thorns(it, live);
+    const passes = [[3.5, 1, 0, "#030101"], [0, 1, 0, "#21140f"], [0, .28, -.22, "#5b4638"]];
+    if (thick >= 6) passes.push([0, .24, .14, "#e0121c", "#ff0014"]);   // blood-red sap in the thickest vines
+    for (const [extra, scale, shift, ink, glow] of passes) {
+      g.shadowColor = glow || "transparent"; g.shadowBlur = glow ? 16 : 0;
+      for (let i = 1; i < live.length; i++) {
+        if (glow && Math.sin(i / 3.5 + thick) < .25) continue;   // broken into cracks
+        const [au, av] = live[i - 1], [bu, bv, born] = live[i];
+        const wide = thick * (1 - .7 * i / pts.length) * Math.min(1, .25 + (grown - born) * 4);
+        g.beginPath(); g.moveTo(au, av + wide * shift); g.lineTo(bu, bv + wide * shift);
+        g.lineWidth = wide * scale + extra; g.strokeStyle = ink; g.stroke();
+      }
+    }
+    g.restore();
+  }
+
+  function draw() {
+    const w = canvas.width, h = canvas.height;
+    g.clearRect(0, 0, w, h);
+    const gloom = g.createRadialGradient(0, 0, .95, 0, 0, 1.42);   // darkness closing in with the vines
+    gloom.addColorStop(0, "#0000"); gloom.addColorStop(1, `rgba(6, 2, 10, ${.85 * grown})`);
+    g.save(); g.translate(w / 2, h / 2); g.scale(w / 2, h / 2); g.fillStyle = gloom; g.fillRect(-1, -1, 2, 2); g.restore();
+    vines.forEach(vine);
+  }
+
+  function step(now) {
+    const by = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : Math.max(0, now - last) / GROW_MS;
+    last = now; grown = goal ? Math.min(1, grown + by) : Math.max(0, grown - by * 2);
+    draw(); canvas.hidden = !grown;
+    frame = grown === goal ? 0 : requestAnimationFrame(step);
+  }
+  function aim(on) {
+    goal = on ? 1 : 0;
+    if (frame || grown === goal) return;
+    if (!grown) { build(); canvas.hidden = false; }
+    last = performance.now(); frame = requestAnimationFrame(step);
+  }
+
+  addEventListener("resize", () => { if (!canvas.hidden) { build(); draw(); } });
+  addEventListener("vtt-me-changed", () => {
+    off?.(); off = null; aim(false);
+    const id = myPc()?.id;
+    if (id) off = watchAt(`characters/pcs/${id}`, (pc) => aim(barkActive(pc)));
+  });
+}
