@@ -1119,6 +1119,18 @@ function pixelMini(look) {
   m.customProgramCacheKey = () => "geez-pixel-mini";
   return m;
 }
+// Necrotic energy circling a token: a dark band, a green rim and wisps that orbit and bob.
+function necroRing(faint) {
+  const ring = new THREE.Group(), glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: faint ? opacity * 0.4 : opacity, depthWrite: false });
+  const band = (r, tube, color, opacity) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, 32).rotateX(Math.PI / 2), glow(color, opacity)); m.position.y = 0.07; ring.add(m); };
+  band(0.5, 0.05, 0x06140c, 0.85); band(0.5, 0.018, 0x3dff7a, 0.95); band(0.58, 0.008, 0x1fa84e, 0.7);
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2, wisp = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.2 + (i % 3) * 0.08, 5), glow(i % 3 ? 0x3dff7a : 0xbfffd2, 0.75));
+    wisp.position.set(Math.cos(a) * 0.5, 0.18 + (i % 3) * 0.04, Math.sin(a) * 0.5); ring.add(wisp);
+  }
+  ring.traverse((o) => { o.raycast = () => {}; });
+  return ring;
+}
 function buildToken(id, t, i) {
   const entry = { group: new THREE.Group(), picture: null, disc: null, tags: [], drag: null, base: 0 };
   tokens.set(id, entry);
@@ -1130,6 +1142,7 @@ function buildToken(id, t, i) {
   const flat = (map, w, h) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: faint ? 0.45 : 1, depthTest: !!fp || !here(t), depthWrite: false, fog: false })); s.scale.set(w, h, 1); s.renderOrder = 11; g.add(s); return s; };
   entry.picture = flat(art, 0.82, 0.82);
   g.add(base, entry.disc);
+  if (S.necro?.[S.tokPc?.[id]]) g.add(entry.necro = necroRing(faint));
   const figure = t.mini || (texels() && !t.img ? standIn(id, t.guard || (t.hp != null && !t.pc)) : null);
   if (figure) try { // an optional Blockfolk figure stands on the base instead of the floating picture
     const body = { vertexColors: true, side: THREE.DoubleSide, ...ghost };
@@ -1169,7 +1182,7 @@ function syncTokens() {
     if (!here(t) && !S.isGM) return; // other floors: only the GM sees who is there
     if (!S.isGM && !own && (!seenByRules(t) || (S.map.exploredEnabled !== false && !isCurrentlyVisible(t.x, t.y)))) return;
     seen.add(id);
-    const sig = JSON.stringify([themeId(S.theme), t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.rot]);
+    const sig = JSON.stringify([themeId(S.theme), t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.rot, !!S.necro?.[S.tokPc?.[id]]]);
     let e = tokens.get(id);
     if (!e || e.sig !== sig) { const old = e?.group.position.clone(); if (e) { tokenRoot.remove(e.group); disposeTree(e.group); } e = buildToken(id, t, i); e.sig = sig; if (old) e.group.position.copy(old); dirty = true; }
     const base = (lvOf(t) - nowLv()) * floorGap();
@@ -1484,6 +1497,7 @@ function loop(now) {
     } else if (pos.y !== e.base) { pos.y = e.base; moving = true; }
     e.group.visible = !(fp?.id === id);
     if (e.mini && moveMini(id, e, t, now)) moving = true;
+    if (e.necro && Q.flicker && !calm.matches) { e.necro.rotation.y = now / 900; e.necro.children.forEach((w, i) => { if (i > 2) w.scale.y = 0.8 + 0.35 * Math.sin(now / 170 + i * 2); }); hovering = true; }
     if (e.hover) { const floats = Q.flicker && e.posed !== "sit" && e.posed !== "sleep"; e.hover(floats ? now / 1000 : 0); hovering ||= floats; }
   }
   if (fp) { const t = S.tokens[fp.id]; if (!t) setFirstPerson(null); else { camera.position.lerp(new THREE.Vector3(t.x / U, 0.85, t.y / U), 0.35); camera.rotation.set(fp.pitch, fp.yaw, 0, "YXZ"); moving = true; } }

@@ -1,6 +1,7 @@
 // GM attack flow: token right-click > Attack > weapon / cantrip / spell > ghost on the map > click a cell or token > roll.
 // Reads the attacker's weapons and spells from their sheet (characters/npcs|pcs/<id>), rolls through the shared dice tray.
 import { readAt } from "../store.js";
+import { swapSpells } from "./spellswap.js";
 import { S, cellOf, tokenName as nameOf } from "./state.js";
 import { rollDice } from "./dice.js";
 import { el } from "./draw.js";
@@ -46,15 +47,16 @@ export async function attackOptions(token, pcId) {
     out.push({ group: "Weapons", label: a.name || "Attack", name: a.name || "Attack", bonus: bonusOf(a.to_hit ?? a.attack_bonus), dmg: a.damage || a.damage_dice || "", dmgType: a.damage_type || "", range: melee ? 1 : feetToCells(a.range), roll: true });
   }
   const sp = ch?.spellcasting;
-  if (sp?.spells?.length) {
+  const spells = swapSpells(ch);
+  if (spells.length) {
     const data = await loadSpells(), lvl = Number(ch.level) || 1;
-    for (const s of sp.spells) {
+    for (const s of spells) {
       const d = data[String(s.name).toLowerCase()], level = s.level ?? d?.level ?? 0, cantrip = level === 0 || s.prepared_type === "cantrip";
       const table = d?.damage?.damage_at_slot_level || d?.damage?.damage_at_character_level;
-      let dmg = ""; if (table) { const keys = Object.keys(table).map(Number).sort((x, y) => x - y); dmg = table[String(cantrip ? [...keys].reverse().find((k) => k <= lvl) ?? keys[0] : (keys.includes(level) ? level : keys[0]))] || ""; }
-      const aoe = d?.area_of_effect, save = d?.dc?.dc_type?.name;
-      out.push({ group: cantrip ? "Cantrips" : `Level ${level} spells`, level: cantrip ? 0 : level, label: s.name, name: s.name, dmg, dmgType: d?.damage?.damage_type?.name || "", range: feetToCells(d?.range, 0) || 0, selfRange: /self/i.test(d?.range || ""),
-        bonus: bonusOf(sp.spell_attack_bonus), roll: !!d?.attack_type, save: save ? { abil: save, dc: bonusOf(sp.spell_save_dc), success: d.dc.dc_success } : null,
+      let dmg = s.custom && typeof s.damage === "string" ? s.damage : ""; if (table) { const keys = Object.keys(table).map(Number).sort((x, y) => x - y); dmg = table[String(cantrip ? [...keys].reverse().find((k) => k <= lvl) ?? keys[0] : (keys.includes(level) ? level : keys[0]))] || ""; }
+      const aoe = d?.area_of_effect, save = d?.dc?.dc_type?.name || (s.custom && s.save_stat ? s.save_stat.toUpperCase() : "");
+      out.push({ group: cantrip ? "Cantrips" : `Level ${level} spells`, level: cantrip ? 0 : level, label: s.name, name: s.name, dmg, dmgType: d?.damage?.damage_type?.name || (s.custom && s.damage_type) || "", range: feetToCells(d?.range, 0) || 0, selfRange: /self/i.test(d?.range || ""),
+        bonus: bonusOf(sp.spell_attack_bonus), roll: !!(d?.attack_type || s.attack_type), save: save ? { abil: save, dc: bonusOf(sp.spell_save_dc), success: d?.dc?.dc_success || "none" } : null,
         area: aoe ? { type: aoe.type, size: Math.max(1, Math.round(aoe.size / 5)) } : null, spell: true });
     }
   }

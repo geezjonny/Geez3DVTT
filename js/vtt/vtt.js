@@ -66,7 +66,8 @@ import { FACE } from "./stealth-rules.js";
 import { initTable } from "./table.js";
 import { EFFECT_PRESETS, effectsOf, effectRemaining, makeEffect, damageAdjustment, editHp } from "./effects.js";
 import { initExplored } from "./explored-vtt.js";
-import { initBark, initBloodthirst } from "./bark.js";
+import { initBark, initBloodthirst, initDeathFlame, abilityActive } from "./bark.js";
+import { autoActivate } from "./autoability.js";
 import { visibleToPlayer } from "./visibility.js";
 
 S.refreshLighting = () => drawObjects();
@@ -131,8 +132,8 @@ watch("objects", (v) => {
   drawWalls(); drawObjects(); renderPanel(); afterChange(); document.dispatchEvent(new Event("vttobjectschanged"));
 });
 watch("tokens", (v) => { S.tokens = v || {}; followOwnFloor(); drawTokens(); drawTray(); afterChange(); document.dispatchEvent(new Event("tokenschanged")); trackPcs(); });
-// Live HP: every PC token follows its sheet (characters/pcs/<id>/combat) and redraws when it changes.
-S.pcLive = {}; S.tokPc = {};
+// Live HP and auras: every PC token follows its sheet (characters/pcs/<id>) and redraws when it changes.
+S.pcLive = {}; S.tokPc = {}; S.necro = {};
 const pcWatched = new Set();
 let pcTrackBusy = false;
 async function trackPcs() {
@@ -142,9 +143,15 @@ async function trackPcs() {
       if (!isPcToken(t) || S.tokPc[tid]) continue;
       const pcId = await pcIdFor(t); if (!pcId) continue;
       S.tokPc[tid] = pcId;
-      if (!pcWatched.has(pcId)) { pcWatched.add(pcId); watchAt(`characters/pcs/${pcId}/combat`, (c) => { S.pcLive[pcId] = c || null; drawTokens(); liveMenu(pcId); }); }
+      if (!pcWatched.has(pcId)) { pcWatched.add(pcId); watchAt(`characters/pcs/${pcId}`, (pc) => { S.pcLive[pcId] = pc?.combat || null; S.necro[pcId] = abilityActive(pc, /queen of the dead/i); drawTokens(); liveMenu(pcId); if (S.isGM && autoActivate(pc)) autoAbility(pcId); }); }
     }
   } finally { pcTrackBusy = false; }
+}
+// Only the GM client does this (players may not write effects), for characters with a token on the table.
+async function autoAbility(pcId) {
+  try {
+    await txnAt(`characters/pcs/${pcId}`, autoActivate);
+  } catch (err) { console.warn("Automatic ability not saved", err); }
 }
 function liveMenu(pcId) {
   const live = S.pcLive[pcId];
@@ -774,7 +781,7 @@ const setMe = (v) => { me = v; try { localStorage.setItem("vtt-me", JSON.stringi
 // Start in 3D, walking enabled. Players choose who they are; a link may name the character instead: ?char=<id>.
 const want = new URLSearchParams(location.search).get("char");
 const ask = () => initJoin({ loadPcs, setMe, getMe: () => me });
-if (!S.isGM) { initBark(() => me); initBloodthirst(() => me); if (want) S.choosing = true; else ask(); }
+if (!S.isGM) { initBark(() => me); initBloodthirst(() => me); initDeathFlame(() => me); if (want) S.choosing = true; else ask(); }
 initWalk({ myToken: () => (S.isGM ? null : myTokenId()) });
 // The table's theme (one choice for everyone, kept apart from scenes) decides 2D or 3D, the art and the window colours.
 let started = false, themePick = null;

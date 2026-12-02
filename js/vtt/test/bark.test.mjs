@@ -15,4 +15,5 @@ test("bark shows only while a bark ability is running", () => {
   assert.equal(barkActive({ effects: { x: { label: "Bark Arm" } } }), false);
   assert.equal(barkActive(null), false);
   assert.equal(abilityActive(pc(60, "Bloodthirst"), /bloodthirst/i), true);
+  assert.equal(abilityActive(pc(-1, "Queen of the Dead"), /queen of the dead/i), true);
 });

@@ -128,6 +128,7 @@ export function drawTokens() {
     if (S.turn === id) el("circle", { r: 24, class: "turn-ring" }, b);   // whose turn it is (initiative)
     if (t.torch) el("circle", { r: TORCH_CELLS * 40 / size, fill: glowFor("#ffb347"), "pointer-events": "none" }, b);   // held torch glow
     conditionsOf(t).forEach((c, k) => el("circle", { r: 21 + k * 4, fill: "none", stroke: CONDITIONS[c][1], "stroke-width": 3, class: "cond-ring", "pointer-events": "none" }, b).appendChild(document.createElementNS("http://www.w3.org/2000/svg", "title")).textContent = CONDITIONS[c][0]);
+    if (S.necro?.[S.tokPc?.[id]]) for (const [r, stroke, width, dash] of [[22, "#04140a", 7, "none"], [22, "#3dff7a", 3, "9 5"], [26, "#1fa84e", 1.5, "3 7"]]) el("circle", { r, fill: "none", stroke, "stroke-width": width, "stroke-dasharray": dash, "pointer-events": "none" }, b);   // necrotic energy
     el("circle", { r: 17, fill: t.color || (t.hp != null ? "#5a2a24" : COLORS[i % COLORS.length]), class: "stamp" }, b);
     if (t.img) el("image", { href: t.img, transform: `rotate(${t.rot || 0})`, x: -17, y: -17, width: 34, height: 34, preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#tokclip)", "pointer-events": "none" }, b);
     else { el("circle", { r: 12.5, class: "stamp-ring" }, b); el("text", { y: 1 }, b).textContent = (t.label || id).slice(0, 2); }

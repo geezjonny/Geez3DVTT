@@ -1,5 +1,6 @@
 // Ability auras around the edges of a player's table while their sheet has the ability active:
-// thorned vines for a bark ability (Bark Arm, Barkskin), black and red cracks for Bloodthirst.
+// thorned vines for a bark ability (Bark Arm, Barkskin), black and red cracks for Bloodthirst,
+// green flame for Queen of the Dead.
 import { watchAt } from "../store.js";
 
 export function abilityActive(pc, name) {
@@ -10,22 +11,24 @@ export function abilityActive(pc, name) {
 }
 
 const GROW_MS = 4500;
-function aura(myPc, domId, name, build, draw) {
+function aura(myPc, domId, name, build, draw, flicker = false) {
   const canvas = document.createElement("canvas"), g = canvas.getContext("2d");
   canvas.id = domId; canvas.setAttribute("aria-hidden", "true");
   // under the floating windows (z 7) and never in the way of a click
   canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none";
   canvas.hidden = true; document.body.append(canvas);
 
-  let off = null, goal = 0, grown = 0, frame = 0, last = 0;
+  let off = null, goal = 0, grown = 0, frame = 0, last = 0, painted = 0;
   const size = () => { canvas.width = innerWidth; canvas.height = innerHeight; build(canvas.width, canvas.height); };
-  const paint = () => { g.clearRect(0, 0, canvas.width, canvas.height); draw(g, canvas.width, canvas.height, grown); };
+  const paint = (now = 0) => { painted = now; g.clearRect(0, 0, canvas.width, canvas.height); draw(g, canvas.width, canvas.height, grown, now / 1000); };
 
   function step(now) {
-    const by = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : Math.max(0, now - last) / GROW_MS;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches, by = still ? 1 : Math.max(0, now - last) / GROW_MS;
     last = now; grown = goal ? Math.min(1, grown + by) : Math.max(0, grown - by * 2);
-    paint(); canvas.hidden = !grown;
-    frame = grown === goal ? 0 : requestAnimationFrame(step);
+    const moving = flicker && goal && !still;
+    if (grown !== goal || !moving || now - painted > 45) paint(now);   // a burning aura idles near 20 fps for weak PCs
+    canvas.hidden = !grown;
+    frame = grown === goal && !moving ? 0 : requestAnimationFrame(step);
   }
   function aim(on) {
     goal = on ? 1 : 0;
@@ -162,4 +165,32 @@ export function initBloodthirst(myPc) {
   }
 
   aura(myPc, "bloodthirst", /bloodthirst/i, build, draw);
+}
+
+// Ashara: tongues of green fire licking in from every edge, redrawn as long as it burns.
+export function initDeathFlame(myPc) {
+  function draw(g, w, h, grown, t) {
+    gloom(g, w, h, .5 * grown);
+    const deep = Math.min(w, h) * .09 * grown;
+    g.save(); g.globalCompositeOperation = "lighter";
+    for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]]) {
+      g.save(); g.translate(x, y); g.rotate(turn);
+      for (const [tall, wide, step, speed, root, tip] of [[1.15, 40, 27, 2.1, "#0b7a2ccc", "#02301000"], [.72, 26, 21, 3.4, "#23e05a99", "#0a6a2400"], [.36, 18, 19, 5, "#d8ffb099", "#4dff7a00"]]) {
+        const fire = g.createLinearGradient(0, 0, 0, deep * tall * 1.2);
+        fire.addColorStop(0, root); fire.addColorStop(1, tip); g.fillStyle = fire;
+        g.beginPath();
+        for (let at = 0, i = 0; at <= len + step; at += step, i++) {
+          const flick = Math.max(.15, .7 + .45 * Math.sin(i * .9 - t * speed) * Math.sin(i * 2.7 + t * speed * .6) + .35 * Math.sin(i * 4.3 + t * speed * 1.4)), sway = (Math.sin(i * 1.7 + t * speed) + .6) * wide * .55, high = deep * tall * flick;
+          g.moveTo(at - wide / 2, -2);
+          g.bezierCurveTo(at - wide * .45, high * .45, at + sway * 1.4, high * .55, at + sway, high);
+          g.bezierCurveTo(at + sway * .2, high * .55, at + wide * .45, high * .4, at + wide / 2, -2);
+        }
+        g.fill();
+      }
+      g.restore();
+    }
+    g.restore();
+  }
+
+  aura(myPc, "deathflame", /queen of the dead/i, () => {}, draw, true);
 }
