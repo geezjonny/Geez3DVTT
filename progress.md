@@ -2,6 +2,22 @@
 
 ## 2026-12-02
 
+### Done (latest: ability auras, character sheets moved here, table themes and scenery on the sheets)
+- Player table screen effects (`js/vtt/bark.js`) while an ability is active on the sheet: thorned vines (any "bark"
+  ability, Lark's Bark Arm), black and red cracks (Bloodthirst), green flame (Queen of the Dead, also a ring on the token).
+- Sheet data added (live): Seris feat Bloodthirst, Ashara feat Queen of the Dead with a spell swap (7 healing spells
+  crossed out, 7 necromancy spells added, only while on). Both once a day, automatic at 30% HP (`auto_hp_percent`,
+  `js/vtt/autoability.js`; needs the GM page open and the token on the table).
+- `sheet.html`, `companion.html`, `gm-companion.html`, `creator.html` moved from GeezSheets to `sheets/`; the old
+  GeezSheets pages forward here. They follow the table theme (`sheets/js/table-theme.js`); companion and party sheet have
+  a code-drawn mountain, river and dragon backdrop, pixelated in the pixel themes (`sheets/js/scenery.js`).
+- Tests: `node --test "js/vtt/test/*"` and `"js/puzzle/test/*"` (169), `"sheets/js/test/*.test.mjs"` and
+  `"sheets/js/test/geez/*.test.mjs"` (74). Looked at in Chrome from a local copy with live data.
+- Not tried: auras and the auto trigger on the live table, token ring, crossed-out spells on screen, saving and rolling
+  from the moved pages, creator, phones, a weak PC.
+- Left: fold the creator into `blockfolk.html`/`blockcreature.html`; remove unused page code left in GeezSheets;
+  `levelup` and `recipes` tests stayed in GeezSheets (they need a backup of player data).
+
 ### Done (latest: table themes, shipped to main)
 - **Theme** dropdown in VTT Controls (GM): 3D Dark, 2D Dark, 3D Pixel, 2D Pixel (`js/vtt/themes.js`). Saved at `theme`
   beside the map, so scenes keep it and players follow. 2D is locked to the flat map; the 3D scene is closed.

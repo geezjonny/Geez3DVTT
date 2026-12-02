@@ -1,13 +1,13 @@
 // GM attack flow: token right-click > Attack > weapon / cantrip / spell > ghost on the map > click a cell or token > roll.
 // Reads the attacker's weapons and spells from their sheet (characters/npcs|pcs/<id>), rolls through the shared dice tray.
 import { readAt } from "../store.js";
-import { swapSpells } from "./spellswap.js";
+import { swappedSpells } from "../../sheets/js/geez/spell-swap.js";
 import { S, cellOf, tokenName as nameOf } from "./state.js";
 import { rollDice } from "./dice.js";
 import { el } from "./draw.js";
 import { effectBonuses } from "./effects.js";
 
-const SPELLS_URL = "https://geezjonny.github.io/GeezSheets/data/spells.json";
+const SPELLS_URL = "sheets/data/spells.json";
 const map = () => document.querySelector("#map");
 let spellData = null, ghost = null, card = null, active = null;   // active = { id, opt, cleanup }
 const sheetCache = {};
@@ -47,7 +47,7 @@ export async function attackOptions(token, pcId) {
     out.push({ group: "Weapons", label: a.name || "Attack", name: a.name || "Attack", bonus: bonusOf(a.to_hit ?? a.attack_bonus), dmg: a.damage || a.damage_dice || "", dmgType: a.damage_type || "", range: melee ? 1 : feetToCells(a.range), roll: true });
   }
   const sp = ch?.spellcasting;
-  const spells = swapSpells(ch);
+  const spells = Object.values(swappedSpells(ch) || {}).filter((s) => s && !s.disabled_by);
   if (spells.length) {
     const data = await loadSpells(), lvl = Number(ch.level) || 1;
     for (const s of spells) {

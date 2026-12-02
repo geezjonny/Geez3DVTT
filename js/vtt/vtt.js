@@ -277,7 +277,7 @@ let tokMenu = null;
 const closeTokMenu = () => { tokMenu?.remove(); tokMenu = null; };
 document.addEventListener("pointerdown", (e) => { if (tokMenu && !tokMenu.contains(e.target)) closeTokMenu(); }, true);   // capture: map panning stops the event before it bubbles
 document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; closeTokMenu(); if (S.pick?.zone === "link") { S.pick = null; map.classList.remove("picking"); } endPatrol(); });
-const SHEET_URL = "https://geezjonny.github.io/GeezSheets/companion.html";   // GeezSheets (sheet.html?char=<pc id>); change if hosted elsewhere
+const SHEET_URL = "sheets/companion.html";   // sheet.html?char=<pc id> also works
 let pcs = null;   // player characters from the main app (read only): [{ id, name }]
 function loadPcs() {   // the pending read is shared; a failed or empty read is not kept, so the next call reads again
   return pcs ||= readAt("characters/pcs")

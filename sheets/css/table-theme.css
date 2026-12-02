@@ -1,0 +1,37 @@
+/* The table's window colours (body[data-skin] in ../js/vtt/vtt.css), mapped onto each page's variable names:
+   companion.css, gm-companion.html and sheet.html with ink-ui.css. */
+html[data-skin] {
+  color-scheme: dark;
+  --bg: #0d0a08; --panel: #15100d; --panel2: #2b2018; --raised: #2b2018; --field: #0d0a08;
+  --line: #cfa75c66; --border: #cfa75c88; --gold: #ffd36b; --gold-dim: #cfa75c; --text: #fff6e2; --dim: #e3d2ae;
+  --page: #0d0a08; --cream: #15100d; --ink: #fff6e2; --ink-dim: #e3d2ae; --ink-faint: #c4b190; --paper: #2b2018; --edge: #cfa75c;
+  --blood: #ff8a7a; --red: #ff8a7a; --sage: #a8d89a; --green: #8fd08a; --magic: #b79ae0; --magic2: #cdb4f0; --weapon: #e8a46a; --weapon2: #f5bd8c;
+  --ink-crumple: none;
+}
+html[data-skin="dark"] { --serif: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; --font: var(--serif); --head: var(--serif); --fell: var(--serif); --body: var(--serif); }
+html[data-skin="pixel"] { --serif: "Cascadia Mono", Consolas, "Courier New", monospace; --font: var(--serif); --head: var(--serif); --fell: var(--serif); --body: var(--serif); --mono: var(--serif); }
+html[data-skin], html[data-skin] body { background: var(--bg); color: var(--text); font-family: var(--font); }
+html[data-skin] body::before, html[data-skin] body::after { display: none; }
+html[data-skin] :is(input, select, textarea) { background-color: var(--field); color: var(--text); border-color: var(--border); }
+html[data-skin] button { color: var(--text); }
+html[data-skin] :is(.card, .char-card, dialog) { background: var(--panel); color: var(--text); }
+html[data-skin] :is(.top, .tablist, .header, nav) { background: var(--panel); border-color: var(--border); }
+html[data-skin="dark"] :is(.card, .char-card, dialog) { border: 3px double var(--gold-dim); }
+html[data-skin="pixel"] *, html[data-skin="pixel"] *::before, html[data-skin="pixel"] *::after { border-radius: 0 !important; }
+html[data-skin="pixel"] :is(.card, .char-card, dialog) { border: 3px solid var(--gold-dim); outline: 3px solid #000; box-shadow: 6px 6px 0 3px #0009; }
+html[data-skin="pixel"] :is(button, select) { border: 2px solid var(--gold-dim); box-shadow: inset -2px -2px 0 #0007, inset 2px 2px 0 #fff2; }
+html[data-skin="pixel"] img { image-rendering: pixelated; }
+
+/* ink-ui.css paints these as cream paper */
+html[data-skin] :is(.hp-bar-wrap, .hp-delta, .field input, .field textarea, .inv-add input, .stat-cell, .ab-box, .spell-item, .feat-item, .weapon-item, .inv-item, .ability-charge, .give-target, .geez-vtt-controls, .geez-vtt-controls input:not([type=checkbox]), .geez-vtt-controls select, .geez-token-elevation) {
+  background: var(--field); color: var(--text); border-color: var(--border);
+}
+html[data-skin] .card-header::after, html[data-skin] #cardPop::after { display: none; }
+html[data-skin] :is(.btn:hover, .inv-qbtn:hover) { background: var(--panel2); }
+html[data-skin] .geez-vtt-controls b { color: var(--gold); }
+html[data-skin="dark"] .ab-box { border: 3px double var(--gold-dim); }
+html[data-skin] input[aria-label="Concentration spell"] { background: var(--field) !important; color: var(--text) !important; border: 1px solid var(--border); }
+/* the little "?" help buttons stay little */
+html[data-skin="pixel"] button[data-help] { border: 0; box-shadow: none; }
+/* scenery.js sits behind the page, so the body must not paint over it */
+html[data-skin].scenic body { background: transparent; }
