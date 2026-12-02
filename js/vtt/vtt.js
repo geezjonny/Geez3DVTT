@@ -66,7 +66,7 @@ import { FACE } from "./stealth-rules.js";
 import { initTable } from "./table.js";
 import { EFFECT_PRESETS, effectsOf, effectRemaining, makeEffect, damageAdjustment, editHp } from "./effects.js";
 import { initExplored } from "./explored-vtt.js";
-import { initBark } from "./bark.js";
+import { initBark, initBloodthirst } from "./bark.js";
 import { visibleToPlayer } from "./visibility.js";
 
 S.refreshLighting = () => drawObjects();
@@ -774,7 +774,7 @@ const setMe = (v) => { me = v; try { localStorage.setItem("vtt-me", JSON.stringi
 // Start in 3D, walking enabled. Players choose who they are; a link may name the character instead: ?char=<id>.
 const want = new URLSearchParams(location.search).get("char");
 const ask = () => initJoin({ loadPcs, setMe, getMe: () => me });
-if (!S.isGM) { initBark(() => me); if (want) S.choosing = true; else ask(); }
+if (!S.isGM) { initBark(() => me); initBloodthirst(() => me); if (want) S.choosing = true; else ask(); }
 initWalk({ myToken: () => (S.isGM ? null : myTokenId()) });
 // The table's theme (one choice for everyone, kept apart from scenes) decides 2D or 3D, the art and the window colours.
 let started = false, themePick = null;

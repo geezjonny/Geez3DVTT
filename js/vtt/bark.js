@@ -1,26 +1,59 @@
-// Bark vines grow in around the edges of a player's table while their sheet has a bark ability (Bark Arm, Barkskin) active.
+// Ability auras around the edges of a player's table while their sheet has the ability active:
+// thorned vines for a bark ability (Bark Arm, Barkskin), black and red cracks for Bloodthirst.
 import { watchAt } from "../store.js";
 
-export function barkActive(pc) {
+export function abilityActive(pc, name) {
   return Object.entries(pc?.activeEffects || {}).some(([id, a]) => {
     const [group, key] = id.split(":"), left = a?.remainingMinutes;
-    return (left === -1 || left > 0) && /bark/i.test(pc[group]?.[key]?.label || "");
+    return (left === -1 || left > 0) && name.test(pc[group]?.[key]?.label || "");
   });
 }
 
 const GROW_MS = 4500;
-export function initBark(myPc) {
+function aura(myPc, domId, name, build, draw) {
   const canvas = document.createElement("canvas"), g = canvas.getContext("2d");
-  canvas.id = "bark"; canvas.setAttribute("aria-hidden", "true");
+  canvas.id = domId; canvas.setAttribute("aria-hidden", "true");
   // under the floating windows (z 7) and never in the way of a click
   canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none";
   canvas.hidden = true; document.body.append(canvas);
 
-  let off = null, goal = 0, grown = 0, frame = 0, last = 0, vines = [];
+  let off = null, goal = 0, grown = 0, frame = 0, last = 0;
+  const size = () => { canvas.width = innerWidth; canvas.height = innerHeight; build(canvas.width, canvas.height); };
+  const paint = () => { g.clearRect(0, 0, canvas.width, canvas.height); draw(g, canvas.width, canvas.height, grown); };
+
+  function step(now) {
+    const by = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : Math.max(0, now - last) / GROW_MS;
+    last = now; grown = goal ? Math.min(1, grown + by) : Math.max(0, grown - by * 2);
+    paint(); canvas.hidden = !grown;
+    frame = grown === goal ? 0 : requestAnimationFrame(step);
+  }
+  function aim(on) {
+    goal = on ? 1 : 0;
+    if (frame || grown === goal) return;
+    if (!grown) { size(); canvas.hidden = false; }
+    last = performance.now(); frame = requestAnimationFrame(step);
+  }
+
+  addEventListener("resize", () => { if (!canvas.hidden) { size(); paint(); } });
+  addEventListener("vtt-me-changed", () => {
+    off?.(); off = null; aim(false);
+    const id = myPc()?.id;
+    if (id) off = watchAt(`characters/pcs/${id}`, (pc) => aim(abilityActive(pc, name)));
+  });
+}
+
+// Darkens the corners, reaching a little way along the edges.
+function gloom(g, w, h, alpha) {
+  const shade = g.createRadialGradient(0, 0, .95, 0, 0, 1.42);
+  shade.addColorStop(0, "#0000"); shade.addColorStop(1, `rgba(6, 2, 10, ${alpha})`);
+  g.save(); g.translate(w / 2, h / 2); g.scale(w / 2, h / 2); g.fillStyle = shade; g.fillRect(-1, -1, 2, 2); g.restore();
+}
+
+export function initBark(myPc) {
+  let vines = [];
 
   // Woody vines creep from both ends of every edge, throwing curled tendrils inward as they go.
-  function build() {
-    const w = canvas.width = innerWidth, h = canvas.height = innerHeight;
+  function build(w, h) {
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     vines = [];
     for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]])
@@ -44,7 +77,7 @@ export function initBark(myPc) {
   }
 
   // Hooked thorns on alternating sides, drawn under the stem so their roots are hidden.
-  function thorns({ thick, pts }, live) {
+  function thorns(g, { thick, pts }, live, grown) {
     for (let i = 2; i < live.length - 1; i += 3) {
       const [u, v, born] = live[i], [pu, pv] = live[i - 1], along = Math.atan2(v - pv, u - pu), side = i % 2 ? 1 : -1;
       const grow = Math.min(1, (grown - born) * 6), long = (4.5 + thick) * (1 - .6 * i / pts.length) * grow, a = along + side * 1.15;
@@ -56,11 +89,11 @@ export function initBark(myPc) {
   }
 
   // Tapers toward the growing tip. Outline, bark, ridge and glowing sap are separate passes so segments don't band.
-  function vine(it) {
+  function vine(g, it, grown) {
     const { x, y, turn, thick, pts } = it, live = pts.filter((p) => p[2] <= grown);
     if (live.length < 2) return;
     g.save(); g.translate(x, y); g.rotate(turn); g.lineCap = "round";
-    thorns(it, live);
+    thorns(g, it, live, grown);
     const passes = [[3.5, 1, 0, "#030101"], [0, 1, 0, "#21140f"], [0, .28, -.22, "#5b4638"]];
     if (thick >= 6) passes.push([0, .24, .14, "#e0121c", "#ff0014"]);   // blood-red sap in the thickest vines
     for (const [extra, scale, shift, ink, glow] of passes) {
@@ -76,32 +109,57 @@ export function initBark(myPc) {
     g.restore();
   }
 
-  function draw() {
-    const w = canvas.width, h = canvas.height;
-    g.clearRect(0, 0, w, h);
-    const gloom = g.createRadialGradient(0, 0, .95, 0, 0, 1.42);   // darkness closing in with the vines
-    gloom.addColorStop(0, "#0000"); gloom.addColorStop(1, `rgba(6, 2, 10, ${.85 * grown})`);
-    g.save(); g.translate(w / 2, h / 2); g.scale(w / 2, h / 2); g.fillStyle = gloom; g.fillRect(-1, -1, 2, 2); g.restore();
-    vines.forEach(vine);
+  function draw(g, w, h, grown) {
+    gloom(g, w, h, .85 * grown);   // darkness closing in with the vines
+    vines.forEach((v) => vine(g, v, grown));
   }
 
-  function step(now) {
-    const by = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : Math.max(0, now - last) / GROW_MS;
-    last = now; grown = goal ? Math.min(1, grown + by) : Math.max(0, grown - by * 2);
-    draw(); canvas.hidden = !grown;
-    frame = grown === goal ? 0 : requestAnimationFrame(step);
-  }
-  function aim(on) {
-    goal = on ? 1 : 0;
-    if (frame || grown === goal) return;
-    if (!grown) { build(); canvas.hidden = false; }
-    last = performance.now(); frame = requestAnimationFrame(step);
+  aura(myPc, "bark", /bark/i, build, draw);
+}
+
+// Seris: jagged cracks split inward from the edges, black with a blood-red light inside.
+export function initBloodthirst(myPc) {
+  let cracks = [];
+
+  function build(w, h) {
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    cracks = [];
+    // Straight runs with sharp kinks, forking as they go; each point remembers when the split reaches it.
+    function split(x, y, heading, length, thick, born, forks) {
+      const pts = [[x, y, born]];
+      for (let d = 0; d < length;) {
+        const run = 5 + rnd() * 9, a = heading + (rnd() - .5) * 1.5;
+        d += run; x += Math.cos(a) * run; y += Math.sin(a) * run;
+        const at = born + d / length * .4;
+        pts.push([x, y, at]);
+        if (forks && d < length * .8 && rnd() < .16) split(x, y, heading + (rnd() < .5 ? -1 : 1) * (.6 + rnd() * .6), (length - d) * .7, thick * .6, at, forks - 1);
+      }
+      cracks.push({ thick, pts });
+    }
+    const deep = Math.min(w, h) * .077;
+    for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]])
+      for (let at = rnd() * 40; at < len; at += 55 + rnd() * 75) {
+        const corner = Math.abs(at / len - .5) * 2, sx = x + Math.cos(turn) * at, sy = y + Math.sin(turn) * at;
+        // mostly slanting along the edge, so they stay shallow
+        split(sx, sy, turn + (rnd() < .5 ? .5 : Math.PI - .5) + (rnd() - .5) * .6, deep * (.5 + corner * .9 + rnd() * .7), 5 + corner * 4 + rnd() * 2, (1 - corner) * .3 + rnd() * .1, 2);
+      }
   }
 
-  addEventListener("resize", () => { if (!canvas.hidden) { build(); draw(); } });
-  addEventListener("vtt-me-changed", () => {
-    off?.(); off = null; aim(false);
-    const id = myPc()?.id;
-    if (id) off = watchAt(`characters/pcs/${id}`, (pc) => aim(barkActive(pc)));
-  });
+  function draw(g, w, h, grown) {
+    gloom(g, w, h, .45 * grown);
+    g.save(); g.lineCap = "round";
+    // all the black first, then all the light, so crossings stay one open fissure
+    for (const [extra, scale, ink, glow] of [[3, 1.6, "#050002", "#3a0004"], [0, .42, "#9c0610", "#c4000c"]]) {
+      g.shadowColor = glow || "transparent"; g.shadowBlur = glow ? 7 : 0; g.strokeStyle = ink;
+      for (const { thick, pts } of cracks)
+        for (let i = 1; i < pts.length && pts[i - 1][2] < grown; i++) {
+          const [ax, ay, from] = pts[i - 1], [bx, by, to] = pts[i], k = Math.min(1, (grown - from) / (to - from));
+          g.lineWidth = thick * (1 - .85 * i / pts.length) * scale + extra;
+          g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + (bx - ax) * k, ay + (by - ay) * k); g.stroke();
+        }
+    }
+    g.restore();
+  }
+
+  aura(myPc, "bloodthirst", /bloodthirst/i, build, draw);
 }
