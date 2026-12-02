@@ -1,6 +1,6 @@
 // Ability auras around the edges of a player's table while their sheet has the ability active:
 // thorned vines for a bark ability (Bark Arm, Barkskin), black and red cracks for Bloodthirst,
-// green flame for Queen of the Dead.
+// green flame for Queen of the Dead, crystal growth for Crystal Cannon, curling white wind for Wind Form.
 import { watchAt } from "../store.js";
 
 export function abilityActive(pc, name) {
@@ -52,32 +52,34 @@ function gloom(g, w, h, alpha) {
   g.save(); g.translate(w / 2, h / 2); g.scale(w / 2, h / 2); g.fillStyle = shade; g.fillRect(-1, -1, 2, 2); g.restore();
 }
 
+// Woody vines creep from both ends of every edge, throwing curled tendrils inward as they go. coil tightens and lengthens the curls.
+function creepers(w, h, coil = 1) {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const vines = [];
+  for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]])
+    for (const dir of [1, -1])
+      for (const [thick, share] of [[7, .62], [4, .45]]) {
+        const reach = len * share * (.85 + rnd() * .3), phase = rnd() * 6, wave = 45 + rnd() * 30, main = { x, y, turn, thick, pts: [] };
+        vines.push(main);
+        for (let d = 0, next = 30 + rnd() * 40; d <= reach; d += 5) {
+          const u = dir > 0 ? d - 8 : len + 8 - d, v = 4 + Math.sin(d / wave + phase) * 2.5 + Math.sin(d / 13 + phase) * 1.4 + (rnd() - .5) * 1.6, born = d / reach * .8;
+          main.pts.push([u, v, born]);
+          if (d < next) continue;
+          next = d + 45 + rnd() * 60;
+          const twig = { x, y, turn, thick: thick * .45, pts: [[u, v, born]] }, curl = (rnd() < .5 ? -1 : 1) * (.08 + rnd() * .1) * coil, n = Math.round((8 + Math.floor(rnd() * 8)) * coil);
+          for (let k = 1, a = Math.atan2(1, dir * (.4 + rnd())), tu = u, tv = v; k <= n; k++) {
+            a += curl * (.3 + 2 * (k / n) ** 2); tu += Math.cos(a) * 1.8 * coil; tv += Math.sin(a) * 1.8 * coil;
+            twig.pts.push([tu, Math.max(2, tv), born + k / n * .2]);
+          }
+          vines.push(twig);
+        }
+      }
+  return vines;
+}
+
 export function initBark(myPc) {
   let vines = [];
-
-  // Woody vines creep from both ends of every edge, throwing curled tendrils inward as they go.
-  function build(w, h) {
-    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    vines = [];
-    for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]])
-      for (const dir of [1, -1])
-        for (const [thick, share] of [[7, .62], [4, .45]]) {
-          const reach = len * share * (.85 + rnd() * .3), phase = rnd() * 6, wave = 45 + rnd() * 30, main = { x, y, turn, thick, pts: [] };
-          vines.push(main);
-          for (let d = 0, next = 30 + rnd() * 40; d <= reach; d += 5) {
-            const u = dir > 0 ? d - 8 : len + 8 - d, v = 4 + Math.sin(d / wave + phase) * 2.5 + Math.sin(d / 13 + phase) * 1.4 + (rnd() - .5) * 1.6, born = d / reach * .8;
-            main.pts.push([u, v, born]);
-            if (d < next) continue;
-            next = d + 45 + rnd() * 60;
-            const twig = { x, y, turn, thick: thick * .45, pts: [[u, v, born]] }, curl = (rnd() < .5 ? -1 : 1) * (.08 + rnd() * .1), n = 8 + Math.floor(rnd() * 8);
-            for (let k = 1, a = Math.atan2(1, dir * (.4 + rnd())), tu = u, tv = v; k <= n; k++) {
-              a += curl * (.3 + 2 * (k / n) ** 2); tu += Math.cos(a) * 1.8; tv += Math.sin(a) * 1.8;
-              twig.pts.push([tu, Math.max(2, tv), born + k / n * .2]);
-            }
-            vines.push(twig);
-          }
-        }
-  }
+  const build = (w, h) => { vines = creepers(w, h); };
 
   // Hooked thorns on alternating sides, drawn under the stem so their roots are hidden.
   function thorns(g, { thick, pts }, live, grown) {
@@ -193,4 +195,58 @@ export function initDeathFlame(myPc) {
   }
 
   aura(myPc, "deathflame", /queen of the dead/i, () => {}, draw, true);
+}
+
+// Rurik: Lark's creeping growth in crystal, with shards for thorns, an icy glaze and travelling glints.
+export function initCrystal(myPc) {
+  let veins = [];
+
+  function draw(g, w, h, grown, t) {
+    const glaze = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.hypot(w, h) / 2);
+    glaze.addColorStop(0, "#9fe8ff00"); glaze.addColorStop(1, `rgba(120, 190, 255, ${.3 * grown})`);
+    g.fillStyle = glaze; g.fillRect(0, 0, w, h);
+    for (const { x, y, turn, thick, pts } of veins) {
+      g.save(); g.translate(x, y); g.rotate(turn); g.lineJoin = "miter";
+      const live = pts.filter((p) => p[2] <= grown);
+      for (let i = 2; i < live.length - 1; i += 3) {   // faceted shards where Lark has thorns
+        const [u, v, born] = live[i], [pu, pv] = live[i - 1], along = Math.atan2(v - pv, u - pu), side = i % 2 ? 1 : -1;
+        const long = (9 + thick * 2.6) * (1 - .6 * i / pts.length) * Math.min(1, (grown - born) * 6), a = along + side * 1.15, half = 2 + thick * .55;
+        const tu = u + Math.cos(a) * long, tv = v + Math.sin(a) * long, glint = Math.max(0, Math.sin(t * 1.8 - u / 90 + turn)) ** 8;
+        for (const [dir, light] of [[-1, 76], [1, 46]]) {   // a lit and a shaded facet
+          g.beginPath(); g.moveTo(u, v); g.lineTo(u + Math.cos(along) * half * dir + Math.cos(a) * long * .55, v + Math.sin(along) * half * dir + Math.sin(a) * long * .55); g.lineTo(tu, tv); g.closePath();
+          g.fillStyle = `hsla(${190 + (i * 7) % 40}, 85%, ${light + glint * 20}%, .85)`; g.fill();
+          g.strokeStyle = `rgba(235, 252, 255, ${.45 + glint * .55})`; g.lineWidth = .8; g.stroke();
+        }
+      }
+      for (const [scale, ink] of [[1, "#2f6fb8"], [.35, "#d9f8ff"]])
+        for (let i = 1; i < live.length; i++) {
+          g.beginPath(); g.moveTo(live[i - 1][0], live[i - 1][1]); g.lineTo(live[i][0], live[i][1]);
+          g.lineWidth = thick * (1 - .7 * i / pts.length) * scale + .5; g.strokeStyle = ink; g.stroke();
+        }
+      g.restore();
+    }
+  }
+
+  aura(myPc, "crystal", /crystal cannon/i, (w, h) => { veins = creepers(w, h); }, draw, true);
+}
+
+// Liora: Lark's creeping growth as curling white wind.
+export function initWind(myPc) {
+  let strands = [];
+
+  function draw(g, w, h, grown) {
+    g.save(); g.lineCap = "round"; g.shadowColor = "#cfefff"; g.shadowBlur = 8;
+    for (const { x, y, turn, thick, pts } of strands) {
+      g.save(); g.translate(x, y); g.rotate(turn);
+      for (let i = 1; i < pts.length && pts[i][2] <= grown; i++) {
+        const [au, av] = pts[i - 1], [bu, bv] = pts[i], thin = 1 - .75 * i / pts.length;
+        g.beginPath(); g.moveTo(au, av); g.lineTo(bu, bv);
+        g.lineWidth = thick * .7 * thin + .6; g.strokeStyle = `rgba(245, 253, 255, ${.35 + .5 * thin})`; g.stroke();
+      }
+      g.restore();
+    }
+    g.restore();
+  }
+
+  aura(myPc, "wind", /wind form/i, (w, h) => { strands = creepers(w, h, 1.7); }, draw);
 }

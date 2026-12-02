@@ -1,4 +1,4 @@
-import { changeEffects } from './effects-model.js';
+import { changeEffects, suppressedBy } from './effects-model.js';
 import { itemEquipped } from './inventory-model.js';
 
 export function featEntries(pc) {
@@ -7,7 +7,8 @@ export function featEntries(pc) {
     const name = feat?.label || feat?.name;
     // Feats granted by a card only show while that card is equipped.
     const card = feat?.cardKey && Object.hasOwn(pc.inventory || {}, feat.cardKey) ? pc.inventory[feat.cardKey] : null;
-    return name && (!feat.cardKey || card && itemEquipped(pc, card)) ? [{ ...feat, name, id: `${group}:${key}` }] : [];
+    const off = name && suppressedBy(pc, name);
+    return name && (!feat.cardKey || card && itemEquipped(pc, card)) ? [{ ...feat, name: off ? `${name} (lost: ${off})` : name, id: `${group}:${key}` }] : [];
   }));
 }
 

@@ -1,5 +1,5 @@
 import { characterStats } from './equipment-modifiers.js';
-import { applyModifiers } from './effects-model.js';
+import { applyModifiers, boostedDamage } from './effects-model.js';
 import { equippedName } from './inventory-model.js';
 export const ABILITIES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const sign = value => value >= 0 ? `+${value}` : String(value);
@@ -48,7 +48,7 @@ export function sheetRolls(pc, reference = {}) {
       if (damageAdjustment && !suffix.test(damageSource)) damage = damage.replace(/^(\s*\d*d\d+)/i, `$1${sign(damageAdjustment)}`);
       return [
         { ...check(`attack:${key}`, `${attack.name} attack`, bonus), detail: 'To hit', disadvantage: physical(finesse ? (mod('dex') > mod('str') ? 'dex' : 'str') : ability) },
-        { key: `damage:${key}`, label: `${attack.name} damage`, expression: damage, detail: attack.damage_type || '' }
+        { key: `damage:${key}`, label: `${attack.name} damage`, expression: boostedDamage(pc, attack, damage), detail: attack.damage_type || '' }
       ];
     })
   };

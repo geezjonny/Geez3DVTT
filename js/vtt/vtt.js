@@ -66,8 +66,10 @@ import { FACE } from "./stealth-rules.js";
 import { initTable } from "./table.js";
 import { EFFECT_PRESETS, effectsOf, effectRemaining, makeEffect, damageAdjustment, editHp } from "./effects.js";
 import { initExplored } from "./explored-vtt.js";
-import { initBark, initBloodthirst, initDeathFlame, abilityActive } from "./bark.js";
+import { initBark, initBloodthirst, initDeathFlame, initCrystal, initWind, abilityActive } from "./bark.js";
 import { autoActivate } from "./autoability.js";
+import { FUTURE_ABILITIES, setUnlocked } from "../../sheets/js/geez/future-abilities.js";
+import { changeEffects, resistedTypes } from "../../sheets/js/geez/effects-model.js";
 import { visibleToPlayer } from "./visibility.js";
 
 S.refreshLighting = () => drawObjects();
@@ -442,10 +444,26 @@ async function buildTokenMenu(menu, id, done, alive) {
     });
     menu.append(w);
   }
+  if (pc && FUTURE_ABILITIES[pc.id] && alive()) { const box = document.createElement("div"); menu.append(box); storyAbility(box, pc.id, FUTURE_ABILITIES[pc.id]); }
   if (pc && alive()) invBtn(pc.id);
   if (pc && alive()) { const eb = document.createElement("button"); eb.textContent = "Equipment"; eb.addEventListener("click", (ev) => { openEquipment({ tokenId: id, name, pcId: pc.id, isGM: S.isGM, x: ev.clientX + 12, y: ev.clientY + 12 }); done(); }); menu.append(eb); }
   else if (!pc && S.isGM && alive()) invBtn(null);   // a token that is not a known PC keeps its own list
   if (pc && alive()) viewSheet();
+}
+// GM: unlock a character's story ability, then switch it on and off.
+async function storyAbility(box, pcId, ability) {
+  const path = `characters/pcs/${pcId}`, id = `feats:${ability.key}`, name = ability.value.label;
+  const show = (pc) => {
+    const has = pc?.feats?.[ability.key], on = !!pc?.activeEffects?.[id];
+    const button = (text, change) => { const b = document.createElement("button"); b.textContent = text; b.addEventListener("click", async () => {
+      b.disabled = true;
+      try { const r = await txnAt(path, (now) => { if (!now) return; const next = structuredClone(now); change(next); return next; }); show(r.snapshot.val()); }
+      catch (err) { console.warn(`${name} not saved`, err); b.textContent = err.message; }
+    }); return b; };
+    box.replaceChildren(...(!has ? [button(`Unlock ${name}`, (p) => setUnlocked(p, ability, true))]
+      : [button(`${on ? "End" : "Activate"} ${name}`, (p) => changeEffects(p, { type: on ? "end" : "activate", id })), button(`Lock ${name} again`, (p) => setUnlocked(p, ability, false))]));
+  };
+  try { show(await readAt(path)); } catch (err) { console.warn("Could not read abilities", err); }
 }
 map.addEventListener("contextmenu", (e) => {
   if (S.pick?.zone === "patrol") { e.preventDefault(); return endPatrol(); }
@@ -522,19 +540,27 @@ const sendAct = (id, what) => rawPut(`acts/${id}`, { ...what, n: Date.now() + Ma
 }
 // Attack picker: one row per weapon / cantrip / spell; picking one starts aiming on the map.
 function showAttackMenu(e, id, opts) {
-  const hooks = { act: sendAct, applyDamage: applyTokenDamage, sheetFor: async (tid) => sheetOf(S.tokens[tid], await pcIdFor(S.tokens[tid])) };
+  const hooks = { act: sendAct, applyDamage: applyTokenDamage, applyHeal: applyTokenHeal, sheetFor: async (tid) => sheetOf(S.tokens[tid], await pcIdFor(S.tokens[tid])) };
   showActionMenu(e, `${S.tokens[id]?.label || id} attacks`, opts.map((o) => [`${o.group === "Weapons" ? "⚔" : "✦"} ${o.label}${o.group.startsWith("Level") ? ` (L${o.level})` : o.group === "Cantrips" ? " (cantrip)" : ""}${o.dmg ? ` · ${o.dmg}` : ""}`, () => beginAttack(id, o, hooks)]));
 }
 // Damage from an attack: an enemy token's own HP, or a PC's sheet (temp HP soaks it first).
 async function applyTokenDamage(tid, amt, type = "") {
   const t = S.tokens[tid]; if (!t || !(amt > 0)) return;
-  const adjusted = damageAdjustment(t, type, amt);
+  const sheetId = isPcToken(t) ? await pcIdFor(t) : null;
+  const resist = resistedTypes(sheetId ? await readAt(`characters/pcs/${sheetId}`).catch(() => null) : null);
+  const adjusted = damageAdjustment(resist.length ? [...effectsOf(t), { damageResist: resist }] : t, type, amt);
   amt = adjusted.amount;
   if (adjusted.reason !== "normal") { const toast = document.getElementById("toast"); if (toast) { toast.textContent = `${t.label || tid}: ${adjusted.reason} to ${type || "damage"}`; toast.style.display = "block"; setTimeout(() => (toast.style.display = "none"), 2500); } }
   if (!(amt > 0)) return;
   if (t.hp != null && !S.pcLive?.[S.tokPc?.[tid]]?.hp_max) return put(`tokens/${tid}/hp`, Math.max(0, t.hp - amt));
   const pcId = await pcIdFor(t); if (!pcId) return;
   try { await txnAt(`characters/pcs/${pcId}/combat`, (c) => sheetHpChange(c, amt, false)); } catch (err) { console.warn("HP not saved", err); }
+}
+async function applyTokenHeal(tid, amt) {
+  const t = S.tokens[tid]; if (!t || !(amt > 0)) return;
+  if (t.hp != null && !S.pcLive?.[S.tokPc?.[tid]]?.hp_max) return put(`tokens/${tid}/hp`, Math.min(t.max ?? t.hp + amt, t.hp + amt));
+  const pcId = await pcIdFor(t); if (!pcId) return;
+  try { await txnAt(`characters/pcs/${pcId}/combat`, (c) => sheetHpChange(c, amt, true)); } catch (err) { console.warn("HP not saved", err); }
 }
 // NPCs have no GeezSheets page, so their record (characters/npcs/<id>) is shown as a movable stat-block window.
 const npcWins = {};
@@ -781,7 +807,7 @@ const setMe = (v) => { me = v; try { localStorage.setItem("vtt-me", JSON.stringi
 // Start in 3D, walking enabled. Players choose who they are; a link may name the character instead: ?char=<id>.
 const want = new URLSearchParams(location.search).get("char");
 const ask = () => initJoin({ loadPcs, setMe, getMe: () => me });
-if (!S.isGM) { initBark(() => me); initBloodthirst(() => me); initDeathFlame(() => me); if (want) S.choosing = true; else ask(); }
+if (!S.isGM) { initBark(() => me); initBloodthirst(() => me); initDeathFlame(() => me); initCrystal(() => me); initWind(() => me); if (want) S.choosing = true; else ask(); }
 initWalk({ myToken: () => (S.isGM ? null : myTokenId()) });
 // The table's theme (one choice for everyone, kept apart from scenes) decides 2D or 3D, the art and the window colours.
 let started = false, themePick = null;

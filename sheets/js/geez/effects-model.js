@@ -79,6 +79,16 @@ export function appliedEffects(pc, reference = {}) {
     return active && (active.remainingMinutes === -1 || Number.isFinite(active.remainingMinutes) && active.remainingMinutes > 0);
   });
 }
+// Extras an active effect can carry beyond number modifiers.
+export const resistedTypes = pc => appliedEffects(pc || {}).flatMap(effect => Object.values(effect.resist || {}));
+export function suppressedBy(pc, name) {
+  return appliedEffects(pc || {}).find(effect => Object.values(effect.suppresses || {}).some(lost => lost.toLowerCase() === String(name).toLowerCase()))?.label;
+}
+export function boostedDamage(pc, attack, damage = attack?.damage || attack?.damage_dice || '') {
+  if (!damage) return damage;
+  const extra = appliedEffects(pc || {}).map(effect => effect.weapon_dice).filter(w => w && (!w.ranged || /ranged/i.test(attack?.type || '')));
+  return extra.reduce((text, w) => `${text}+${w.dice}`, damage);
+}
 export function applyModifiers(base, target, modifiers) {
   if (base == null || !Number.isFinite(Number(base))) return null;
   const values = modifiers.filter(modifier => modifier.target === target && Number.isFinite(modifier.value));
@@ -141,6 +151,8 @@ export function changeEffects(pc, action, recipient = pc) {
   const activeId = recipient === pc ? action.id : action.targetEffectId;
   const targetLocation = recipient === pc ? null : location(activeId);
   if (targetLocation && (targetLocation[0] !== 'effects' || Object.hasOwn(recipient.effects || {}, targetLocation[1]))) throw new Error('Target effect already exists.');
+  const { hp_current: hp, hp_max: hpMax } = pc.combat || {};
+  if (existing.min_hp_percent > 0 && !(hp * 100 > hpMax * existing.min_hp_percent)) throw new Error(`Needs more than ${existing.min_hp_percent}% HP.`);
   const current = existing.current ?? effect.max;
   if (effect.max > 0 && (!Number.isSafeInteger(current) || current <= 0 || current > effect.max)) throw new Error('No uses remaining.');
   const item = Object.hasOwn(pc.inventory || {}, effect.inventoryKey) ? pc.inventory[effect.inventoryKey] : null;

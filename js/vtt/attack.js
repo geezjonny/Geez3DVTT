@@ -2,6 +2,7 @@
 // Reads the attacker's weapons and spells from their sheet (characters/npcs|pcs/<id>), rolls through the shared dice tray.
 import { readAt } from "../store.js";
 import { swappedSpells } from "../../sheets/js/geez/spell-swap.js";
+import { boostedDamage } from "../../sheets/js/geez/effects-model.js";
 import { S, cellOf, tokenName as nameOf } from "./state.js";
 import { rollDice } from "./dice.js";
 import { el } from "./draw.js";
@@ -44,7 +45,7 @@ export async function attackOptions(token, pcId) {
   const ch = await sheetOf(token, pcId), out = [];
   for (const a of ch?.attacks || []) {
     const melee = /melee|reach/i.test(`${a.range} ${a.properties}`) || !a.range || /^\s*5\s*(ft|feet)?\s*$/i.test(a.range);
-    out.push({ group: "Weapons", label: a.name || "Attack", name: a.name || "Attack", bonus: bonusOf(a.to_hit ?? a.attack_bonus), dmg: a.damage || a.damage_dice || "", dmgType: a.damage_type || "", range: melee ? 1 : feetToCells(a.range), roll: true });
+    out.push({ group: "Weapons", label: a.name || "Attack", name: a.name || "Attack", bonus: bonusOf(a.to_hit ?? a.attack_bonus), dmg: boostedDamage(ch, a), dmgType: a.damage_type || "", range: melee ? 1 : feetToCells(a.range), roll: true });
   }
   const sp = ch?.spellcasting;
   const spells = Object.values(swappedSpells(ch) || {}).filter((s) => s && !s.disabled_by);
@@ -53,9 +54,9 @@ export async function attackOptions(token, pcId) {
     for (const s of spells) {
       const d = data[String(s.name).toLowerCase()], level = s.level ?? d?.level ?? 0, cantrip = level === 0 || s.prepared_type === "cantrip";
       const table = d?.damage?.damage_at_slot_level || d?.damage?.damage_at_character_level;
-      let dmg = s.custom && typeof s.damage === "string" ? s.damage : ""; if (table) { const keys = Object.keys(table).map(Number).sort((x, y) => x - y); dmg = table[String(cantrip ? [...keys].reverse().find((k) => k <= lvl) ?? keys[0] : (keys.includes(level) ? level : keys[0]))] || ""; }
+      const heal = !!(s.custom && s.healing); let dmg = heal ? s.healing : s.custom && typeof s.damage === "string" ? s.damage : ""; if (table) { const keys = Object.keys(table).map(Number).sort((x, y) => x - y); dmg = table[String(cantrip ? [...keys].reverse().find((k) => k <= lvl) ?? keys[0] : (keys.includes(level) ? level : keys[0]))] || ""; }
       const aoe = d?.area_of_effect, save = d?.dc?.dc_type?.name || (s.custom && s.save_stat ? s.save_stat.toUpperCase() : "");
-      out.push({ group: cantrip ? "Cantrips" : `Level ${level} spells`, level: cantrip ? 0 : level, label: s.name, name: s.name, dmg, dmgType: d?.damage?.damage_type?.name || (s.custom && s.damage_type) || "", range: feetToCells(d?.range, 0) || 0, selfRange: /self/i.test(d?.range || ""),
+      out.push({ heal, group: cantrip ? "Cantrips" : `Level ${level} spells`, level: cantrip ? 0 : level, label: s.name, name: s.name, dmg, dmgType: d?.damage?.damage_type?.name || (s.custom && s.damage_type) || "", range: feetToCells(d?.range, 0) || 0, selfRange: /self/i.test(d?.range || ""),
         bonus: bonusOf(sp.spell_attack_bonus), roll: !!(d?.attack_type || s.attack_type), save: save ? { abil: save, dc: bonusOf(sp.spell_save_dc), success: d?.dc?.dc_success || "none" } : null,
         area: aoe ? { type: aoe.type, size: Math.max(1, Math.round(aoe.size / 5)) } : null, spell: true });
     }
@@ -118,7 +119,7 @@ export function beginAttack(tokenId, opt, hooks) {
     if (e.button === 2) return;   // right-click cancels (handled below)
     e.preventDefault(); e.stopImmediatePropagation();
     const c = cellOf(point(e));   // out of range is allowed (the ghost shows red); the DM decides
-    const shape = shapeOf(opt, a, c), targets = Object.entries(S.tokens).filter(([id, t]) => (opt.area ? id !== tokenId || opt.area.type === "sphere" : id !== tokenId) && !(t.hidden && !S.isGM) && inside(shape, t)).map(([id]) => id);
+    const shape = shapeOf(opt, a, c), targets = Object.entries(S.tokens).filter(([id, t]) => (opt.heal || (opt.area ? id !== tokenId || opt.area.type === "sphere" : id !== tokenId)) && !(t.hidden && !S.isGM) && inside(shape, t)).map(([id]) => id);
     cancelAttack(); resolve(tokenId, opt, targets, c, hooks);
   };
   const key = (e) => { if (e.key === "Escape") cancelAttack(); };
@@ -146,14 +147,14 @@ async function resolve(tokenId, opt, targets, cell, hooks) {
 
   const damage = async (btn) => {
     btn?.remove(); if (opt.roll && !landed) { landed = true; hooks.act?.(tokenId, { act: "attack" }); }   // the GM ruled it a hit
-    const { dice, mod } = parseDice(opt.dmg); if (!dice.length) return line("No damage dice on this one.");
+    const { dice, mod } = parseDice(opt.dmg); if (!dice.length) return line("No dice on this one.");
     const list = crit ? [...dice, ...dice] : dice, r = await rollDice(list, mod, () => ({ by: att }));
     await wait(2600);
-    line(`Damage: ${r.total} ${opt.dmgType}${crit ? " (critical)" : ""}  [${r.dice.map((d) => d.result).join(", ")}${mod ? sign(mod) : ""}]`, "atk-big");
+    line(`${opt.heal ? "Healing" : "Damage"}: ${r.total} ${opt.dmgType}${crit ? " (critical)" : ""}  [${r.dice.map((d) => d.result).join(", ")}${mod ? sign(mod) : ""}]`, "atk-big");
     for (const id of targets) {
       const row = document.createElement("div"); row.className = "atk-row"; row.append(`${nameOf(id)}: `);
-      const apply = (amt, label) => { const b = document.createElement("button"); b.textContent = `${label} ${amt}`; b.addEventListener("click", () => { hooks.applyDamage(id, amt, opt.dmgType); row.querySelectorAll("button").forEach((x) => (x.disabled = true)); }); row.append(b); };
-      apply(r.total, opt.save ? "Failed save −" : "Hit −"); if (opt.save) apply(Math.floor(r.total / 2), "Saved −");
+      const apply = (amt, label) => { const b = document.createElement("button"); b.textContent = `${label} ${amt}`; b.addEventListener("click", () => { opt.heal ? hooks.applyHeal(id, amt) : hooks.applyDamage(id, amt, opt.dmgType); row.querySelectorAll("button").forEach((x) => (x.disabled = true)); }); row.append(b); };
+      apply(r.total, opt.heal ? "Heal +" : opt.save ? "Failed save −" : "Hit −"); if (opt.save) apply(Math.floor(r.total / 2), "Saved −");
       body.append(row);
     }
   };
@@ -178,7 +179,7 @@ async function resolve(tokenId, opt, targets, cell, hooks) {
   } else {
     hooks.act?.(tokenId, { fx });
     line(`${opt.name} cast${opt.dmg ? "" : " — no damage to roll"}.`);
-    if (opt.dmg) add(`Roll damage ${diceText(opt.dmg)}`, damage);
+    if (opt.dmg) add(`Roll ${opt.heal ? "healing" : "damage"} ${diceText(opt.dmg)}`, damage);
   }
 }
 

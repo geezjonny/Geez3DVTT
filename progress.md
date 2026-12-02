@@ -2,6 +2,18 @@
 
 ## 2026-12-02
 
+### Done (latest: Rurik and Liora story abilities)
+- Crystal Cannon (Rurik) and Wind Form (Liora), defined in `sheets/js/geez/future-abilities.js`. Nothing is on a sheet
+  until the GM right-clicks the token and picks **Unlock**; then **Activate / End** and **Lock again**. Both once a day
+  and last the day.
+- Crystal Cannon: +2 CON/CHA/STR, -2 WIS/INT/DEX, halves weapon and elemental damage taken, Crystal Stream cantrip
+  (heals 2d8, 60 ft), turns on by itself at 10% HP. +100 lb is description only.
+- Wind Form: needs over 50% HP, +2 DEX, -2 CON, +5 Perception, +1d6 on ranged weapons, loses Umbral Sight and Pass
+  Without Trace while on. Levitation is description only.
+- Both table effects grow like Lark's vines (`js/vtt/bark.js`): blue crystal veins and shards; curling white wind.
+- The Attack card can heal; automatic halving only works through it, not the manual Damage button.
+- Tests: all four suites, 245 pass. Not tried: unlock/activate on a live sheet, the heal button, sheet pages.
+
 ### Done (latest: ability auras, character sheets moved here, table themes and scenery on the sheets)
 - Player table screen effects (`js/vtt/bark.js`) while an ability is active on the sheet: thorned vines (any "bark"
   ability, Lark's Bark Arm), black and red cracks (Bloodthirst), green flame (Queen of the Dead, also a ring on the token).

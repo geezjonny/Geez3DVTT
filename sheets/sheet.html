@@ -353,6 +353,7 @@ body.embed .state-screen{min-height:60vh}
 import {concentrationControls} from './js/vttcore.js';
 import { callTitle, callMod, answerCall, EXTRAS, passed, sgn } from './js/rollcall.js';
 import { swappedSpells } from './js/geez/spell-swap.js';
+import { boostedDamage, suppressedBy } from './js/geez/effects-model.js';
 import { db, ref, get, set, update, remove, push, onValue, runTransaction } from "./js/rodeo-firebase.js";
 const $   = id => document.getElementById(id);
 const GM_KEY = "jonny";
@@ -509,7 +510,7 @@ function buildCard(char) {
   if (hasWeapons) {
     const weaponItems = attacks.map(a => {
       const atkBonus = a.to_hit!=null&&a.to_hit!=='' ? fmtBonus(parseBonus(a.to_hit)) : (a.attack_bonus!=null?fmtBonus(parseBonus(a.attack_bonus)):'—');
-      const dmgFull  = a.damage||a.damage_dice||'—';
+      const dmgFull  = boostedDamage(char,a)||'—';
       const dmgType  = a.damage_type||'';
       const range    = a.range||null;
       const notes    = [a.properties,a.notes].filter(Boolean).join(' · ');
@@ -596,6 +597,8 @@ function buildCard(char) {
   // ── Ability cards — charge pips for kind:"charge", plain card otherwise ──────
   const abilityCards = Object.entries(char.abilities||{}).map(([abKey,ab])=>{
     if(!ab||!ab.label) return '';
+    const lost=suppressedBy(char,ab.label);
+    if(lost) return `<div class="feat-item"><div class="feat-name"><s>${esc(ab.label)}</s></div><div class="feat-desc">Lost while ${esc(lost)} is active.</div></div>`;
     if(ab.kind==='charge' && ab.max) {
       const used = ab.max - (ab.current??ab.max);
       const meta = [ab.die?`${ab.die}`:null, ab.recharge?`recharge: ${ab.recharge}`:null].filter(Boolean).join(' · ');
