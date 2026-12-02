@@ -70,3 +70,16 @@ export function floorTile(name, base) {
   }
   return tiles.get(name);
 }
+// The same tile as pixel art: shrunk to size x size, colours snapped to steps.
+const small = new Map();
+export function pixelTile(name, base, size) {
+  const key = `${name} ${size}`;
+  if (!small.has(key)) {
+    const c = Object.assign(document.createElement("canvas"), { width: size, height: size }), g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(floorTile(name, base), 0, 0, size, size);
+    const img = g.getImageData(0, 0, size, size);
+    for (let i = 0; i < img.data.length; i++) if (i % 4 !== 3) img.data[i] = Math.round(img.data[i] / 20) * 20;
+    g.putImageData(img, 0, 0); small.set(key, c);
+  }
+  return small.get(key);
+}

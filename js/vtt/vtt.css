@@ -291,3 +291,36 @@ line.ghost { fill: none; stroke-width: 6; }
 #tokmenu [data-fold="more"] > button { display: block; width: 100%; }
 #tokmenu summary { cursor: pointer; padding: .2rem 0; }
 #tokmenu [data-fold] > label { padding: .1rem 0; }
+/* The flat 2D view: the painted map itself, without the paper grain and filters. */
+body:not(.is3d) #map :is(.fullrect, #mapbase ~ text, #mapbase ~ path) { display: none; }
+body:not(.is3d) #map #mapbase { fill: #26221f; stroke: #000; }
+body:not(.is3d) #map :is(#objects, #tokens, .detail, .room) { filter: none; }
+body:not(.is3d) .v3-opts { display: none; }
+.unseen { fill: #0b0a09; stroke: #0b0a09; stroke-width: 1; }
+body:not(.is3d) #map .token text.hp { fill: #fff; paint-order: stroke; stroke: #000c; stroke-width: 3px; }
+:where(body:not(.is3d)) .floorrect { fill: #5c5346; }
+body:not(.is3d) :is(#bar-top, #bar-fp) { display: none !important; }   /* 2D themes stay 2D */
+body > #map > #flatfx { display: none; }
+#themesw { order: -1; grid-column: 1 / -1; display: flex; gap: .4rem; align-items: center; font-size: .7rem; }
+#themesw select { flex: 1; min-width: 0; font-size: .7rem; }
+
+/* Window skins, set by the table's theme. Both are dark fantasy: old leather, bronze edges, candle gold. */
+body[data-skin] { --bg: #0d0a08; --panel: #15100d; --control: #2b2018; --hover: #48351f; --active: #17496f; --line: #cfa75c; --accent: #ffd36b; --text: #fff6e2; --muted: #e3d2ae; --ink: #0d0a08; --paper: #fff6e2; color: var(--text); }
+body[data-skin] :is(.fwin, #tokmenu, .dropmenu, #toast, #paused-banner, .v3-opts, #atk-card, #panel) { background: var(--panel); color: var(--text); border-color: var(--line); }
+body[data-skin] :is(button, input, select, textarea) { background-color: var(--control); color: var(--text); border-color: var(--line); }
+body[data-skin="dark"] { font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; }
+body[data-skin="dark"] :is(.fwin, #tokmenu, .dropmenu) { border: 3px double var(--line); box-shadow: 0 6px 18px #000a; }
+body[data-skin="dark"] .fwin-bar { background: linear-gradient(#4a3520, #281c12); border-bottom: 1px solid var(--line); color: var(--accent); font-variant: small-caps; letter-spacing: .04em; }
+body[data-skin="pixel"] { font-family: "Cascadia Mono", Consolas, "Courier New", monospace; }
+body[data-skin="pixel"] :is(.fwin, #tokmenu, .dropmenu, .v3-opts, #toast, #atk-card, #panel, button, input, select, textarea) { border-radius: 0 !important; }
+body[data-skin="pixel"] :is(.fwin, #tokmenu, .dropmenu, .v3-opts) { border: 3px solid var(--line); outline: 3px solid #000; box-shadow: 6px 6px 0 3px #0009; }
+body[data-skin="pixel"] .fwin-bar { background: var(--line); border-radius: 0; color: #120e0b; text-transform: uppercase; }
+body[data-skin="pixel"] :is(button, select) { border: 2px solid var(--line); box-shadow: inset -2px -2px 0 #0007, inset 2px 2px 0 #fff2; }
+body[data-skin="pixel"] svg { shape-rendering: crispEdges; }
+body[data-skin="pixel"] .fwin-body.toolbar svg { stroke-linecap: square; stroke-linejoin: miter; }
+
+/* Colour is never the only cue: a pale ring marks keyboard focus, a blue ring and dark inset mark what is on (blue and
+   gold stay apart for colour-blind eyes), and what is unavailable is dashed. */
+body[data-skin] :is(button, select, input, textarea, summary):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+body[data-skin] :is(.barbtn, .swatch).on { background-color: var(--active); outline: 2px solid #7cc8ff; outline-offset: -2px; box-shadow: inset 0 0 0 3px #000; }
+body[data-skin] :is(button, input, select):disabled { border-style: dashed; }

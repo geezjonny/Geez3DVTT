@@ -23,7 +23,7 @@ document.addEventListener("keydown", (e) => {
   if (o.locked) { const el = document.querySelector("#toast"); if (el) { el.textContent = "The door is locked."; el.style.display = "block"; setTimeout(() => (el.style.display = "none"), 2000); } return; }
   play("click"); put(`objects/${id}/state`, o.state === "open" ? "closed" : "open");
 });
-import { initView, applyView } from "./view.js";
+import { initView, applyView, fitView } from "./view.js";
 import { tidy } from "./menu.js";
 import { initSelect } from "./select.js";
 import { CONDITIONS } from "./conditions.js";
@@ -49,8 +49,10 @@ import { snap, vehicleAt, moveVehicle, turnVehicle, turnOf, removeVehicle, unlin
 import { initRefImage } from "./refimage.js";
 import { initReplace, openReplace } from "./replace.js";
 import { addBarButton, dropMenu, toolbar, floatWindow } from "./ui.js";
+import { THEMES, themeId } from "./themes.js";
 import { doorSeg } from "./door-segment.js";
-import { drawObjects, drawTokens, drawTray, drawMap, drawWalls, isPcToken, doorsList, wallPieces, PROPS } from "./draw.js";
+import { drawObjects, drawTokens, drawTray, drawMap, drawWalls, isPcToken, doorsList, wallPieces, PROPS, retheme } from "./draw.js";
+import { initFlatFx, playAct } from "./flatfx.js";
 import { torchProps } from "./light-types.js";
 import { propParts } from "./propmodels.js";
 import { canReach } from "./reach.js";
@@ -93,6 +95,8 @@ watch("map/level", (v) => { if (!followOwnFloor()) showLevel(Number(v) || 0); })
 addEventListener("vtt-me-changed", () => followOwnFloor());
 watch("map/levelNames", (v) => { S.map.levelNames = v || {}; });
 watch("map/blank", (v) => { S.map.blank = !!v; S.refresh3d?.(); });
+document.addEventListener("vttpicture", () => drawMap());   // a ship picture arrived: the flat map draws it
+
 initTools(); initView(); initInitiative(); initScenes(); initImages(); initRefImage(); initMapImage(); initReplace(); initMeasure(); initDice(); initHandouts(); initRollCall(); initAtmosphere(); initAttack(); initCmd(); initTable(); initExplored();
 S.exploredRedraw = () => { drawMap(); drawTokens(); };
 {   // floor switcher on the VTT toolbar: players see the floor name, the GM gets up/down and can rename it
@@ -123,7 +127,7 @@ watch("objects", (v) => {
   prevStates = Object.fromEntries(Object.entries(S.objects).map(([id, o]) => [id, o.state]));
   if (S.isGM && before) for (const [id, o] of Object.entries(S.objects))   // an event output just fired
     if (KINDS[o.kind]?.role === "event" && o.state === "fired" && before[id] === "armed") { rawPatch(onFired(id, o).changes); if (o.kind === "initiative") startInitiative(); }
-  drawWalls(); drawObjects(); renderPanel(); afterChange();
+  drawWalls(); drawObjects(); renderPanel(); afterChange(); document.dispatchEvent(new Event("vttobjectschanged"));
 });
 watch("tokens", (v) => { S.tokens = v || {}; followOwnFloor(); drawTokens(); drawTray(); afterChange(); document.dispatchEvent(new Event("tokenschanged")); trackPcs(); });
 // Live HP: every PC token follows its sheet (characters/pcs/<id>/combat) and redraws when it changes.
@@ -199,7 +203,7 @@ function dropVehicle() {
   const changes = moveVehicle(S, mapSize(), id, dx, dy, vehicleSolid);
   if (Object.keys(changes).length) patch(changes); else for (const k of decks(S.map.vehicles, id)) S.v3d?.dragPiece("vehicle", k, from, from);
 }
-let propDrag = null;   // top-down; the tilted view drags props in its own handler below
+let propDrag = null;   // on the flat layer (2D, or 3D top-down); the tilted view drags props in its own handler below
 map.addEventListener("pointerdown", (e) => {
   if (S.pick?.zone === "link") { if (e.button === 0) connectTo(e, e.target.closest(".obj, .prop, .wall")?.dataset.id || wallAt(mapPoint(e))); return; }
   if (S.pick?.zone === "patrol") { if (e.button === 0) patrolPoint(mapPoint(e)); return; }
@@ -216,7 +220,7 @@ map.addEventListener("pointerdown", (e) => {
     if (objEl) { objDrag = { id: objEl.dataset.id, el: objEl, x0: p.x, y0: p.y, moved: false }; map.setPointerCapture(e.pointerId); return; }
   }
   const propEl = S.isGM && !S.puzzleMode && !S.tool && !S.placing && !objEl && !tokEl && e.target.closest(".prop");
-  if (propEl && S.map.props?.[propEl.dataset.id]) { propDrag = { id: propEl.dataset.id, x0: p.x, y0: p.y }; map.setPointerCapture(e.pointerId); return; }
+  if (propEl && S.map.props?.[propEl.dataset.id]) { propDrag = { id: propEl.dataset.id, el: propEl, x0: p.x, y0: p.y, base: propEl.getAttribute("transform") }; map.setPointerCapture(e.pointerId); return; }
   if (tokEl && !S.isGM) return;   // only the GM drags tokens; players use the keyboard
   if (tokEl) { S.dragging = tokEl;tokEl.setPointerCapture(e.pointerId); e.preventDefault(); return; }
   const vid = !S.puzzleMode && !objEl && movableAt(p);
@@ -234,7 +238,8 @@ map.addEventListener("pointermove", (e) => {
   }
   if (propDrag) {
     const p = mapPoint(e), a = S.map.props[propDrag.id]; if (!a || Math.hypot(p.x - propDrag.x0, p.y - propDrag.y0) < 6) return;
-    propDrag.cell = cellOf(p); S.v3d?.dragPiece("prop", propDrag.id, propDrag.cell, a);
+    propDrag.cell = cellOf(p);
+    if (S.v3d) S.v3d.dragPiece("prop", propDrag.id, propDrag.cell, a); else propDrag.el.setAttribute("transform", `translate(${propDrag.cell.x - a.x} ${propDrag.cell.y - a.y}) ${propDrag.base}`);
     return;
   }
   const d = S.dragging;
@@ -400,7 +405,7 @@ async function buildTokenMenu(menu, id, done, alive) {
     const d = document.createElement("details"); d.innerHTML = "<summary>Emote</summary>";
     const row = (list) => { const box = document.createElement("div"); box.className = "emotes"; for (const [text, what] of list) { const b = document.createElement("button"); b.textContent = text; b.addEventListener("click", () => { done(); const now = S.tokens[id]; if (!now) return; const sitting = restOf(S.acts?.[id], now) ? S.acts[id] : {}; sendAct(id, what.act ? { ...what, x: now.x, y: now.y } : { ...sitting, ...what }); }); box.append(b); } d.append(box); };
     row(SAYS.map((say) => [say, { say }]));
-    if (t.mini) row([...(restOf(S.acts?.[id], t) ? [["Stand up", { act: "stand" }]] : []), ...EMOTES.map(([text, act]) => [text, { act }])]);
+    if (t.mini || !S.v3d) row([...(restOf(S.acts?.[id], t) ? [["Stand up", { act: "stand" }]] : []), ...EMOTES.map(([text, act]) => [text, { act }])]);
     menu.append(d);
   }
   if (S.isGM) {   // Attack > weapon / cantrip / spell, then aim on the map (attack.js)
@@ -495,7 +500,7 @@ const sendAct = (id, what) => rawPut(`acts/${id}`, { ...what, n: Date.now() + Ma
   let seen = null;   // what is there on opening is old news
   watch("acts", (v) => {
     const first = !seen; seen ||= new Map(); S.acts = v || {};   // resting poses are read from here
-    for (const [id, a] of Object.entries(v || {})) { if (seen.get(id) === a?.n) continue; seen.set(id, a?.n); if (!first) S.v3d?.playAct(id, a); }
+    for (const [id, a] of Object.entries(v || {})) { if (seen.get(id) === a?.n) continue; seen.set(id, a?.n); if (!first) (S.v3d?.playAct || playAct)(id, a); }
   });
   const tried = new Map();   // character -> attacks rolled to hit
   document.addEventListener("companionroll", async ({ detail: { character, name, label } }) => {
@@ -634,14 +639,19 @@ map.addEventListener("pointerup", release); map.addEventListener("pointercancel"
 let v3d = null;
 const myTokenId = () => Object.keys(S.tokens).find((id) => isPcToken(S.tokens[id]) && canMove(id)) || null;   // players: their own token; GM: the first PC token
 async function setView(on, first = false) {
-  if (!on) return;   // the table is always 3D; "top-down" is the flat view
+  if (on && THEMES[themeId(S.theme)].dim !== 3) return;
   if (on === !!S.v3d) { if (on) { S.v3d.setFirstPerson(first ? myTokenId() : null); S.firstPerson = first && S.v3d.isFirstPerson(); document.dispatchEvent(new Event("view3dchange")); } return; }
-  try { v3d ||= await import("./view3d.js"); } catch (err) { console.error(err); return; }
+  if (on) {
+    try { v3d ||= await import("./view3d.js"); } catch (err) { console.error(err); return; }
+    if (THEMES[themeId(S.theme)].dim !== 3 || S.v3d) return;   // the theme changed while three.js was loading
+  }
   document.body.classList.toggle("is3d", on);
-  if (on) document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));   // 3D is for running the game: drop any active build tool
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));   // drop any active build tool before the view changes
   S.v3d = on ? v3d : null;   // the bar tools (fit, ruler, ping) check this to act on the 3D scene instead
-  on ? v3d.open() : v3d.close();
-  v3d.setControls(true); v3d.setFirstPerson(on && first ? myTokenId() : null); S.firstPerson = on && first && v3d.isFirstPerson(); document.dispatchEvent(new Event("view3dchange"));
+  S.firstPerson = false;
+  if (on) { v3d.open(); v3d.setControls(true); v3d.setFirstPerson(first ? myTokenId() : null); S.firstPerson = first && v3d.isFirstPerson(); }
+  else { v3d?.close(); fitView(); }
+  document.dispatchEvent(new Event("view3dchange"));
 }
 if (!S.isGM) {   // players can look through their character's eyes: drag to look around, walk with WASD
   const eye = addBarButton({ quick: true, id: "fp", icon: "👁", label: "First person", title: "First person: drag to look around, WASD to walk", toggle: true, onClick: async (e, b) => {
@@ -765,7 +775,25 @@ const want = new URLSearchParams(location.search).get("char");
 const ask = () => initJoin({ loadPcs, setMe, getMe: () => me });
 if (!S.isGM) { if (want) S.choosing = true; else ask(); }
 initWalk({ myToken: () => (S.isGM ? null : myTokenId()) });
-setView(true).then(() => {
+// The table's theme (one choice for everyone, kept apart from scenes) decides 2D or 3D, the art and the window colours.
+let started = false, themePick = null;
+if (S.isGM) {
+  const row = document.createElement("label"); row.id = "themesw";
+  row.innerHTML = `Theme <select>${Object.entries(THEMES).map(([id, t]) => `<option value="${id}">${t.label}</option>`).join("")}</select>`;
+  themePick = row.querySelector("select");
+  themePick.addEventListener("change", () => { rawPut("theme", themePick.value); themePick.blur(); });
+  row.addEventListener("pointerdown", (e) => e.stopPropagation());
+  toolbar("vtt", "VTT Controls", 16).body.append(row);
+}
+initFlatFx(S);
+watch("theme", async (v) => {
+  const id = themeId(v), t = THEMES[id];
+  S.theme = id; document.body.dataset.skin = t.skin; document.body.dataset.dim = t.dim; if (themePick) themePick.value = id;
+  await setView(t.dim === 3);
+  if (S.theme !== id) return;
+  retheme(t.art); S.refresh3d?.();
+  if (!S.v3d) { applyView(); document.dispatchEvent(new Event("view3dchange")); }
+  if (started) return; started = true;
   if (S.isGM) return;
   followOwnFloor();
   if (want) loadPcs().then((list) => { const c = list.find((x) => x.id === want); if (!c) return ask(); S.choosing = false; setMe({ id: c.id, name: c.name }); });

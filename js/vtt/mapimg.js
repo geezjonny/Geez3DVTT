@@ -55,7 +55,7 @@ export function vehicleImage(rec) {
   const key = rec?.src || rec?.id; if (!key) return null;
   if (!loaded.has(key)) {
     loaded.set(key, null);
-    resolve(rec).then(async (url) => { if (!url) return; const img = new Image(); img.src = url; await img.decode(); loaded.set(key, img); S.refresh3d?.(); }).catch((e) => console.warn("vehicle picture failed", e));
+    resolve(rec).then(async (url) => { if (!url) return; const img = new Image(); img.src = url; await img.decode(); loaded.set(key, img); S.refresh3d?.(); document.dispatchEvent(new Event("vttpicture")); }).catch((e) => console.warn("vehicle picture failed", e));
   }
   return loaded.get(key);
 }

@@ -8,9 +8,16 @@ import { activeEffects, effectRemaining } from "./effects.js";
 import { recordVisible, isCurrentlyVisible } from "./explored-vtt.js";
 import { visibleToPlayer } from "./visibility.js";
 import { mapLights, PROP_LIGHTS } from "./light-types.js";
-import { KINDS } from "../puzzle/objects.js";
+import { KINDS, startOf } from "../puzzle/objects.js";
 import { visibilityPolygon, blockingSegments, polygonPath } from "./vision.js";
 import { darknessFor } from "./atmosphere.js";
+
+import { materials, animKey, moves } from "./anim.js";
+import { turnOf, pivotOf } from "./vehicles.js";
+import { vehicleImage } from "./mapimg.js";
+import { artSheet, doorLeaves, flowPattern, propArt, setArt } from "./paint.js";
+import { propParts } from "./propmodels.js";
+import { modelName, topShapes, bounds, raster } from "./topview.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const COLORS = ["#a94c3d", "#466c83", "#66774b", "#7a5a8a"];
@@ -22,6 +29,22 @@ export function el(name, attrs = {}, parent) {
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
   parent?.appendChild(e); return e;
 }
+// On the flat map: a 3D model seen from above, centred on (x, y). False when there is no model for it.
+let pixelArt = false;
+function drawModel(name, x, y, g, rot = 0, dim = 1) {
+  const parts = propParts(name); if (!parts) return false;
+  const shapes = topShapes(parts, dim), box = bounds(shapes), at = el("g", { transform: `translate(${x} ${y}) rotate(${rot}) scale(40)` }, g);
+  if (pixelArt) { const p = raster(`${name} ${dim}`, shapes, box, 32); el("image", { href: p.url, x: p.box.x, y: p.box.y, width: p.box.w, height: p.box.h, preserveAspectRatio: "none", style: "image-rendering: pixelated" }, at); }
+  else for (const s of shapes) el("polygon", { points: s.pts.join(" "), style: `fill: ${s.fill || "none"}; stroke: ${s.stroke || "#140f0c"}; stroke-width: ${s.width || 0.02}px` }, at);
+  return true;
+}
+// A trap or trigger on the flat map: its model, darker once used, named for the GM as in 3D.
+function drawFlatObject(o, g) {
+  const used = o.state !== startOf(o) && !["dial", "gauge"].includes(o.kind), turned = o.kind === "tripwire" ? (o.dir === "v" ? 90 : 0) : o.rot || 0;
+  if (!drawModel(modelName(o), o.x, o.y, g, turned, used ? 0.7 : 1)) return false;
+  if (S.isGM) el("text", { x: o.x, y: o.y + 27, "text-anchor": "middle", style: "font-size: 9px; fill: #fff; stroke: #000; stroke-width: 3px; paint-order: stroke; pointer-events: none" }, g).textContent = `${o.label || o.kind}: ${o.state}`;
+  return true;
+}
 function drawObject(id, o, layer) {
   const g = el("g", { class: `obj ${o.kind} state-${o.state} ${S.selected.has(id) ? "sel" : ""} ${o.hidden ? "hidden-obj" : ""} ${o.locked ? "locked" : ""}`, "data-id": id }, layer);
   if (o.kind === "door") {
@@ -32,9 +55,9 @@ function drawObject(id, o, layer) {
     else if (dk === "arch") { el("path", { d: v ? `M${o.x - 12} ${o.y - n} Q${o.x} ${o.y - n - 12} ${o.x + 12} ${o.y - n}` : `M${o.x - n} ${o.y - 12} Q${o.x} ${o.y} ${o.x + n} ${o.y - 12}`, class: "doorbar" }, g); }
     else if (dk === "curtain") { el("line", { x1, x2, y1, y2, class: "curtaindoor" }, g); }
     else if (dk === "secret") { el("line", { x1, x2, y1, y2, class: "secretdoor" }, g); }
-    else el("line", { x1, x2, y1, y2, class: cls }, g);
+    else { el("line", { x1, x2, y1, y2, class: cls }, g); if (!S.v3d && !o.win && dk !== "window") { g.lastChild.style.opacity = 0; for (const leaf of doorLeaves(dk, mat, o.state === "open", [x1, y1, x2, y2])) el("image", leaf, g); } }
     if (o.win || dk === "window") el("line", { x1, x2, y1, y2, class: "windowglass" }, g);
-  } else drawIcon(o, g);
+  } else if (S.v3d || !drawFlatObject(o, g)) drawIcon(o, g);
   el("title", {}, g).textContent = `${o.label}: ${o.state}`;
 }
 function glowFor(color, intensity = 1) {   // one radial gradient per light colour and intensity, created on demand
@@ -136,6 +159,9 @@ export const PROP_CATALOG = Object.fromEntries([...new Set(PROP_NAMES)].map((kin
 // Old names remain valid; mapmaker names remain distinct for round-tripping.
 export const PROPS = Object.fromEntries(Object.entries(PROP_CATALOG).filter(([k]) => !TRAPS.includes(k)).map(([k, v]) => [k, v.label]));
 function drawProp(kind, x, y, g) {
+  const art = !S.v3d && propArt(kind);
+  if (art) { const [w, h] = (PROP_CATALOG[kind]?.size || [1, 1]).map((n) => n * 40); el("image", { href: art, x: x - w / 2, y: y - h / 2, width: w, height: h }, g); return; }
+  if (!S.v3d && drawModel(kind, x, y, g)) return;   // no painting yet: the 3D model from above
   const spec = PROP_CATALOG[kind] || PROP_CATALOG.rock, p = (name, a) => el(name, { ...a, class: `pr ${a.class || ""}` }, g), c = spec.shape === "obelisk" ? "crystal" : spec.category === "nature" ? "leaf" : spec.category === "decal" ? "decal" : "solid";
   if (spec.shape === "rect") { p("rect", { x: x - 16, y: y - 11, width: 32, height: 22, rx: 3, class: c }); p("line", { x1: x - 13, y1: y - 8, x2: x + 13, y2: y + 8 }); }
   else if (spec.shape === "round") { p("circle", { cx: x, cy: y, r: 14, class: c }); p("circle", { cx: x, cy: y, r: 7, fill: "none" }); }
@@ -162,10 +188,49 @@ export function drawWalls() {
   const w = $("#walls"); w.textContent = ""; const doors = doorsList();
   for (const [id, a] of Object.entries(S.map.walls || {})) if ((a.lv ?? 0) === (S.level ?? S.map.level ?? 0) && (S.isGM || !a.hidden)) for (const [x1, y1, x2, y2] of wallPieces(a, doors.filter(d => (d.lv ?? 0) === (S.level ?? S.map.level ?? 0)))) el("line", { x1, y1, x2, y2, class: `wall ${a.mat ? "m-" + a.mat : ""} ${a.hidden ? "hidden-obj" : ""}`, "data-id": id }, w);
 }
+let sheet = null;
+function paintSheet() {   // the theme's patterns, added to the page once per theme
+  if (sheet) return;
+  const { defs, css } = artSheet();
+  sheet = [el("g", {}, $("#map defs")), Object.assign(document.createElement("style"), { textContent: css })];
+  sheet[0].innerHTML = defs;
+  document.head.append(sheet[1]);
+}
+export function retheme(art) {
+  setArt(art); pixelArt = art === "pixel"; sheet?.forEach((n) => n.remove()); sheet = null;
+  drawMap(); drawObjects(); drawTokens();
+}
+// Painted animation cells scroll their floor; picture ships lie on the floors as pictures.
+function drawMoving(layer, lv) {
+  const under = materials(S.map.floors, lv);
+  for (const [cell, mat] of under) {
+    const [x, y] = cell.split(",").map(Number), value = S.map.anims?.[animKey(lv, x, y)], flow = moves(value, mat) && flowPattern(mat, value);
+    if (!flow) continue;
+    if (!document.getElementById(flow.id)) sheet[0].insertAdjacentHTML("beforeend", flow.markup);
+    el("rect", { x: x * 40, y: y * 40, width: 40, height: 40, fill: `url(#${flow.id})`, "pointer-events": "none" }, layer);
+  }
+  for (const [id, a] of Object.entries(S.map.vehicles || {})) {
+    const img = !a.drawn && (a.lv ?? 0) === lv && vehicleImage(a); if (!img) continue;
+    const turn = turnOf(S.map.vehicles, id), c = turn && pivotOf(S.map.vehicles, id);
+    el("image", { href: img.src, x: a.x, y: a.y, width: a.w, height: a.h, preserveAspectRatio: "none", "pointer-events": "none", ...(turn ? { transform: `rotate(${turn} ${c.x} ${c.y})` } : {}) }, layer);
+  }
+}
+// Players: black where nobody of theirs has looked, dim where they remember but cannot see now (as 3D does).
+function drawShade() {
+  const layer = $("#explored-memory"); layer.textContent = "";
+  if (S.isGM || S.map.exploredEnabled === false) return;
+  const { cols, rows, x: x0, y: y0 } = mapSize(), paths = { unseen: "", "explored-memory": "" };
+  for (let y = y0; y < y0 + rows; y++) for (let x = x0; x < x0 + cols; x++) {
+    const cell = `${x},${y}`;
+    if (!S.currentVisible?.has(cell)) paths[S.exploredCells?.has(cell) ? "explored-memory" : "unseen"] += `M${x * 40} ${y * 40}h40v40h-40z`;
+  }
+  for (const [name, d] of Object.entries(paths)) if (d) el("path", { d, class: name, "pointer-events": "none" }, layer);
+}
 export function drawMap() {
+  paintSheet();
   const { floors, roofs, props, fog = {} } = S.map;
   const clear = (id) => { const l = $("#" + id); l.textContent = ""; return l; };
-  const f = clear("floors"), r = clear("roofs"), pr = clear("props"), fg = clear("fog"), em = clear("explored-memory");
+  const f = clear("floors"), r = clear("roofs"), pr = clear("props"), fg = clear("fog");
   for (const [id, a] of Object.entries(floors)) if ((a.lv ?? 0) === (S.level ?? S.map.level ?? 0)) {
     const shade = Math.max(-.28, Math.min(.28, (a.elev || 0) * .08));
     el("rect", { x: a.x, y: a.y, width: a.w, height: a.h, class: `floorrect ${a.mat ? "f-" + a.mat : ""}`, "data-id": id, filter: shade ? `brightness(${1 + shade})` : null }, f);
@@ -173,6 +238,7 @@ export function drawMap() {
     if (a.elev) for (let x = a.x; x <= a.x + a.w; x += 40) for (let y = a.y; y <= a.y + a.h; y += 40) el("rect", { x: x - 1, y: y - 1, width: 2, height: 2, class: "elev-edge", "pointer-events": "none" }, f);
   }
   for (const [id, a] of Object.entries(S.map.labels || {})) if ((a.lv ?? 0) === (S.level ?? S.map.level ?? 0)) { const t = el("text", { x: a.x, y: a.y, class: "map-label", fill: a.color || "#3d2632", "font-size": (a.size || 1) * 40, transform: `rotate(${a.rot || 0} ${a.x} ${a.y})`, "data-id": id }, f); t.textContent = a.text || ""; }
+  if (!S.v3d) drawMoving(f, S.level ?? S.map.level ?? 0);
   drawWalls();
   for (const [id, a] of Object.entries(props).filter(([, a]) => (a.lv ?? 0) === (S.level ?? S.map.level ?? 0) && !a.kind?.startsWith("decal_"))) {
     if (!visibleToPlayer(a, Object.values(fog), S.isGM, S.currentVisible, S.map.exploredEnabled !== false)) continue;
@@ -193,12 +259,6 @@ export function drawMap() {
     if (a.open && !S.isGM) continue;   // a lifted roof shows the room underneath
     el("rect", { x: a.x, y: a.y, width: a.w, height: a.h, class: `roof ${a.mat ? "r-" + a.mat : ""} ${S.isGM ? "gm" : ""} ${a.open ? "open" : ""}`, "data-id": id }, r);
   }
-  if (!S.isGM && S.map.exploredEnabled !== false) {
-    const { cols, rows, x: x0, y: y0 } = mapSize();
-    for (const cell of S.exploredCells || []) {
-      const [x, y] = cell.split(",").map(Number);
-      if (x >= x0 && y >= y0 && x < x0 + cols && y < y0 + rows && !S.currentVisible?.has(cell)) el("rect", { x: x * 40, y: y * 40, width: 40, height: 40, class: "explored-memory" }, em);
-    }
-  }
+  drawShade();
   S.refresh3d?.();
 }

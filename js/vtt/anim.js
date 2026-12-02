@@ -21,7 +21,7 @@ export function paintAnim(cells, { x, y, w, h }, lv, value) {
 export const moves = (value, mat) => !!value && (!!STYLE[mat] || !String(value).split(":").includes("still"));
 
 // The material of the top floor in each cell of this level ("" for a floor with no material).
-function materials(floors, lv) {
+export function materials(floors, lv) {
   const out = new Map();
   for (const f of Object.values(floors || {})) if ((f.lv ?? 0) === lv) {
     for (let y = Math.floor(f.y / 40); y < (f.y + f.h) / 40; y++) for (let x = Math.floor(f.x / 40); x < (f.x + f.w) / 40; x++) out.set(`${x},${y}`, f.mat || "");
