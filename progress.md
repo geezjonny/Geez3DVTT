@@ -2,6 +2,20 @@
 
 ## 2026-12-02
 
+### Done (latest: table themes, shipped to main)
+- **Theme** dropdown in VTT Controls (GM): 3D Dark, 2D Dark, 3D Pixel, 2D Pixel (`js/vtt/themes.js`). Saved at `theme`
+  beside the map, so scenes keep it and players follow. 2D is locked to the flat map; the 3D scene is closed.
+- Floating windows use high-contrast dark fantasy colours (blue "on" state, tested for WCAG AA); pixel themes square them off.
+- 2D uses the painted art from Geez2DVtt. Pixel floors, walls and doors: `python pixel/pixel.py convert` (into `pixel/conv/`;
+  hand-drawn ones in `pixel/out/`). Traps, switches and unpainted props are drawn from the 3D models seen from above
+  (`js/vtt/topview.js`).
+- 3D Pixel: world-mapped texels, flat pixel floors, pixel-shaded minis, chunky stand-in figures for tokens with no picture.
+- Tests: `node --test "js/vtt/test/*"` (151 pass) and `node --test "js/puzzle/test/*"` (15 pass). Checked on an offline copy
+  and the live GM page on a test table. Not tried: phone, building and dragging in 2D, first person after switching,
+  multiple floors, picking and playing as a character.
+- Left: 2D phone layout (not brought over from Geez2DVtt); hand-draw the plain pixel props (pillar, table); pixel tokens
+  in 2D; maybe a dark outline on minis; token ring colours for colour-blind players; more themes (ink, futuristic).
+
 ### Done (backport from Geez2DVtt, 3dbackport.md items 1-9)
 - No panning while picking a spot; map pictures under props; unnamed tokens show as "Token xx".
 - Short right-click menus (`js/vtt/menu.js`); Image, Handouts, Pause and new Generate dungeon buttons.
