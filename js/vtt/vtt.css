@@ -282,3 +282,12 @@ line.ghost { fill: none; stroke-width: 6; }
 
 .door.locked .doorbar { stroke: #8c2f2f; }
 .door.locked .doorbar.m-iron { stroke: #6b2a2a; }
+/* short right-click menus (menu.js) */
+#tokmenu { gap: .05rem; }
+#tokmenu .quick { display: grid; grid-template-columns: 1fr 1fr; gap: .1rem; }
+#tokmenu .quick:empty { display: none; }
+#tokmenu .quick button, #tokmenu [data-fold="more"] > button { background: transparent; border: 0; text-align: left; padding: .3rem .5rem; }
+#tokmenu .quick button:hover, #tokmenu [data-fold="more"] > button:hover { background: var(--hover); }
+#tokmenu [data-fold="more"] > button { display: block; width: 100%; }
+#tokmenu summary { cursor: pointer; padding: .2rem 0; }
+#tokmenu [data-fold] > label { padding: .1rem 0; }

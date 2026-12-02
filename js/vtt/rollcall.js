@@ -7,7 +7,7 @@
 // A result is written once per token (first answer wins, through a transaction).
 // Initiative calls also drop the total into initiative/order/<tokenId>.
 import { watch, put, patch, read, readAt, txn, gaiaRef } from "../store.js";
-import { S } from "./state.js";
+import { S, tokenName } from "./state.js";
 import { floatWindow, addBarButton } from "./ui.js";
 import { rollDice } from "./dice.js";
 import { visibleToPlayer } from "./visibility.js";
@@ -82,7 +82,6 @@ async function pcIdFor(tid) {
   return nm ? pcNames.find((c) => c.name.toLowerCase() === nm)?.id || null : null;
 }
 const sheetOf = async (tid) => { const id = isPcToken(S.tokens[tid] || {}) ? await pcIdFor(tid) : null; return id ? (await readAt(`characters/pcs/${id}`)) || null : null; };
-const tokenName = (tid) => S.tokens[tid]?.label || tid;
 let me = null; const loadMe = () => { try { me = JSON.parse(localStorage.getItem("vtt-me")); } catch { me = null; } return me; };
 // May this player roll for that token? (GM: every one. Player: PC tokens that are theirs, or any PC token if they never picked a character.)
 async function mayRoll(tid) {
@@ -211,7 +210,7 @@ function renderSetup() {
       <select class="rc-mode" style="margin-left:auto">${[["normal", "Normal"], ["adv", "Advantage"], ["dis", "Disadvantage"]].map(([m, l]) => `<option value="${m}" ${prevMode === m ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     <div class="rc-sub" style="margin-top:9px">3 · Who rolls? (tokens on the map)</div>
     <div class="rc-chips"><button type="button" data-pick="pcs">All PCs</button><button type="button" data-pick="all">Everyone</button><button type="button" data-pick="none">None</button></div>
-    <div class="rc-targets">${tokens.map(([tid, t]) => `<label><input class="rc-tk" type="checkbox" value="${esc(tid)}" ${tick(tid, t) ? "checked" : ""}> ${esc(t.label || tid)}${isPcToken(t) ? "" : ' <span class="rc-sub">(GM rolls)</span>'}</label>`).join("") || '<div class="rc-sub">No tokens on the map.</div>'}</div>
+    <div class="rc-targets">${tokens.map(([tid, t]) => `<label><input class="rc-tk" type="checkbox" value="${esc(tid)}" ${tick(tid, t) ? "checked" : ""}> ${esc(tokenName(tid))}${isPcToken(t) ? "" : ' <span class="rc-sub">(GM rolls)</span>'}</label>`).join("") || '<div class="rc-sub">No tokens on the map.</div>'}</div>
     <div class="rc-act"><button type="button" data-send style="font-weight:bold">Send to the table</button>${current?.open ? '<button type="button" data-showcall>Show current call</button>' : ""}</div>`;
   const key = setupWin.body.querySelector(".rc-key"); if (key && prevKey && [...key.options].some((o) => o.value === prevKey)) key.value = prevKey;
 }

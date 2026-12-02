@@ -1,7 +1,7 @@
 // GM attack flow: token right-click > Attack > weapon / cantrip / spell > ghost on the map > click a cell or token > roll.
 // Reads the attacker's weapons and spells from their sheet (characters/npcs|pcs/<id>), rolls through the shared dice tray.
 import { readAt } from "../store.js";
-import { S, cellOf } from "./state.js";
+import { S, cellOf, tokenName as nameOf } from "./state.js";
 import { rollDice } from "./dice.js";
 import { el } from "./draw.js";
 import { effectBonuses } from "./effects.js";
@@ -128,7 +128,6 @@ export function beginAttack(tokenId, opt, hooks) {
 
 // ---- rolling ---------------------------------------------------------------
 function closeCard() { card?.remove(); card = null; }
-const nameOf = (id) => S.tokens[id]?.label || id;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function resolve(tokenId, opt, targets, cell, hooks) {

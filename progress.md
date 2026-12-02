@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-12-02
+
+### Done (backport from Geez2DVtt, 3dbackport.md items 1-9)
+- No panning while picking a spot; map pictures under props; unnamed tokens show as "Token xx".
+- Short right-click menus (`js/vtt/menu.js`); Image, Handouts, Pause and new Generate dungeon buttons.
+- Top-down: GM click works doors and levers, props drag without a tool, click to select then move, resize or turn
+  (`js/vtt/select.js`, `handles.js`). A token's angle shows on the top-down disc only.
+- Fixed the dungeon generator: vertical walls ran toward the top of the map.
+- Tests pass (152). In Chrome (throwaway table): prop drag, resize, turn, token resize, door click, token menu, generator,
+  GM and player pages load. Not tried: patrol and connect clicks, picture handles, playing as a character, touch.
+
 ## 2026-12-01
 
 ### Done (latest: firing traps, merged prop categories, .geezship)

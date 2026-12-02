@@ -1092,7 +1092,7 @@ function buildToken(id, t, i) {
   const g = entry.group, { ring, art } = tokenArt(t, id, i, entry), faint = t.hidden || !here(t), ghost = faint ? { transparent: true, opacity: 0.45 } : {};
   g.userData.pick = { type: "token", id };
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.09, 20), new THREE.MeshLambertMaterial({ color: ring, emissive: ring, emissiveIntensity: 0.25, flatShading: true, ...ghost })); base.position.y = 0.045; base.castShadow = !faint;
-  entry.disc = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: art, transparent: true, ...ghost })); entry.disc.position.y = 0.095;
+  entry.disc = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: art, transparent: true, ...ghost })); entry.disc.position.y = 0.095; entry.disc.rotation.y = -(t.rot || 0) * Math.PI / 180;
   // Sprites face the camera. On this floor they draw over the scene, so a wall never slices a picture; on other floors they stay hidden behind floors.
   const flat = (map, w, h) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: faint ? 0.45 : 1, depthTest: !!fp || !here(t), depthWrite: false, fog: false })); s.scale.set(w, h, 1); s.renderOrder = 11; g.add(s); return s; };
   entry.picture = flat(art, 0.82, 0.82);
@@ -1134,7 +1134,7 @@ function syncTokens() {
     if (!here(t) && !S.isGM) return; // other floors: only the GM sees who is there
     if (!S.isGM && !own && (!seenByRules(t) || (S.map.exploredEnabled !== false && !isCurrentlyVisible(t.x, t.y)))) return;
     seen.add(id);
-    const sig = JSON.stringify([t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini]);
+    const sig = JSON.stringify([t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.rot]);
     let e = tokens.get(id);
     if (!e || e.sig !== sig) { const old = e?.group.position.clone(); if (e) { tokenRoot.remove(e.group); disposeTree(e.group); } e = buildToken(id, t, i); e.sig = sig; if (old) e.group.position.copy(old); dirty = true; }
     const base = (lvOf(t) - nowLv()) * floorGap();

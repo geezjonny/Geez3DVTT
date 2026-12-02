@@ -48,8 +48,12 @@ function boundaries(occupied, width, height) {
   const edges = new Map();
   const add = (x1, y1, x2, y2) => { const vertical = x1 === x2, fixed = vertical ? x1 : y1, start = (vertical ? Math.min(y1, y2) : Math.min(x1, x2)) / 40; const k = `${vertical ? "v" : "h"}:${fixed}:${start}`; edges.set(k, { vertical, fixed, start }); };
   for (const item of occupied) { const [x, y] = item.split(",").map(Number); if (!occupied.has(key(x - 1, y))) add(x * 40, y * 40, x * 40, (y + 1) * 40); if (!occupied.has(key(x + 1, y))) add((x + 1) * 40, y * 40, (x + 1) * 40, (y + 1) * 40); if (!occupied.has(key(x, y - 1))) add(x * 40, y * 40, (x + 1) * 40, y * 40); if (!occupied.has(key(x, y + 1))) add(x * 40, (y + 1) * 40, (x + 1) * 40, (y + 1) * 40); }
-  const done = new Set(), out = {}; let n = 0;
-  for (const [k, e] of edges) { if (done.has(k)) continue; let end = e.start; while (edges.has(`${e.vertical ? "v" : "h"}:${e.fixed}:${end + 1}`)) { done.add(`${e.vertical ? "v" : "h"}:${e.fixed}:${end}`); end++; } done.add(k); out[`w${n++}`] = e.vertical ? { x1: e.fixed, y1: e.start, x2: e.fixed, y2: (end + 1) * 40 } : { x1: e.start * 40, y1: e.fixed, x2: (end + 1) * 40, y2: e.fixed }; }
+  const out = {}; let n = 0, at = (e, i) => edges.has(`${e.vertical ? "v" : "h"}:${e.fixed}:${i}`);
+  for (const e of edges.values()) {
+    if (at(e, e.start - 1)) continue;   // a wall starts only at the first edge of its run
+    let end = e.start + 1; while (at(e, end)) end++;
+    out[`w${n++}`] = e.vertical ? { x1: e.fixed, y1: e.start * 40, x2: e.fixed, y2: end * 40 } : { x1: e.start * 40, y1: e.fixed, x2: end * 40, y2: e.fixed };
+  }
   return out;
 }
 

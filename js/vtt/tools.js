@@ -379,6 +379,7 @@ export function initTools() {
   const bar = toolbar("build", "Build Controls", 180).body;
   bar.innerHTML = BUILD.map(([k, l, d]) => `<button type="button" class="barbtn" data-kind="${k}" title="${l}" aria-label="${l}">${svg(d)}</button>`).join("");
   bar.addEventListener("click", (e) => { const b = e.target.closest("[data-kind]"); if (b) toggleKind(b.dataset.kind); });
+  addBarButton({ id: "dungeon", label: "Generate dungeon", gmOnly: true, onClick: openGenerator });
   addBarButton({ id: "token", label: "Tokens", gmOnly: true, onClick: toggleTokens });
   document.addEventListener("keydown", (e) => { if (e.key.toLowerCase() === "r" && (S.placing || S.tool === "prop")) { palRot = (palRot + 90) % 360; const r=kw.prop?.body.querySelector('[data-pal="rot"]'); if(r)r.value=palRot; return; } if (e.key === "Escape" && (S.tool || S.placing)) setTool(null); });
   document.addEventListener("toolchange", renderToolbar);

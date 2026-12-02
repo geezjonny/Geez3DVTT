@@ -58,7 +58,7 @@ export function initView() {
     }
     const hnd = e.target.closest?.(".rhandle");
     if (hnd) { sizing = { mode: hnd.dataset.mode, before: { ...mapSize() } }; svg.setPointerCapture(e.pointerId); e.stopPropagation(); e.preventDefault(); return; }
-    const idle = e.button === 0 && !S.tool && !S.placing && !S.puzzleMode && !resizing && !svg.matches(".aiming") && !e.target.closest?.(".token, .obj") && !document.querySelector("#bar-ruler.on, #bar-ping.on") && !movableAt(toMap(e));
+    const idle = e.button === 0 && !S.tool && !S.placing && !S.puzzleMode && !S.pick && !resizing && !svg.matches(".aiming") && !e.target.closest?.(S.isGM ? ".token, .obj, .prop" : ".token, .obj") && !document.querySelector("#bar-ruler.on, #bar-ping.on") && !movableAt(toMap(e));
     if (e.button === 1 || (space && e.button === 0) || idle) { panning = { x: e.clientX, y: e.clientY, v: { ...(view || { x: X(), y: Y(), w: W(), h: H() }) } }; svg.setPointerCapture(e.pointerId); svg.classList.add("panning"); e.stopPropagation(); e.preventDefault(); }
   }, true);
   svg.addEventListener("pointermove", (e) => {

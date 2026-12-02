@@ -101,12 +101,12 @@ export function drawTokens() {
     if ((t.lv ?? 0) !== (S.level ?? S.map.level ?? 0) || !visibleToPlayer(t, Object.values(S.map.fog || {}), S.isGM, S.currentVisible, S.map.exploredEnabled !== false)) return;
     if (!S.isGM && S.map.exploredEnabled !== false && !isCurrentlyVisible(t.x, t.y)) return;
     const g = el("g", { class: `token ${t.hidden ? "hidden-obj" : ""}`, transform: `translate(${t.x} ${t.y})`, "data-id": id }, layer);
-    const b = el("g", { class: "tokbody" }, g);
+    const size = Number(t.size) || 1, b = el("g", { class: "tokbody", transform: `scale(${size})` }, g);
     if (S.turn === id) el("circle", { r: 24, class: "turn-ring" }, b);   // whose turn it is (initiative)
-    if (t.torch) el("circle", { r: TORCH_CELLS * 40, fill: glowFor("#ffb347"), "pointer-events": "none" }, b);   // held torch glow
+    if (t.torch) el("circle", { r: TORCH_CELLS * 40 / size, fill: glowFor("#ffb347"), "pointer-events": "none" }, b);   // held torch glow
     conditionsOf(t).forEach((c, k) => el("circle", { r: 21 + k * 4, fill: "none", stroke: CONDITIONS[c][1], "stroke-width": 3, class: "cond-ring", "pointer-events": "none" }, b).appendChild(document.createElementNS("http://www.w3.org/2000/svg", "title")).textContent = CONDITIONS[c][0]);
     el("circle", { r: 17, fill: t.color || (t.hp != null ? "#5a2a24" : COLORS[i % COLORS.length]), class: "stamp" }, b);
-    if (t.img) el("image", { href: t.img, x: -17, y: -17, width: 34, height: 34, preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#tokclip)", "pointer-events": "none" }, b);
+    if (t.img) el("image", { href: t.img, transform: `rotate(${t.rot || 0})`, x: -17, y: -17, width: 34, height: 34, preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#tokclip)", "pointer-events": "none" }, b);
     else { el("circle", { r: 12.5, class: "stamp-ring" }, b); el("text", { y: 1 }, b).textContent = (t.label || id).slice(0, 2); }
     const sheetHp = S.pcLive?.[S.tokPc?.[id]];   // a PC's sheet is the truth, even if the token also carries an old hp number
     if (sheetHp?.hp_max) el("text", { y: 28, class: "hp" }, b).textContent = `${sheetHp.hp_current ?? sheetHp.hp_max}/${sheetHp.hp_max}`;

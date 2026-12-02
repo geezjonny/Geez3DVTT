@@ -21,3 +21,14 @@ test("rooms do not overlap and the dungeon is reachable", () => {
   }
   assert.ok(connected(dungeonCells(d)));
 });
+
+test("every wall piece lies on a floor edge, once", () => {
+  const d = generateDungeon({ seed: "1" }), floor = dungeonCells(d), seen = new Set();
+  for (const w of Object.values(d.walls)) {
+    const v = w.x1 === w.x2, fixed = (v ? w.x1 : w.y1) / 40;
+    for (let a = (v ? w.y1 : w.x1) / 40; a < (v ? w.y2 : w.x2) / 40; a++) {
+      assert.notEqual(floor.has(v ? `${fixed - 1},${a}` : `${a},${fixed - 1}`), floor.has(v ? `${fixed},${a}` : `${a},${fixed}`));
+      assert.ok(!seen.has(`${v}:${fixed}:${a}`)); seen.add(`${v}:${fixed}:${a}`);
+    }
+  }
+});

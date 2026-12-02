@@ -3,7 +3,7 @@ import { watch, watchAt, read, readAt, txnAt, put as rawPut, patch as rawPatch }
 import { put, patch } from "./undo.js";
 import { play } from "./fx/fx.js";
 import { KINDS, SOURCES, behaviorsFor, statesOf, evaluate, onFired, newObject, demo, demoMap } from "../puzzle/index.js";
-import { $, S, cellOf, mapSize } from "./state.js";
+import { $, S, cellOf, mapSize, tokenName } from "./state.js";
 import { initWalk } from "./walk.js";
 // Players walk their own token smoothly with WASD / arrow keys: see walk.js.
 // Space opens or closes the nearest door within reach (1.5 cells) of your token; in 1st person it prefers the one you are facing.
@@ -24,6 +24,8 @@ document.addEventListener("keydown", (e) => {
   play("click"); put(`objects/${id}/state`, o.state === "open" ? "closed" : "open");
 });
 import { initView, applyView } from "./view.js";
+import { tidy } from "./menu.js";
+import { initSelect } from "./select.js";
 import { CONDITIONS } from "./conditions.js";
 import { initCmd } from "./cmd.js";
 import { initInitiative, addToInitiative, removeFromInitiative, inInitiative, startInitiative } from "./initiative.js";
@@ -197,6 +199,7 @@ function dropVehicle() {
   const changes = moveVehicle(S, mapSize(), id, dx, dy, vehicleSolid);
   if (Object.keys(changes).length) patch(changes); else for (const k of decks(S.map.vehicles, id)) S.v3d?.dragPiece("vehicle", k, from, from);
 }
+let propDrag = null;   // top-down; the tilted view drags props in its own handler below
 map.addEventListener("pointerdown", (e) => {
   if (S.pick?.zone === "link") { if (e.button === 0) connectTo(e, e.target.closest(".obj, .prop, .wall")?.dataset.id || wallAt(mapPoint(e))); return; }
   if (S.pick?.zone === "patrol") { if (e.button === 0) patrolPoint(mapPoint(e)); return; }
@@ -207,11 +210,13 @@ map.addEventListener("pointerdown", (e) => {
   if (!S.puzzleMode) {   // normal play: the GM clicks switches and dials; players use right-click > Interact
     const o = S.isGM && objEl && objects[objEl.dataset.id];
     if (SOURCES.includes(o?.kind)) { objDrag = { id: objEl.dataset.id, el: objEl, x0: p.x, y0: p.y, moved: false, use: true }; map.setPointerCapture(e.pointerId); return; }   // drag moves it, a click uses it
-    if (o?.kind === "dial") return useObject(objEl.dataset.id);
+    if (o && usable(o)) return useObject(objEl.dataset.id);
   } else {
     if (S.pick) return pickSpot(p);
     if (objEl) { objDrag = { id: objEl.dataset.id, el: objEl, x0: p.x, y0: p.y, moved: false }; map.setPointerCapture(e.pointerId); return; }
   }
+  const propEl = S.isGM && !S.puzzleMode && !S.tool && !S.placing && !objEl && !tokEl && e.target.closest(".prop");
+  if (propEl && S.map.props?.[propEl.dataset.id]) { propDrag = { id: propEl.dataset.id, x0: p.x, y0: p.y }; map.setPointerCapture(e.pointerId); return; }
   if (tokEl && !S.isGM) return;   // only the GM drags tokens; players use the keyboard
   if (tokEl) { S.dragging = tokEl;tokEl.setPointerCapture(e.pointerId); e.preventDefault(); return; }
   const vid = !S.puzzleMode && !objEl && movableAt(p);
@@ -227,6 +232,11 @@ map.addEventListener("pointermove", (e) => {
       objDrag.snap = s; objDrag.el.setAttribute("transform", `translate(${s.x - o.x} ${s.y - o.y})`); }
     return;
   }
+  if (propDrag) {
+    const p = mapPoint(e), a = S.map.props[propDrag.id]; if (!a || Math.hypot(p.x - propDrag.x0, p.y - propDrag.y0) < 6) return;
+    propDrag.cell = cellOf(p); S.v3d?.dragPiece("prop", propDrag.id, propDrag.cell, a);
+    return;
+  }
   const d = S.dragging;
   if (!d || !d.hasPointerCapture(e.pointerId)) return;
   const c = cellOf(mapPoint(e));
@@ -237,6 +247,7 @@ map.addEventListener("pointermove", (e) => {
 const release = (e) => {
   if (e.button > 0 || toolUp()) return;
   if (ride) return dropVehicle();
+  if (propDrag) { const { id, cell } = propDrag; propDrag = null; return cell ? patch({ [`map/props/${id}/x`]: cell.x, [`map/props/${id}/y`]: cell.y }) : undefined; }
   if (objDrag) {
     const { id, moved, snap, use } = objDrag; objDrag = null;
     if (moved && snap) put(`objects/${id}`, { ...S.objects[id], x: snap.x, y: snap.y, sx: snap.x, sy: snap.y, ...(snap.dir ? { dir: snap.dir } : {}) });
@@ -309,13 +320,13 @@ async function showTokenMenu(e, id) {
   document.body.appendChild(menu);
   const place = () => { const r = menu.getBoundingClientRect(); menu.style.left = Math.max(4, Math.min(innerWidth - r.width - 4, x)) + "px"; menu.style.top = Math.max(4, Math.min(innerHeight - r.height - 4, y)) + "px"; };
   const built = buildTokenMenu(menu, id, closeTokMenu, () => tokMenu === menu);
-  place(); await built; place();
+  tidy(menu); place(); await built; if (tokMenu === menu) { tidy(menu); place(); }
 }
 // Fills a container with a token's info and controls. done() is called after a button action; alive() says whether the container is still showing.
 async function buildTokenMenu(menu, id, done, alive) {
   const t = S.tokens[id]; if (!t) return;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const name = t.label || id;
+  const name = tokenName(id);
   menu.innerHTML = `<div><b>${esc(name)}</b></div><div>HP: ${t.hp != null ? `${t.hp} / ${t.max ?? t.hp}` : "—"}</div>`;
   if (S.isGM && !S.pcLive?.[S.tokPc?.[id]]?.hp_max) {   // GM: type or step a token's HP (a PC with a sheet keeps it there)
     const row = menu.children[1], box = (key, value, label) => `<input type="number" min="0" data-hp="${key}" value="${esc(value ?? "")}" placeholder="${key === "hp" ? "set" : "max"}" aria-label="${label}" style="width:3.5rem">`;
@@ -576,6 +587,7 @@ function showActionMenu(e, title, items, fields = [], extra) {
   extra?.(menu);
   for (const [label, fn] of items) { const btn = document.createElement("button"); btn.textContent = label; btn.addEventListener("click", () => { closeTokMenu(); fn(); }); menu.append(btn); }
   addFields(menu, fields);
+  tidy(menu);
   menu.style.left = e.clientX + "px"; menu.style.top = e.clientY + "px"; document.body.appendChild(menu);
   const r = menu.getBoundingClientRect(); menu.style.left = Math.max(4, Math.min(innerWidth - r.width - 4, e.clientX)) + "px"; menu.style.top = Math.max(4, Math.min(innerHeight - r.height - 4, e.clientY)) + "px";
 }
@@ -742,6 +754,7 @@ function useObject(id) {
 }
 
 if (S.isGM) initLoot({ loadPcs });
+initSelect();
 initStealth({ myToken: () => (S.isGM ? null : myTokenId()), toast });
 
 // Who this player is: kept in the browser, so walking, floors and roll call follow that character.

@@ -2,7 +2,7 @@
 // along with the guard, until the GM rules on it. Players can sneak (C) and listen (Q). The GM page runs the guards.
 import { mapLights } from "./light-types.js";
 import { watch, put, patch, readAt } from "../store.js";
-import { S, mapSize } from "./state.js";
+import { S, mapSize, tokenName as name } from "./state.js";
 import { addBarButton, floatWindow } from "./ui.js";
 import { isPcToken, wallPieces, doorsList } from "./draw.js";
 import { doorSeg } from "./reach.js";
@@ -32,7 +32,6 @@ export function initStealth({ myToken, toast }) {
   const brains = new Map(), held = new Set(), ignore = new Map(), cases = new Map(), moved = new Map(), sheets = new Map();
   let listen = { until: 0, ready: 0, score: 0 };
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-  const name = (id) => S.tokens[id]?.label || "someone";
 
   async function sheetOf(pc) {   // the character sheet, read once a minute at most
     const hit = sheets.get(pc); if (hit && Date.now() - hit.at < 60000) return hit.sheet;
@@ -106,7 +105,7 @@ export function initStealth({ myToken, toast }) {
     if (Object.keys(changes).length) patch(changes);
     const entry = { gid, at: { x: t.x, y: t.y }, note: t.sneak ? `Sneaking, Stealth ${t.stealth ?? "?"}` : "Not sneaking" };
     cases.set(tid, entry); drawCases();
-    toast(`${g.label || "A guard"} saw ${t.label || "someone"}!`);
+    toast(`${g.label || "A guard"} saw ${name(tid)}!`);
   }
 
   watch("stealth", (v) => {
