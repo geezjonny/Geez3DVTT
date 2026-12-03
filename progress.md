@@ -2,6 +2,11 @@
 
 ## 2026-12-03
 
+### Done (latest: zoom the flat map further out)
+- The 2D view zooms out to four map widths (`OUT` in `js/vtt/view.js`); it used to stop at the whole map. 3D unchanged.
+- Tests: `js/vtt/test` 155 pass. Checked on a local test table with simulated wheel events. Not tried: touch pinch.
+- Left open on purpose: test table `geez3d-claude-zoom` and the local server on port 8497; delete when finished.
+
 ### Done (latest: diagonal walls)
 - The Walls tool runs between any two grid corners (`segmentEnd` in `js/vtt/tools.js`); doors are still straight only.
 - Tests: `js/vtt/test` 155 pass. Drawn on a temporary local table, 2D and 3D.

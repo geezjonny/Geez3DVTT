@@ -12,10 +12,12 @@ const touches = new Map();   // active touch pointers, for pinch-zoom and two-fi
 const W = () => mapSize().cols * 40, H = () => mapSize().rows * 40;
 const X = () => mapSize().x * 40, Y = () => mapSize().y * 40;   // left and top edge
 
+const OUT = 4;   // how many map widths the flat view can zoom out to
+const within = (v, a, b) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), v));
 export function applyView() {
-  const w = W(), h = H(), z = view ? Math.max(1, w / view.w) : 1;
-  if (z <= 1.001) view = null;
-  if (view) { view.w = w / z; view.h = h / z; view.x = Math.max(X(), Math.min(X() + w - view.w, view.x)); view.y = Math.max(Y(), Math.min(Y() + h - view.h, view.y)); }
+  const w = W(), h = H(), z = view ? Math.max(1 / OUT, w / view.w) : 1;
+  if (Math.abs(z - 1) <= 0.001) view = null;
+  if (view) { view.w = w / z; view.h = h / z; view.x = within(view.x, X(), X() + w - view.w); view.y = within(view.y, Y(), Y() + h - view.h); }   // zoomed out, the map slides about inside the window
   const v = view || { x: X(), y: Y(), w, h };
   svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
   document.querySelector(".paper")?.style.setProperty("--ar", w / h);   // the page frame takes the map shape and fits the window, so nothing scrolls
@@ -26,7 +28,7 @@ export function applyView() {
 }
 export const zoomBy = (f, cx, cy) => {   // zoom about a map point (default: the middle of what is visible)
   if (S.v3d) return S.v3d.zoom(f);
-  const w = W(), h = H(), v = view || { x: X(), y: Y(), w, h }, nw = Math.max(w / 8, Math.min(w, v.w * f)), k = nw / v.w;
+  const w = W(), h = H(), v = view || { x: X(), y: Y(), w, h }, nw = Math.max(w / 8, Math.min(w * OUT, v.w * f)), k = nw / v.w;
   cx ??= v.x + v.w / 2; cy ??= v.y + v.h / 2;
   view = { x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k, w: nw, h: v.h * k }; applyView();
 };
