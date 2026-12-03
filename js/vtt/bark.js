@@ -1,6 +1,6 @@
 // Ability auras around the edges of a player's table while their sheet has the ability active:
-// thorned vines for a bark ability (Bark Arm, Barkskin), black and red cracks for Bloodthirst,
-// green flame for Queen of the Dead, crystal growth for Crystal Cannon, curling white wind for Wind Form.
+// thorned vines for a bark ability (Bark Arm, Barkskin), black bark with a red glow for Bloodthirst,
+// thorned vines with a pulsing green glow for Queen of the Dead, crystal growth for Crystal Cannon, curling white wind for Wind Form.
 import { watchAt } from "../store.js";
 
 export function abilityActive(pc, name) {
@@ -77,124 +77,109 @@ function creepers(w, h, coil = 1) {
   return vines;
 }
 
+const BARK = { outline: "#030101", bark: "#21140f", ridge: "#5b4638", thorn: "#140b08", edge: "#9a8470" };
+const BLACK_BARK = { outline: "#000000", bark: "#100b0d", ridge: "#554349", thorn: "#080405", edge: "#d8a0a4" };
+const DEAD_BARK = { outline: "#010402", bark: "#0c1710", ridge: "#3f5a45", thorn: "#060d08", edge: "#a6e8b4", sap: "#4dff7a", sapGlow: "#00ff55" };
+
+// Hooked thorns on alternating sides, drawn under the stem so their roots are hidden.
+function thorns(g, { thick, pts }, live, grown, wood) {
+  for (let i = 2; i < live.length - 1; i += 3) {
+    const [u, v, born] = live[i], [pu, pv] = live[i - 1], along = Math.atan2(v - pv, u - pu), side = i % 2 ? 1 : -1;
+    const grow = Math.min(1, (grown - born) * 6), long = (4.5 + thick) * (1 - .6 * i / pts.length) * grow, a = along + side * 1.15;
+    g.beginPath(); g.moveTo(u - Math.cos(along) * 3, v - Math.sin(along) * 3);
+    g.quadraticCurveTo(u + Math.cos(a) * long * .6, v + Math.sin(a) * long * .6, u + Math.cos(a - side * .5) * long * 1.3, v + Math.sin(a - side * .5) * long * 1.3);
+    g.lineTo(u + Math.cos(along) * 3, v + Math.sin(along) * 3); g.closePath();
+    g.fillStyle = wood.thorn; g.fill(); g.lineWidth = 1.2; g.strokeStyle = wood.edge; g.stroke();
+  }
+}
+
+// Tapers toward the growing tip. Outline, bark, ridge and glowing sap are separate passes so segments don't band.
+function vine(g, it, grown, wood) {
+  const { x, y, turn, thick, pts } = it, live = pts.filter((p) => p[2] <= grown);
+  if (live.length < 2) return;
+  g.save(); g.translate(x, y); g.rotate(turn); g.lineCap = "round";
+  thorns(g, it, live, grown, wood);
+  const passes = [[3.5, 1, 0, wood.outline], [0, 1, 0, wood.bark], [0, .28, -.22, wood.ridge]];
+  if (thick >= 6) passes.push([0, .24, .14, wood.sap || "#e0121c", wood.sapGlow || "#ff0014"]);   // glowing sap (blood-red unless the wood says) in the thickest vines
+  for (const [extra, scale, shift, ink, glow] of passes) {
+    g.shadowColor = glow || "transparent"; g.shadowBlur = glow ? 16 : 0;
+    for (let i = 1; i < live.length; i++) {
+      if (glow && Math.sin(i / 3.5 + thick) < .25) continue;   // broken into cracks
+      const [au, av] = live[i - 1], [bu, bv, born] = live[i];
+      const wide = thick * (1 - .7 * i / pts.length) * Math.min(1, .25 + (grown - born) * 4);
+      g.beginPath(); g.moveTo(au, av + wide * shift); g.lineTo(bu, bv + wide * shift);
+      g.lineWidth = wide * scale + extra; g.strokeStyle = ink; g.stroke();
+    }
+  }
+  g.restore();
+}
+
+// A soft coloured light behind the vines; draw it for all of them first.
+function halo(g, vines, grown, light, ink) {
+  for (const { x, y, turn, thick, pts } of vines) {
+    const live = pts.filter((p) => p[2] <= grown);
+    if (live.length < 2) continue;
+    g.save(); g.translate(x, y); g.rotate(turn); g.lineCap = "round"; g.lineJoin = "round";
+    g.beginPath(); live.forEach(([u, v]) => g.lineTo(u, v));
+    g.shadowColor = light; g.shadowBlur = 24; g.strokeStyle = ink; g.lineWidth = thick + 5; g.stroke();
+    g.restore();
+  }
+}
+
 export function initBark(myPc) {
   let vines = [];
   const build = (w, h) => { vines = creepers(w, h); };
 
-  // Hooked thorns on alternating sides, drawn under the stem so their roots are hidden.
-  function thorns(g, { thick, pts }, live, grown) {
-    for (let i = 2; i < live.length - 1; i += 3) {
-      const [u, v, born] = live[i], [pu, pv] = live[i - 1], along = Math.atan2(v - pv, u - pu), side = i % 2 ? 1 : -1;
-      const grow = Math.min(1, (grown - born) * 6), long = (4.5 + thick) * (1 - .6 * i / pts.length) * grow, a = along + side * 1.15;
-      g.beginPath(); g.moveTo(u - Math.cos(along) * 3, v - Math.sin(along) * 3);
-      g.quadraticCurveTo(u + Math.cos(a) * long * .6, v + Math.sin(a) * long * .6, u + Math.cos(a - side * .5) * long * 1.3, v + Math.sin(a - side * .5) * long * 1.3);
-      g.lineTo(u + Math.cos(along) * 3, v + Math.sin(along) * 3); g.closePath();
-      g.fillStyle = "#140b08"; g.fill(); g.lineWidth = 1.2; g.strokeStyle = "#9a8470"; g.stroke();
-    }
-  }
-
-  // Tapers toward the growing tip. Outline, bark, ridge and glowing sap are separate passes so segments don't band.
-  function vine(g, it, grown) {
-    const { x, y, turn, thick, pts } = it, live = pts.filter((p) => p[2] <= grown);
-    if (live.length < 2) return;
-    g.save(); g.translate(x, y); g.rotate(turn); g.lineCap = "round";
-    thorns(g, it, live, grown);
-    const passes = [[3.5, 1, 0, "#030101"], [0, 1, 0, "#21140f"], [0, .28, -.22, "#5b4638"]];
-    if (thick >= 6) passes.push([0, .24, .14, "#e0121c", "#ff0014"]);   // blood-red sap in the thickest vines
-    for (const [extra, scale, shift, ink, glow] of passes) {
-      g.shadowColor = glow || "transparent"; g.shadowBlur = glow ? 16 : 0;
-      for (let i = 1; i < live.length; i++) {
-        if (glow && Math.sin(i / 3.5 + thick) < .25) continue;   // broken into cracks
-        const [au, av] = live[i - 1], [bu, bv, born] = live[i];
-        const wide = thick * (1 - .7 * i / pts.length) * Math.min(1, .25 + (grown - born) * 4);
-        g.beginPath(); g.moveTo(au, av + wide * shift); g.lineTo(bu, bv + wide * shift);
-        g.lineWidth = wide * scale + extra; g.strokeStyle = ink; g.stroke();
-      }
-    }
-    g.restore();
-  }
-
   function draw(g, w, h, grown) {
     gloom(g, w, h, .85 * grown);   // darkness closing in with the vines
-    vines.forEach((v) => vine(g, v, grown));
+    vines.forEach((v) => vine(g, v, grown, BARK));
   }
 
   aura(myPc, "bark", /bark/i, build, draw);
 }
 
-// Seris: jagged cracks split inward from the edges, black with a blood-red light inside.
+// Seris: Bark Arm's vines in black bark, with a red glow behind them.
 export function initBloodthirst(myPc) {
-  let cracks = [];
-
-  function build(w, h) {
-    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    cracks = [];
-    // Straight runs with sharp kinks, forking as they go; each point remembers when the split reaches it.
-    function split(x, y, heading, length, thick, born, forks) {
-      const pts = [[x, y, born]];
-      for (let d = 0; d < length;) {
-        const run = 5 + rnd() * 9, a = heading + (rnd() - .5) * 1.5;
-        d += run; x += Math.cos(a) * run; y += Math.sin(a) * run;
-        const at = born + d / length * .4;
-        pts.push([x, y, at]);
-        if (forks && d < length * .8 && rnd() < .16) split(x, y, heading + (rnd() < .5 ? -1 : 1) * (.6 + rnd() * .6), (length - d) * .7, thick * .6, at, forks - 1);
-      }
-      cracks.push({ thick, pts });
-    }
-    const deep = Math.min(w, h) * .077;
-    for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]])
-      for (let at = rnd() * 40; at < len; at += 55 + rnd() * 75) {
-        const corner = Math.abs(at / len - .5) * 2, sx = x + Math.cos(turn) * at, sy = y + Math.sin(turn) * at;
-        // mostly slanting along the edge, so they stay shallow
-        split(sx, sy, turn + (rnd() < .5 ? .5 : Math.PI - .5) + (rnd() - .5) * .6, deep * (.5 + corner * .9 + rnd() * .7), 5 + corner * 4 + rnd() * 2, (1 - corner) * .3 + rnd() * .1, 2);
-      }
-  }
+  let vines = [];
 
   function draw(g, w, h, grown) {
-    gloom(g, w, h, .45 * grown);
-    g.save(); g.lineCap = "round";
-    // all the black first, then all the light, so crossings stay one open fissure
-    for (const [extra, scale, ink, glow] of [[3, 1.6, "#050002", "#3a0004"], [0, .42, "#9c0610", "#c4000c"]]) {
-      g.shadowColor = glow || "transparent"; g.shadowBlur = glow ? 7 : 0; g.strokeStyle = ink;
-      for (const { thick, pts } of cracks)
-        for (let i = 1; i < pts.length && pts[i - 1][2] < grown; i++) {
-          const [ax, ay, from] = pts[i - 1], [bx, by, to] = pts[i], k = Math.min(1, (grown - from) / (to - from));
-          g.lineWidth = thick * (1 - .85 * i / pts.length) * scale + extra;
-          g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + (bx - ax) * k, ay + (by - ay) * k); g.stroke();
-        }
-    }
-    g.restore();
+    gloom(g, w, h, .85 * grown);
+    halo(g, vines, grown, "#ff0018", "rgba(190, 6, 22, .42)");
+    vines.forEach((v) => vine(g, v, grown, BLACK_BARK));
   }
 
-  aura(myPc, "bloodthirst", /bloodthirst/i, build, draw);
+  aura(myPc, "bloodthirst", /bloodthirst/i, (w, h) => { vines = creepers(w, h); }, draw);
 }
 
-// Ashara: tongues of green fire licking in from every edge, redrawn as long as it burns.
+// Ashara: thorned vines in dead wood, with a green necrotic glow breathing in and out.
 export function initDeathFlame(myPc) {
+  let vines = [], drawn = -1;
+  const glow = document.createElement("canvas"), wood = document.createElement("canvas");
+  const build = (w, h) => { vines = creepers(w, h); glow.width = wood.width = w; glow.height = wood.height = h; drawn = -1; };
+
   function draw(g, w, h, grown, t) {
-    gloom(g, w, h, .5 * grown);
-    const deep = Math.min(w, h) * .09 * grown;
-    g.save(); g.globalCompositeOperation = "lighter";
+    if (grown !== drawn) {   // the shaded vines are costly, so they are only redrawn while growing; the pulse reuses them
+      for (const [layer, paint] of [[glow, (c) => halo(c, vines, grown, "#00ff55", "rgba(30, 220, 90, .75)")], [wood, (c) => vines.forEach((v) => vine(c, v, grown, DEAD_BARK))]]) {
+        const c = layer.getContext("2d"); c.clearRect(0, 0, w, h); paint(c);
+      }
+      drawn = grown;
+    }
+    const beat = .5 - .5 * Math.cos(t * 2.2), deep = Math.min(w, h) * (.05 + .13 * beat);   // one breath about every 3 seconds
+    gloom(g, w, h, .85 * grown);
+    g.save();
     for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]]) {
       g.save(); g.translate(x, y); g.rotate(turn);
-      for (const [tall, wide, step, speed, root, tip] of [[1.15, 40, 27, 2.1, "#0b7a2ccc", "#02301000"], [.72, 26, 21, 3.4, "#23e05a99", "#0a6a2400"], [.36, 18, 19, 5, "#d8ffb099", "#4dff7a00"]]) {
-        const fire = g.createLinearGradient(0, 0, 0, deep * tall * 1.2);
-        fire.addColorStop(0, root); fire.addColorStop(1, tip); g.fillStyle = fire;
-        g.beginPath();
-        for (let at = 0, i = 0; at <= len + step; at += step, i++) {
-          const flick = Math.max(.15, .7 + .45 * Math.sin(i * .9 - t * speed) * Math.sin(i * 2.7 + t * speed * .6) + .35 * Math.sin(i * 4.3 + t * speed * 1.4)), sway = (Math.sin(i * 1.7 + t * speed) + .6) * wide * .55, high = deep * tall * flick;
-          g.moveTo(at - wide / 2, -2);
-          g.bezierCurveTo(at - wide * .45, high * .45, at + sway * 1.4, high * .55, at + sway, high);
-          g.bezierCurveTo(at + sway * .2, high * .55, at + wide * .45, high * .4, at + wide / 2, -2);
-        }
-        g.fill();
-      }
-      g.restore();
+      const reach = g.createLinearGradient(0, 0, 0, deep);
+      reach.addColorStop(0, `rgba(40, 255, 110, ${(.2 + .3 * beat) * grown})`); reach.addColorStop(1, "rgba(10, 120, 50, 0)");
+      g.fillStyle = reach; g.fillRect(0, 0, len, deep); g.restore();
     }
+    g.globalAlpha = .25 + .75 * beat; g.drawImage(glow, 0, 0);
+    g.globalCompositeOperation = "lighter"; g.globalAlpha = .6 * beat; g.drawImage(glow, 0, 0);
     g.restore();
+    g.drawImage(wood, 0, 0);
   }
 
-  aura(myPc, "deathflame", /queen of the dead/i, () => {}, draw, true);
+  aura(myPc, "deathflame", /queen of the dead/i, build, draw, true);
 }
 
 // Rurik: Lark's creeping growth in crystal, with shards for thorns, an icy glaze and travelling glints.
@@ -230,23 +215,55 @@ export function initCrystal(myPc) {
   aura(myPc, "crystal", /crystal cannon/i, (w, h) => { veins = creepers(w, h); }, draw, true);
 }
 
-// Liora: Lark's creeping growth as curling white wind.
+// Liora: Lark's creeping growth as curling white wind, with eddies spinning all along the border.
 export function initWind(myPc) {
-  let strands = [];
+  let strands = [], eddies = [];
 
-  function draw(g, w, h, grown) {
-    g.save(); g.lineCap = "round"; g.shadowColor = "#cfefff"; g.shadowBlur = 8;
+  function build(w, h) {
+    strands = creepers(w, h, 2.1);
+    let seed = 31; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    eddies = [];
+    for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]])
+      for (let at = rnd() * 30; at < len; at += 48 + rnd() * 52) {
+        const corner = Math.abs(at / len - .5) * 2, r = 11 + rnd() * 17 + corner ** 3 * 22;
+        eddies.push({ x, y, turn, at, r, v: r * (.55 + rnd() * .45), spin: rnd() < .5 ? -1 : 1, speed: .5 + rnd() * .9, phase: rnd() * 7, born: (1 - corner) * .6 + rnd() * .15 });
+      }
+  }
+
+  // Strokes a tapering line as a soft wide pass under a bright thin one: glows without costly shadow blur.
+  function gust(g, pts, thick) {
+    for (let part = 0; part < 3; part++) {
+      const from = Math.floor(pts.length * part / 3), to = Math.min(pts.length, Math.floor(pts.length * (part + 1) / 3) + 1);
+      if (to - from < 2) continue;
+      g.beginPath(); for (let i = from; i < to; i++) g.lineTo(pts[i][0], pts[i][1]);
+      const wide = thick * (1 - .3 * part) + .5;
+      g.strokeStyle = "rgba(190, 232, 255, .16)"; g.lineWidth = wide + 6; g.stroke();
+      g.strokeStyle = `rgba(245, 253, 255, ${.85 - .2 * part})`; g.lineWidth = wide; g.stroke();
+    }
+  }
+
+  function draw(g, w, h, grown, t) {
+    g.save(); g.lineCap = "round"; g.lineJoin = "round";
     for (const { x, y, turn, thick, pts } of strands) {
       g.save(); g.translate(x, y); g.rotate(turn);
-      for (let i = 1; i < pts.length && pts[i][2] <= grown; i++) {
-        const [au, av] = pts[i - 1], [bu, bv] = pts[i], thin = 1 - .75 * i / pts.length;
-        g.beginPath(); g.moveTo(au, av); g.lineTo(bu, bv);
-        g.lineWidth = thick * .7 * thin + .6; g.strokeStyle = `rgba(245, 253, 255, ${.35 + .5 * thin})`; g.stroke();
+      gust(g, pts.filter((p) => p[2] <= grown), thick * .55);
+      g.restore();
+    }
+    for (const { x, y, turn, at, r, v, spin, speed, phase, born } of eddies) {
+      const k = Math.min(1, (grown - born) / .25); if (k <= 0) continue;
+      g.save(); g.translate(x, y); g.rotate(turn);
+      for (const [arm, size] of [[0, 1], [Math.PI, .62]]) {   // two arms, wound from the outside in
+        const pts = [];
+        for (let i = 0; i <= 30 * k; i++) {
+          const f = i / 30, a = phase + arm + spin * (t * speed * 1.6 + f * Math.PI * 3), far = r * size * (1 - .85 * f);
+          pts.push([at + Math.cos(a) * far, v + Math.sin(a) * far]);
+        }
+        gust(g, pts, 2.4 * size);
       }
       g.restore();
     }
     g.restore();
   }
 
-  aura(myPc, "wind", /wind form/i, (w, h) => { strands = creepers(w, h, 1.7); }, draw);
+  aura(myPc, "wind", /wind form/i, build, draw, true);
 }

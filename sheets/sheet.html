@@ -353,7 +353,8 @@ body.embed .state-screen{min-height:60vh}
 import {concentrationControls} from './js/vttcore.js';
 import { callTitle, callMod, answerCall, EXTRAS, passed, sgn } from './js/rollcall.js';
 import { swappedSpells } from './js/geez/spell-swap.js';
-import { boostedDamage, suppressedBy } from './js/geez/effects-model.js';
+import { boostedDamage, suppressedBy, effectDefinitions, appliedEffects } from './js/geez/effects-model.js';
+import { featEntries, featUses } from './js/geez/feats-model.js';
 import { db, ref, get, set, update, remove, push, onValue, runTransaction } from "./js/rodeo-firebase.js";
 const $   = id => document.getElementById(id);
 const GM_KEY = "jonny";
@@ -614,6 +615,15 @@ function buildCard(char) {
     }
     return `<div class="feat-item"><div class="feat-name">${esc(ab.label)}</div>${ab.effect_desc?`<div class="feat-desc">${esc(ab.effect_desc)}</div>`:''}</div>`;
   }).join('');
+  // Feats (Bloodthirst, Queen of the Dead) and built abilities kept as effects (Bark Arm).
+  const running = new Set(appliedEffects(char).map(e=>e.id));
+  const featCards = [...featEntries(char).filter(f=>f.id.startsWith('feats:')),
+    ...effectDefinitions(char).filter(e=>e.id.startsWith('effects:')&&['Ability','Feat'].includes(e.category))].map(f=>{
+    const uses = featUses(f);
+    const mods = (f.modifiers||[]).map(m=>`${m.target.replace(/[_:]/g,' ').toUpperCase()} ${m.operation==='multiply'?'×':m.operation==='set'?'=':m.value>=0?'+':''}${m.value}`).join(', ');
+    const meta = [running.has(f.id)?'Active':'', uses?`${uses.current}/${uses.max} uses`:''].filter(Boolean).join(' · ');
+    return `<div class="feat-item"><div class="feat-name">${esc(f.name||f.label)}${meta?` <span class="ability-charge-meta">${esc(meta)}</span>`:''}</div><div class="feat-desc">${esc(f.description||mods)}</div></div>`;
+  }).join('');
   const featuresText  = char.text_blocks?.features_traits||'';
   const profText      = char.text_blocks?.proficiencies_languages||'';
   const featuresBlock = featuresText?`<div class="feat-item"><div class="feat-desc" style="white-space:pre-wrap">${esc(featuresText)}</div></div>`:'';
@@ -644,7 +654,7 @@ function buildCard(char) {
     ${sensePills?`<div class="sp-section-title">Senses</div><div class="senses-block">${sensePills}</div>`:''}
     <div class="sp-section-title">Skills</div>
     <div class="skill-grid">${skillRowsHtml}</div>
-    ${abilityCards||featuresBlock?`<div class="sp-section-title">Features &amp; Traits</div>${abilityCards}${featuresBlock}`:''}
+    ${featCards||abilityCards||featuresBlock?`<div class="sp-section-title">Features &amp; Traits</div>${featCards}${abilityCards}${featuresBlock}`:''}
     ${profBlock}
   </div>`;
 

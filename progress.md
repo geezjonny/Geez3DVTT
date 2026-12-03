@@ -2,6 +2,14 @@
 
 ## 2026-12-02
 
+### Done (latest: aura rework and feats on the party sheet)
+- Bloodthirst: Bark Arm's shaded vines in black bark with a red glow. Queen of the Dead: the same vines in dead wood
+  with a green necrotic glow pulsing in and out. Wind Form: spinning white eddies over longer curls.
+- `sheets/sheet.html` now lists feats and built abilities (Bark Arm, Bloodthirst, Queen of the Dead) under
+  Features & Traits, view only. Rurik and Liora are still not unlocked.
+- Looked at on a local preview page; party sheet checked in Chrome with live data. Not tried: auras on the live table
+  or a weak PC (Queen of the Dead and Wind Form redraw continuously).
+
 ### Done (latest: Rurik and Liora story abilities)
 - Crystal Cannon (Rurik) and Wind Form (Liora), defined in `sheets/js/geez/future-abilities.js`. Nothing is on a sheet
   until the GM right-clicks the token and picks **Unlock**; then **Activate / End** and **Lock again**. Both once a day
