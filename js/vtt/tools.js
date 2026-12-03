@@ -403,13 +403,14 @@ function placeObject(kind, p, set = {}) {
     : {};
   put(`objects/${kind}${Date.now().toString(36)}`, { ...newObject(kind, snap.x, snap.y, n, { ...extra, ...set }), lv: S.level ?? 0, ...onShip() });
 }
-function segmentEnd(a, p) {
-  const v = vertex(p), s = segmentDoors(a, v);
+function segmentEnd(type, a, p) {
+  const v = vertex(p); if (type === "wall") return v;   // any corner, so walls can run diagonally
+  const s = segmentDoors(a, v);
   return { x: s.x2, y: s.y2 };
 }
 function beginSegment(type, e, p) {
   if (drag?.type === type && drag.pending) {
-    drag.pending = false; drag.b = segmentEnd(drag.a, p); drag.moved = drag.a.x !== drag.b.x || drag.a.y !== drag.b.y;
+    drag.pending = false; drag.b = segmentEnd(type, drag.a, p); drag.moved = drag.a.x !== drag.b.x || drag.a.y !== drag.b.y;
   } else {
     const a = vertex(p); drag = { type, a, b: a, pending: true, moved: false };
   }
@@ -553,7 +554,7 @@ export function toolMove(e, p) {
     if (drag.moved) { const c = cellOf(p), a = S.map.props[drag.id]; drag.to = c; drag.el.setAttribute("transform", `translate(${c.x - a.x} ${c.y - a.y})`); }
     return true;
   }
-  if (drag.type === "wall" || drag.type === "door") { const b = segmentEnd(drag.a, p); drag.b = b; drag.moved = drag.a.x !== b.x || drag.a.y !== b.y; preview(); return true; }
+  if (drag.type === "wall" || drag.type === "door") { const b = segmentEnd(drag.type, drag.a, p); drag.b = b; drag.moved = drag.a.x !== b.x || drag.a.y !== b.y; preview(); return true; }
   drag.b = ["floor", "room", "cut"].includes(drag.type) ? openCell(p) : cellOf(p); preview(); return true;
 }
 export function toolUp() {

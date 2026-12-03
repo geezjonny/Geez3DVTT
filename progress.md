@@ -2,6 +2,12 @@
 
 ## 2026-12-03
 
+### Done (latest: diagonal walls)
+- The Walls tool runs between any two grid corners (`segmentEnd` in `js/vtt/tools.js`); doors are still straight only.
+- Tests: `js/vtt/test` 155 pass. Drawn on a temporary local table, 2D and 3D.
+- Open: "the wall tool deselects after a wall" was not reproduced. Changing the Theme does deselect it and leaves the
+  Walls window open; waiting to hear if that was it.
+
 ### Done (latest: wooden walls)
 - 3D `wood` walls are long level planks with a flat top beam and plain wooden posts (`wallPlanks` in `js/vtt/view3d.js`).
   Before, every wall material was the stone brickwork in another colour; the others (timber, palisade too) still are.
