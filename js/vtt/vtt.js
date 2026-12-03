@@ -66,10 +66,10 @@ import { FACE } from "./stealth-rules.js";
 import { initTable } from "./table.js";
 import { EFFECT_PRESETS, effectsOf, effectRemaining, makeEffect, damageAdjustment, editHp } from "./effects.js";
 import { initExplored } from "./explored-vtt.js";
-import { initBark, initBloodthirst, initDeathFlame, initCrystal, initWind, abilityActive } from "./bark.js";
+import { initBark, initBloodthirst, initDeathFlame, initCrystal, initWind, tokenGlow } from "./bark.js";
 import { autoActivate } from "./autoability.js";
 import { FUTURE_ABILITIES, setUnlocked } from "../../sheets/js/geez/future-abilities.js";
-import { changeEffects, resistedTypes } from "../../sheets/js/geez/effects-model.js";
+import { changeEffects, effectDefinitions, resistedTypes } from "../../sheets/js/geez/effects-model.js";
 import { visibleToPlayer } from "./visibility.js";
 
 S.refreshLighting = () => drawObjects();
@@ -135,7 +135,7 @@ watch("objects", (v) => {
 });
 watch("tokens", (v) => { S.tokens = v || {}; followOwnFloor(); drawTokens(); drawTray(); afterChange(); document.dispatchEvent(new Event("tokenschanged")); trackPcs(); });
 // Live HP and auras: every PC token follows its sheet (characters/pcs/<id>) and redraws when it changes.
-S.pcLive = {}; S.tokPc = {}; S.necro = {};
+S.pcLive = {}; S.tokPc = {}; S.glow = {};
 const pcWatched = new Set();
 let pcTrackBusy = false;
 async function trackPcs() {
@@ -145,7 +145,7 @@ async function trackPcs() {
       if (!isPcToken(t) || S.tokPc[tid]) continue;
       const pcId = await pcIdFor(t); if (!pcId) continue;
       S.tokPc[tid] = pcId;
-      if (!pcWatched.has(pcId)) { pcWatched.add(pcId); watchAt(`characters/pcs/${pcId}`, (pc) => { S.pcLive[pcId] = pc?.combat || null; S.necro[pcId] = abilityActive(pc, /queen of the dead/i); drawTokens(); liveMenu(pcId); if (S.isGM && autoActivate(pc)) autoAbility(pcId); }); }
+      if (!pcWatched.has(pcId)) { pcWatched.add(pcId); watchAt(`characters/pcs/${pcId}`, (pc) => { S.pcLive[pcId] = pc?.combat || null; S.glow[pcId] = tokenGlow(pc); drawTokens(); liveMenu(pcId); if (S.isGM && autoActivate(pc)) autoAbility(pcId); }); }
     }
   } finally { pcTrackBusy = false; }
 }
@@ -444,24 +444,27 @@ async function buildTokenMenu(menu, id, done, alive) {
     });
     menu.append(w);
   }
-  if (pc && FUTURE_ABILITIES[pc.id] && alive()) { const box = document.createElement("div"); menu.append(box); storyAbility(box, pc.id, FUTURE_ABILITIES[pc.id]); }
+  if (pc && alive()) { const box = document.createElement("div"); menu.append(box); abilityButtons(box, pc.id, FUTURE_ABILITIES[pc.id]); }
   if (pc && alive()) invBtn(pc.id);
   if (pc && alive()) { const eb = document.createElement("button"); eb.textContent = "Equipment"; eb.addEventListener("click", (ev) => { openEquipment({ tokenId: id, name, pcId: pc.id, isGM: S.isGM, x: ev.clientX + 12, y: ev.clientY + 12 }); done(); }); menu.append(eb); }
   else if (!pc && S.isGM && alive()) invBtn(null);   // a token that is not a known PC keeps its own list
   if (pc && alive()) viewSheet();
 }
-// GM: unlock a character's story ability, then switch it on and off.
-async function storyAbility(box, pcId, ability) {
-  const path = `characters/pcs/${pcId}`, id = `feats:${ability.key}`, name = ability.value.label;
+// GM: switch a character's abilities on and off for the story (no use spent, no HP requirement), and unlock story abilities.
+async function abilityButtons(box, pcId, story) {
+  const path = `characters/pcs/${pcId}`;
   const show = (pc) => {
-    const has = pc?.feats?.[ability.key], on = !!pc?.activeEffects?.[id];
     const button = (text, change) => { const b = document.createElement("button"); b.textContent = text; b.addEventListener("click", async () => {
       b.disabled = true;
       try { const r = await txnAt(path, (now) => { if (!now) return; const next = structuredClone(now); change(next); return next; }); show(r.snapshot.val()); }
-      catch (err) { console.warn(`${name} not saved`, err); b.textContent = err.message; }
+      catch (err) { console.warn("Ability not saved", err); b.textContent = err.message; }
     }); return b; };
-    box.replaceChildren(...(!has ? [button(`Unlock ${name}`, (p) => setUnlocked(p, ability, true))]
-      : [button(`${on ? "End" : "Activate"} ${name}`, (p) => changeEffects(p, { type: on ? "end" : "activate", id })), button(`Lock ${name} again`, (p) => setUnlocked(p, ability, false))]));
+    const buttons = effectDefinitions(pc || {}).filter((e) => e.mode === "activated" && !e.consume && !e.spentConsumable).map((e) => {
+      const on = !!pc.activeEffects?.[e.id];
+      return button(`${on ? "End" : "Activate"} ${e.label}`, (p) => changeEffects(p, { type: on ? "end" : "force", id: e.id }));
+    });
+    if (story) { const has = !!pc?.feats?.[story.key]; buttons.push(button(has ? `Lock ${story.value.label} again` : `Unlock ${story.value.label}`, (p) => setUnlocked(p, story, !has))); }
+    box.replaceChildren(...buttons);
   };
   try { show(await readAt(path)); } catch (err) { console.warn("Could not read abilities", err); }
 }

@@ -30,6 +30,15 @@ test('Wind Form: locked until unlocked, needs over 50% HP, swaps stealth for win
   assert.equal(p.activeEffects[id], undefined);
 });
 
+test('GM can switch an ability on for the story with no use left and low HP', () => {
+  const p = pc(1), id = 'feats:wind_form';
+  setUnlocked(p, FUTURE_ABILITIES.liora, true);
+  p.feats.wind_form.current = 0;
+  changeEffects(p, { type: 'force', id });
+  assert.equal(p.activeEffects[id].remainingMinutes, 1440);
+  assert.equal(p.feats.wind_form.current, 0);
+});
+
 test('Crystal Cannon: automatic at 10% only once unlocked, resists, grants Crystal Stream', () => {
   const crystal = FUTURE_ABILITIES.rurik, p = pc(4);
   validateEffect(crystal.value);

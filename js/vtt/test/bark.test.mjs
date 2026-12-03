@@ -17,3 +17,14 @@ test("bark shows only while a bark ability is running", () => {
   assert.equal(abilityActive(pc(60, "Bloodthirst"), /bloodthirst/i), true);
   assert.equal(abilityActive(pc(-1, "Queen of the Dead"), /queen of the dead/i), true);
 });
+
+test("a token glows in the colour of whichever ability is on", () => {
+  const block = src.slice(src.indexOf("function abilityActive"), src.indexOf("const GROW_MS")) + src.slice(src.indexOf("const TOKEN_GLOWS"), src.indexOf("function aura("));
+  const part = block.replaceAll("export ", "");
+  const tokenGlow = new Function(`${part}; return tokenGlow`)();
+  const pc = (label) => ({ feats: { x: { label } }, activeEffects: { "feats:x": { remainingMinutes: -1 } } });
+  const colours = ["Bark Arm", "Bloodthirst", "Queen of the Dead", "Crystal Cannon", "Wind Form"].map((n) => tokenGlow(pc(n)));
+  assert.equal(new Set(colours.filter(Boolean)).size, 5);
+  assert.equal(tokenGlow(pc("Rage")), null);
+  assert.equal(tokenGlow({ feats: { x: { label: "Wind Form" } } }), null);
+});

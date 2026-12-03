@@ -11,6 +11,9 @@ export function abilityActive(pc, name) {
 }
 
 const GROW_MS = 4500;
+const TOKEN_GLOWS = [[/bark/i, "#e0962f"], [/bloodthirst/i, "#ff2436"], [/queen of the dead/i, "#3dff7a"], [/crystal cannon/i, "#52c8ff"], [/wind form/i, "#eefaff"]];
+// The colour a character's token glows while one of these abilities is on, or null.
+export const tokenGlow = (pc) => TOKEN_GLOWS.find(([name]) => abilityActive(pc, name))?.[1] || null;
 function aura(myPc, domId, name, build, draw, flicker = false) {
   const canvas = document.createElement("canvas"), g = canvas.getContext("2d");
   canvas.id = domId; canvas.setAttribute("aria-hidden", "true");

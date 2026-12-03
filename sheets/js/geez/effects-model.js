@@ -134,6 +134,8 @@ export function changeEffects(pc, action, recipient = pc) {
     return;
   }
   if (!existing) throw new Error('Effect is unavailable.');
+  // The GM switching something on for the story: no use is spent and HP or other requirements don't apply.
+  if (action.type === 'force') { (pc.activeEffects ||= {})[action.id] = { remainingMinutes: existing.duration_minutes || -1 }; return; }
   if (action.type === 'end') { if (pc.activeEffects) delete pc.activeEffects[action.id]; return; }
   if (action.type === 'delete') {
     if (group !== 'effects') throw new Error('Existing abilities cannot be deleted here.');

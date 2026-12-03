@@ -2,6 +2,15 @@
 
 ## 2026-12-02
 
+### Done (latest: GM activates abilities, token glows)
+- GM token menu lists a character's activated abilities with **Activate / End**; no use spent, no HP requirement
+  (`force` in `effects-model.js`). Rurik and Liora still need **Unlock** first.
+- A token or 3D mini glows in the ability's colour while one is on (2D and 3D): bark amber, Bloodthirst red, Queen of the
+  Dead green, Crystal Cannon blue, Wind Form white.
+- Queen of the Dead is active on Ashara's live sheet, use spent (intended for the campaign).
+- Careful when testing on a `?root` table: a GM page with a low-HP character's token auto-activates on the live sheet.
+- Tests: all four suites, 247 pass. Menu and glows checked in Chrome; Activate itself not clicked on a live sheet.
+
 ### Done (latest: aura rework and feats on the party sheet)
 - Bloodthirst: Bark Arm's shaded vines in black bark with a red glow. Queen of the Dead: the same vines in dead wood
   with a green necrotic glow pulsing in and out. Wind Form: spinning white eddies over longer curls.
