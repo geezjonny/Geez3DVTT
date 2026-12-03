@@ -20,9 +20,10 @@ export const propArt = (kind) => {
 };
 
 const tile = (id, file, extra = "") => `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${SPAN}" height="${SPAN}"><image href="${file}" width="${SPAN}" height="${SPAN}"/>${extra}</pattern>`;
+const WARM = `<rect width="${SPAN}" height="${SPAN}" fill="#9a5a24" opacity="0.5"/>`;   // wood.png is greyish: tint it brown, keep its grain
 // The patterns and the style rules that put them on floors and walls.
 export function artSheet() {
-  const defs = [...FLOOR_ART.map((m) => tile(`art-floor-${m}`, artFile("floor", m))), ...WALL_ART.map((m) => tile(`art-wall-${m}`, artFile("wall", m)))].join("");
+  const defs = [...FLOOR_ART.map((m) => tile(`art-floor-${m}`, artFile("floor", m))), ...WALL_ART.map((m) => tile(`art-wall-${m}`, artFile("wall", m), m === "wood" ? WARM : ""))].join("");
   const css = [".wall { stroke: url(#art-wall-stone); stroke-width: 9; }", ...FLOOR_ART.map((m) => `.floorrect.f-${m} { fill: url(#art-floor-${m}); }`), ...WALL_ART.map((m) => `.wall.m-${m} { stroke: url(#art-wall-${m}); }`)].join("\n");
   return { defs, css: pixel ? `${css}
 #map image[href^="pixel/"] { image-rendering: pixelated; }

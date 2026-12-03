@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-12-03
+
+### Done (latest: wooden walls)
+- 3D `wood` walls are long level planks with a flat top beam and plain wooden posts (`wallPlanks` in `js/vtt/view3d.js`).
+  Before, every wall material was the stone brickwork in another colour; the others (timber, palisade too) still are.
+- 2D wooden walls: the greyish `texture/wall/wood.png` is tinted brown (`js/vtt/paint.js`).
+- Tests: `js/vtt/test` 155 pass. Looked at on temporary local tables (3D and 2D Dark).
+- Not tried: Low quality, top-down, a door in a wooden wall close up, 2D Pixel.
+- Noted: a `.dd2vtt` ship takes more floors with **Add as this floor of …**; Make ship (drawn) ships cannot import one.
+  A floor added to an already turned ship would not have its walls turned (from reading the code).
+
 ## 2026-12-02
 
 ### Done (latest: GM activates abilities, token glows)

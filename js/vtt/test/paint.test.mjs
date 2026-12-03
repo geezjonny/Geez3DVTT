@@ -14,6 +14,7 @@ test("every floor and wall material and painted prop has its picture", () => {
   ["barrel", "torch_sconce", "table"].forEach((k) => there(propArt(k)));
   assert.equal(propArt("no_such_prop"), null);
   assert.ok(artSheet().css.includes(".floorrect.f-wood { fill: url(#art-floor-wood); }"));
+  assert.ok(artSheet().defs.includes('fill="#9a5a24"'));
 });
 
 test("doors swing and water flows", () => {

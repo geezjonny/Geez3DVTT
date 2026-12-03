@@ -666,11 +666,24 @@ function buildFloorBlocks(into, lv, floors, ground) {
     if (mesh) mesh.receiveShadow = true;
   }
 }
+// A wooden wall: long level planks over a dark core, with a top beam. No stone wear.
+function wallPlanks([x1, z1, x2, z2], H, rnd, into) {
+  const len = Math.hypot(x2 - x1, z2 - z1), ry = along(x2 - x1, z2 - z1);
+  const put = (a, b, y, h, thick, k) => into.push({ m: matrix(x1 + (x2 - x1) * (a + b) / 2 / len, y, z1 + (z2 - z1) * (a + b) / 2 / len, ry, b - a, h, thick), c: new THREE.Color(WALL_COL.wood).multiplyScalar(k) });
+  put(0, len, H / 2, H, THICK * 0.7, 0.4);
+  const rows = Math.max(1, Math.round(H / 0.24)), rh = H / rows, n = Math.max(1, Math.round(len / 3.5));
+  for (let r = 0; r < rows; r++) {
+    const cuts = [0, ...Array.from({ length: n - 1 }, (_, i) => (i + (r % 2 ? 0.65 : 1.15)) * len / n), len];
+    for (let i = 1; i < cuts.length; i++) put(cuts[i - 1] + (i > 1 ? 0.006 : 0), cuts[i] - (i < cuts.length - 1 ? 0.006 : 0), rh * (r + 0.5), rh - 0.018, THICK * (0.96 + rnd() * 0.08), 0.9 + rnd() * 0.2);
+  }
+  put(0, len, H + 0.045, 0.09, THICK + 0.07, 1.15);
+}
 function buildWalls(H) {
-  const blocks = [], posts = [], spires = [], rnd = random(7), moss = new THREE.Color(0x1f2b16);
+  const blocks = [], boards = [], posts = [], spires = [], rnd = random(7), moss = new THREE.Color(0x1f2b16);
   for (const { seg: [x1, z1, x2, z2], mat: m } of data.walls) {
     const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz), ry = along(dx, dz);
     if (len < 0.01) continue;
+    if (m === "wood") { wallPlanks([x1, z1, x2, z2], H, rnd, boards); continue; }
     const put = (t, y, sx, sy, sz, c, wobble = 0) => blocks.push({ m: matrix(x1 + dx * t, y, z1 + dz * t, ry + wobble, sx, sy, sz), c });
     const n = Math.max(1, Math.round(len / 0.55)), tint = (t) => stone(x1 + dx * t, z1 + dz * t, rnd, m);
     if (Q.blocks) {
@@ -692,12 +705,15 @@ function buildWalls(H) {
     } else { put(0.5, H / 2, len, H, THICK, tint(0.5)); put(0.5, H + 0.04, len, 0.09, THICK + 0.07, tint(0.5).multiplyScalar(1.3)); }
   }
   const joints = new Map(), key = (x, z) => `${Math.round(x * 20)},${Math.round(z * 20)}`;
-  for (const { seg: [x1, z1, x2, z2] } of data.walls) for (const [x, z, ox, oz] of [[x1, z1, x2, z2], [x2, z2, x1, z1]]) {
+  for (const { seg: [x1, z1, x2, z2], mat: m } of data.walls) for (const [x, z, ox, oz] of [[x1, z1, x2, z2], [x2, z2, x1, z1]]) {
     const k = key(x, z), len = Math.hypot(ox - x, oz - z) || 1;
     if (!joints.has(k)) joints.set(k, { x, z, dirs: [] });
     joints.get(k).dirs.push([(ox - x) / len, (oz - z) / len]);
+    if (m === "wood") joints.get(k).wood = true;
   }
-  const post = (x, z, r, h) => { const c = stone(x, z, rnd), spin = rnd() * 6; posts.push({ m: matrix(x, h / 2, z, spin, r, h, r), c }); spires.push({ m: matrix(x, h + 0.13 * r, z, spin, r, r, r), c: c.clone().multiplyScalar(0.75) }); };
+  const post = (x, z, r, h) => {
+    if (joints.get(key(x, z))?.wood) return boards.push({ m: matrix(x, h / 2, z, 0, r * 0.3, h, r * 0.3), c: new THREE.Color(WALL_COL.wood).multiplyScalar(0.75) });
+    const c = stone(x, z, rnd), spin = rnd() * 6; posts.push({ m: matrix(x, h / 2, z, spin, r, h, r), c }); spires.push({ m: matrix(x, h + 0.13 * r, z, spin, r, r, r), c: c.clone().multiplyScalar(0.75) }); };
   for (const { x, z, dirs } of joints.values()) if (dirs.length !== 2 || dirs[0][0] * dirs[1][0] + dirs[0][1] * dirs[1][1] > -0.9) post(x, z, 1, H + 0.16);
   for (const d of data.doors) if (d.kind !== "secret") { post(d.seg[0], d.seg[1], 0.85, H + 0.2); post(d.seg[2], d.seg[3], 0.85, H + 0.2); }
   for (const d of data.doors.filter((d) => d.kind === "arch")) { // an open archway: lintel and two stepped shoulders
@@ -713,6 +729,7 @@ function buildWalls(H) {
     blocks.push({ m: onSeg(d.seg, H * 0.92, H * 0.16, THICK * 1.05), c: stone(x, z, rnd) });
   }
   instances(chunk(Q.blocks ? 0.045 : 0), stoneMat(), blocks);
+  instances(boxGeo(1, 1, 1), stoneMat(), boards);
   instances(new THREE.CylinderGeometry(0.14, 0.2, 1, 6), stoneMat(), posts);
   instances(new THREE.ConeGeometry(0.2, 0.28, 4), stoneMat(), spires);
 }
