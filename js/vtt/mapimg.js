@@ -5,10 +5,9 @@
 import { watch, put, read } from "../store.js";
 import { S } from "./state.js";
 import { setRefImage, clearRefImage, setRefOpacity } from "./refimage.js";
-import { parseDD2VTT } from "./dd2vtt.js";
+import { parseDD2VTT, HOSTED } from "./dd2vtt.js";
 import { vehicleAt } from "./vehicles.js";
 
-const HOSTED = "https://geezjonny.github.io/GeezSheets/";   // the map library lives on the GeezSheets site
 const CHUNK = 400 * 1024, MAX_B64 = 6 * 1024 * 1024;
 let token = 0;
 

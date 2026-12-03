@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { existsSync, readFileSync } from "node:fs";
@@ -15,8 +16,8 @@ test("parses a minimal Universal VTT map", () => {
   assert.deepEqual(map.lights[0], { x: 40, y: 40, radius: 160, color: "#ff8040" });
 });
 
-test("sanity-checks available GeezSheets battlemap samples", () => {
-  const dir = "C:/Users/jonge/Documents/GitHub/GeezSheets/battlemap";
+test("sanity-checks available battlemap samples", () => {
+  const dir = fileURLToPath(new URL("../../../battlemap", import.meta.url));
   const names = ["cavesystem.dd2vtt", "prison_00.dd2vtt"];
   const present = names.filter((name) => existsSync(`${dir}/${name}`));
   if (!present.length) return;

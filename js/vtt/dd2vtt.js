@@ -237,7 +237,8 @@ export async function listGeezPlaces() {
   const all = (await readAt("v2/worlds/gaia/entities")) || {};
   return Object.values(all).filter((e) => e?.kind === "place" && e.data?.dd2vtt).map((e) => ({ name: e.name || e.id, file: e.data.dd2vtt })).sort((a, b) => a.name.localeCompare(b.name));
 }
-export const geezMapUrl = (file) => `https://geezjonny.github.io/GeezSheets/battlemap/${encodeURIComponent(file)}`;
+export const HOSTED = new URL("../../", import.meta.url).href;   // the map library, battlemap/, ships with this site
+export const geezMapUrl = (file) => new URL(`battlemap/${encodeURIComponent(file)}`, HOSTED).href;
 
 export async function exportDD2VTT() {
   const [{ S }, { mapSize }] = await Promise.all([import("./state.js"), import("./state.js")]);

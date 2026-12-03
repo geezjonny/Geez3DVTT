@@ -1,6 +1,7 @@
 # Progress
 
 ## 2026-12-03
+- Copied the 41 `.dd2vtt` maps and `index.json` from GeezSheets into `battlemap/`; the board now loads them from this site. GeezSheets keeps its copies.
 
 ### Done (latest: import ship floors inside Make ship) - ship work shelved here
 - **Make ship** has **Import floor (.dd2vtt)**: the file becomes the viewed floor of the ship, edits join it, **Accept

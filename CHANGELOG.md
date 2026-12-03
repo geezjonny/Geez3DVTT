@@ -2,6 +2,11 @@
 
 What changed in Geez3DVTT, newest first.
 
+## 2026-12-03
+
+### Map library
+- The battle map library (`battlemap/`) now lives in this repo and loads from this site, not from GeezSheets.
+
 ## 2026-12-01
 
 ### Ships that turn
