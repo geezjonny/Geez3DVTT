@@ -328,12 +328,13 @@ const onShip = () => (S.map.vehicles?.[S.drawing] ? { vehicle: S.drawing } : {})
 let shipWin = null;
 export function makeShip(id = null) {   // an id: keep building that ship
   if (S.drawing) finishShip();
-  S.drawing = id || uid("v");
+  S.drawing = S.map.vehicles?.[id]?.ship || id || uid("v");   // an upper floor stands for its ship
   if (!id) rawPut(`map/vehicles/${S.drawing}`, { drawn: true, name: "Ship" });   // not an undo step: undoing a first floor keeps the ship
   if (!shipWin) {
     shipWin = floatWindow({ id: "make-ship", title: "Make ship", x: 190, y: 330, hidden: true }); shipWin.body.className += " palkind";
-    shipWin.body.innerHTML = `<form class="prop-options"><span>Draw the ship now: floors, walls, doors and props, on any floor. It all becomes one piece.</span><label>Name <input name="name" type="text" maxlength="40"></label><button type="submit">Done</button></form>`;
+    shipWin.body.innerHTML = `<form class="prop-options"><span>Choose a floor, import its .dd2vtt or draw it, then edit. It all becomes one piece.</span><label>Name <input name="name" type="text" maxlength="40"></label><button type="button" data-import>Import floor (.dd2vtt)</button><button type="submit">Accept ship</button></form>`;
     shipWin.body.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); finishShip(); });
+    shipWin.body.querySelector("[data-import]").addEventListener("click", async () => (await import("./dd2vtt.js")).importShipFloor(S.drawing));
     shipWin.body.addEventListener("change", (e) => { if (S.map.vehicles?.[S.drawing]) put(`map/vehicles/${S.drawing}/name`, e.target.value.trim() || "Ship"); });
     shipWin.el.addEventListener("fwin-close", () => finishShip());
   }
@@ -343,7 +344,7 @@ export function makeShip(id = null) {   // an id: keep building that ship
 function finishShip() {
   const id = S.drawing; if (!id) return;
   S.drawing = null; shipWin?.hide();
-  if (!hasParts(S, id)) rawPut(`map/vehicles/${id}`, null);   // nothing was drawn
+  if (S.map.vehicles?.[id]?.drawn && !hasParts(S, id)) rawPut(`map/vehicles/${id}`, null);   // nothing was drawn or imported
   stopBuilding(); syncPalette();   // drawing over, so the next drag moves the ship
 }
 

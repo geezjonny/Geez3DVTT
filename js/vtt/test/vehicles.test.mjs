@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asVehicle, moveVehicle, turnVehicle, shipFrame, pictureShip, removeVehicle, unlinkVehicle, vehicleAt, decks, shipsWithout, hasParts, outline } from "../vehicles.js";
+import { asVehicle, moveVehicle, turnVehicle, shipFrame, pictureShip, removeVehicle, unlinkVehicle, vehicleAt, decks, shipsWithout, hasParts, outline, floorSlot, canTurn } from "../vehicles.js";
 import { imageIds } from "../scenefile.js";
 
 const data = { cols: 4, rows: 2, walls: [{ x1: 0, y1: 0, x2: 160, y2: 0 }], doors: [{ x: 40, y: 20, seg: [20, 20, 60, 20] }], lights: [{ x: 60, y: 60, radius: 80 }] };
@@ -129,4 +129,17 @@ test("a ship round-trips through .geezship, renamed, moved and with its links ke
   assert.deepEqual(changes["objects/t1-x"].links, { "t2-x": { activate: true } });
   assert.equal(changes["map/vehicles/s1-x"].drawn, true);
   assert.throws(() => placeShip({ format: "other" }, { x: 0, y: 0, lv: 0 }, "-x"));
+});
+
+test("files go into the ship being built, one picture a floor; a ship with drawn floors does not turn", () => {
+  assert.deepEqual(floorSlot({ s: { drawn: true } }, "s", 0), { vid: "s" });
+  const vehicles = { s: { x: 40, y: 80, w: 160, h: 80, lv: 0 } };
+  assert.deepEqual(floorSlot(vehicles, "s", 1), { ship: { ship: "s", x: 40, y: 80 } });
+  assert.ok(floorSlot(vehicles, "s", 0).error);
+  assert.ok(floorSlot({ s: { ...vehicles.s, rot: 15 } }, "s", 1).error);
+  const state = { map: { vehicles, floors: {} } };
+  assert.equal(canTurn(state, "s"), true);
+  state.map.floors.f = { x: 40, y: 80, w: 40, h: 40, vehicle: "s" };
+  assert.equal(canTurn(state, "s"), false);
+  assert.deepEqual(turnVehicle(state, "s", 90), {});
 });

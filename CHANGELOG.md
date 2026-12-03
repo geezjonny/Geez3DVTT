@@ -26,6 +26,8 @@ What changed in Geez3DVTT, newest first.
   All floors then move, lock and delete as one.
 
 ### Make ship
+- **Import floor (.dd2vtt):** in the Make ship window, add a file as the floor you are viewing, edit it, then **Accept
+  ship**. Right-click an imported ship > **Keep building** to edit it again.
 - **Build Controls > Make ship:** while it is on, every floor, wall, door, light and prop you draw, on any floor, is one
   ship. Press **Done**, then drag it. Right-click: keep building, lock, unlink back into ordinary pieces, or delete.
 

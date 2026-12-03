@@ -4,7 +4,7 @@
 import { torchProps, mapLights } from "./light-types.js";
 import { doorSeg } from "./door-segment.js";
 import { MAX_CELLS } from "./bounds.js";
-import { asVehicle, shipsWithout } from "./vehicles.js";
+import { asVehicle, shipsWithout, floorSlot } from "./vehicles.js";
 
 const CELL = 40;
 const MAX_WALLS = 3000;
@@ -205,14 +205,24 @@ async function importWithChoice(label, load, src = null) {
   } catch (e) { toast(e.message); }
 }
 // Dropped on the floor you are viewing: in the middle of the screen, or lined up over the ship it is a floor of.
-async function addVehicle(name, data, src, ship = null) {
+async function addVehicle(name, data, src, ship = null, vid = id("v", 0)) {
   const [{ S, mapSize, cellOf }, { storeImage }] = await Promise.all([import("./state.js"), import("./mapimg.js")]);
   const picture = data.imageDataUrl ? await storeImage(data, src) : {}, m = mapSize();
   const at = cellOf(S.v3d?.groundAt(innerWidth / 2, innerHeight / 2) || { x: (m.x + m.cols / 2) * CELL, y: (m.y + m.rows / 2) * CELL });
   const corner = (v, n) => Math.round(v / CELL - n / 2);
   const cx = ship ? ship.x / CELL : corner(at.x, data.cols), cy = ship ? ship.y / CELL : corner(at.y, data.rows);
-  await applyDD2VTT(asVehicle(data, id("v", 0), { ...picture, name, ...(ship ? { ship: ship.ship } : {}) }, cx, cy, S.level ?? S.map.level ?? 0), "vehicle");
+  await applyDD2VTT(asVehicle(data, vid, { ...picture, name, ...(ship ? { ship: ship.ship } : {}) }, cx, cy, S.level ?? S.map.level ?? 0), "vehicle");
 }
+// Make ship > Import floor: the file becomes the viewed floor of ship `shipId`, which is being built.
+export const importShipFloor = (shipId) => pickFile(".dd2vtt,.uvtt,.json", async (f) => {
+  try {
+    const { S } = await import("./state.js"), vehicles = S.map.vehicles, slot = floorSlot(vehicles, shipId, S.level ?? S.map.level ?? 0);
+    if (slot.error) return toast(slot.error);
+    const file = f.name.replace(/\.\w+$/, ""), own = vehicles[shipId].name;
+    await addVehicle(own && own !== "Ship" ? own : file, parseDD2VTT(JSON.parse(await f.text())), null, slot.ship, slot.vid);
+    toast(`${f.name} added. Edit it, or change floor and import the next one.`);
+  } catch (e) { toast(e.message); }
+});
 async function importGeezChoice(file, button) {
   const { parseGeezMap, applyGeezMap } = await import("./geezmap.js");
   try {

@@ -40,6 +40,15 @@ export function shipsWithout(vehicles, lv) {
   return Object.entries(vehicles || {}).filter(([id, a]) => !a.ship && !a.drawn && decks(vehicles, id).every((k) => (vehicles[k].lv ?? 0) !== lv)).map(([id, a]) => ({ ship: id, name: a.name, x: a.x, y: a.y }));
 }
 
+// Where a file goes in the ship being built: the first picture takes over the empty record; later ones are more floors.
+export function floorSlot(vehicles, id, lv) {
+  const a = vehicles[id];
+  if (a.drawn) return { vid: id };
+  if (a.rot) return { error: "Turn the ship back before adding a floor." };
+  if (decks(vehicles, id).some((k) => level(vehicles[k]) === lv)) return { error: "The ship already has a picture on this floor. Change floor first." };
+  return { ship: { ship: id, x: a.x, y: a.y } };
+}
+
 // A copy of anything on the map, moved by (dx, dy) map px.
 export function shift(o, dx, dy) {
   const out = { ...o };
@@ -81,11 +90,14 @@ const aboardOf = (map, ids, solid) => (o) => !o.vehicle && ids.some((k) => {
   const q = unturn(map.vehicles, k, o); return level(o) === level(a) && inside(a, q) && solid(a, q);
 });
 
+// Only picture ships without drawn floors: floors are rectangles, which cannot turn.
+export const canTurn = (state, id) => !!state.map.vehicles?.[id] && !state.map.vehicles[id].drawn && !partsOf(state, decks(state.map.vehicles, id)).some(([path]) => path.startsWith("map/floors/"));
+
 // Database changes for turning a picture ship to `deg`: its rot, its tagged walls/doors/lights, and whatever stands on it
-// swing about the pivot. {} for a drawn ship (its floors are rectangles, which cannot turn).
+// swing about the pivot. {} when it cannot turn.
 export function turnVehicle(state, id, deg, solid = () => true) {
   const { map, objects, tokens } = state, ids = decks(map.vehicles, id), by = deg - turnOf(map.vehicles, id);
-  if (!map.vehicles?.[id] || map.vehicles[id].drawn || !by) return {};
+  if (!canTurn(state, id) || !by) return {};
   const c = pivotOf(map.vehicles, id), changes = {}, aboard = aboardOf(map, ids, solid);
   const at = (path, o) => {
     const set = (k, v) => { if (typeof v === "number" && round(v) !== o[k]) changes[`${path}/${k}`] = round(v); };

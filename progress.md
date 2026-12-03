@@ -2,6 +2,14 @@
 
 ## 2026-12-03
 
+### Done (latest: import ship floors inside Make ship) - ship work shelved here
+- **Make ship** has **Import floor (.dd2vtt)**: the file becomes the viewed floor of the ship, edits join it, **Accept
+  ship** finishes. Imported ships now have **Keep building**. One picture a floor; a turned ship takes no new floor, and
+  a ship with drawn floors loses the Turn options. Changes save as you go.
+- Tests: `js/vtt/test` 156 pass. Checked on a local test table with a generated pictureless file and a faked file
+  picker. Not tried: a real `.dd2vtt` with artwork, mouse dragging the result, 3D.
+- Still open: the wall tool "deselects" report; test table `geez3d-claude-zoom` and the server on port 8497.
+
 ### Done (latest: zoom the flat map further out)
 - The 2D view zooms out to four map widths (`OUT` in `js/vtt/view.js`); it used to stop at the whole map. 3D unchanged.
 - Tests: `js/vtt/test` 155 pass. Checked on a local test table with simulated wheel events. Not tried: touch pinch.
