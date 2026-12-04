@@ -67,18 +67,15 @@
     wing(112, '#4a1a20');
   }
 
-  let pixel = false, frame = 0;
+  let frame = 0;
   function paint() {
-    pixel = root.dataset.skin === 'pixel';
-    const scale = pixel ? 1 / 4 : Math.min(2, devicePixelRatio || 1);
+    const scale = Math.min(2, devicePixelRatio || 1);
     back.width = Math.max(1, Math.round(innerWidth * scale)); back.height = Math.max(1, Math.round(innerHeight * scale));
-    const g = back.getContext('2d', { willReadFrequently: pixel }); scene(g, back.width, back.height);
+    const g = back.getContext('2d'); scene(g, back.width, back.height);
     g.fillStyle = '#08060a40'; g.fillRect(0, 0, back.width, back.height);   // keeps loose text readable
-    if (pixel) { const img = g.getImageData(0, 0, back.width, back.height), d = img.data; for (let i = 0; i < d.length; i++) if (i % 4 !== 3) d[i] = Math.round(d[i] / 20) * 20; g.putImageData(img, 0, 0); }
     const wide = Math.max(120, Math.min(260, innerWidth * .22));
-    dragon.width = pixel ? 50 : 400; dragon.height = pixel ? 30 : 240;
+    dragon.width = 400; dragon.height = 240;
     dragon.style.width = wide + 'px'; dragon.style.height = wide * .6 + 'px';
-    back.style.imageRendering = dragon.style.imageRendering = pixel ? 'pixelated' : 'auto';
     flap();
   }
   function flap() {
@@ -89,7 +86,6 @@
 
   addEventListener('DOMContentLoaded', () => {
     document.body.prepend(back, dragon); root.classList.add('scenic'); paint();
-    new MutationObserver(paint).observe(root, { attributes: true, attributeFilter: ['data-skin'] });
     let width = innerWidth; addEventListener('resize', () => { if (Math.abs(innerWidth - width) > 1 || Math.abs(innerHeight - back.clientHeight) > 1) { width = innerWidth; paint(); } });
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { dragon.style.left = '62vw'; return; }
     dragon.animate([{ transform: 'translate(-30vw, 3vh)' }, { transform: 'translate(40vw, -3vh)' }, { transform: 'translate(110vw, 2vh)' }], { duration: 38000, iterations: Infinity, delay: -9000 });

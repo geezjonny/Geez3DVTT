@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { propParts } from "../propmodels.js";
+import { propParts, modelName } from "../propmodels.js";
 
 const source = readFileSync(new URL("../draw.js", import.meta.url), "utf8");
 const kinds = [...new Set(source.match(/const PROP_NAMES = `([^`]+)`/)[1].split(" "))];
@@ -23,6 +23,12 @@ test("every trap and trigger has a model for each state it can show", async () =
     assert.ok(parts?.length && parts.length <= 60, `trap_${kind}:${n}`);
     for (const p of parts) assert.ok([...p.a, ...p.at, ...(p.rot || [])].every(Number.isFinite), `trap_${kind}:${n} has a bad number`);
   }
+});
+
+test("a trap or trigger picks the model for its state", () => {
+  assert.equal(modelName({ kind: "switch", state: "on" }), "lever_on");
+  assert.equal(modelName({ kind: "plate", state: "down" }), "plate_down");
+  assert.equal(modelName({ kind: "tripwire", state: "clear", len: 5 }), "tripwire:5");
 });
 
 test("unknown kinds have no model", () => {

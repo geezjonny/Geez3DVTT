@@ -2,6 +2,17 @@
 
 ## 2026-12-03
 
+### Done (latest: 3D only, one dark look)
+- Removed the 2D Dark, 2D Pixel and 3D Pixel themes and the Theme list. The flat map's painted art (`texture/`, `prop/`,
+  `pixel/`), `paint.js`, `topview.js`, `flatfx.js` and `themes.js` are gone. Character pages always wear the dark look.
+- Top-down stays (the 3D scene from above, with the SVG as its hidden click layer). A pictureless token shows its disc.
+- Long right-click menus now scroll.
+- Tests: 161 table and puzzle, 77 sheet pass (the vision timing test failed once, then passed). Local test table: GM view,
+  top-down zoom and a token drag worked; player and character pages opened with no console errors captured.
+- Not tried: a player after picking a character, first person, ruler or attack aiming, a phone, the live site.
+- Left: delete Firebase test table `geez3d-claude-3donly`; the minigame keeps its own pixel characters; unused SVG styles
+  of the hidden layer could be trimmed.
+
 ### Done (latest: attach tokens, as in Owlbear Rodeo)
 - Right-click a token > **Attach to…** > click a token, prop or mount; **Detach** undoes it (`js/vtt/attach.js`). The
   attached token follows its carrier's moves, turns and floor changes and can still be moved on its own. The GM page does

@@ -1,20 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { THEMES, themeId, standIn } from "../themes.js";
-import { cleanHero } from "../blockfolk-data.js";
-
-test("four themes, 2D and 3D of each look; anything unknown is 3D Dark", () => {
-  assert.deepEqual(Object.keys(THEMES), ["3d-dark", "2d-dark", "3d-pixel", "2d-pixel"]);
-  for (const [id, t] of Object.entries(THEMES)) assert.equal(t.dim, Number(id[0]), id);
-  for (const v of [null, undefined, "pixel", "toString"]) assert.equal(themeId(v), "3d-dark");
-});
-
-test("every stand-in figure is a valid hero, and steady per token", () => {
-  for (const id of ["a", "b", "tok_123", "zzzz", "G"]) for (const hostile of [false, true]) assert.ok(cleanHero(standIn(id, hostile)));
-  assert.deepEqual(standIn("a", false), standIn("a", false));
-  assert.equal(cleanHero(standIn("a", false)).headSize, 1.35);
-});
 
 test("the dark fantasy windows keep readable contrast (WCAG AA)", () => {
   const rule = /^body\[data-skin\] \{([^}]*)\}/m.exec(readFileSync(new URL("../vtt.css", import.meta.url), "utf8"))[1];

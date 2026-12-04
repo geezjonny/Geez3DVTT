@@ -66,9 +66,7 @@ export function initImageDrop() {
   document.addEventListener("drop", async (e) => {
     if (!carries(e)) return;
     e.preventDefault();
-    const x = e.clientX, y = e.clientY, svg = $("#map");
-    let p = S.v3d?.groundAt(x, y);
-    if (!p && !S.v3d) { const q = svg.createSVGPoint(); q.x = x; q.y = y; p = q.matrixTransform(svg.getScreenCTM().inverse()); }
+    const x = e.clientX, y = e.clientY, p = S.v3d?.groundAt(x, y);
     if (!p) return toast("Drop it on the ground.");
     try {
       const { blob, name } = await dragged(e.dataTransfer);

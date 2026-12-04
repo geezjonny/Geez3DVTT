@@ -4,6 +4,11 @@ What changed in Geez3DVTT, newest first.
 
 ## 2026-12-03
 
+### 3D only, one look
+- The **2D Dark**, **2D Pixel** and **3D Pixel** themes are gone, with the flat map's painted art and the Theme list.
+  The table and character pages always wear the dark look. **Top-down** stays.
+- Pictureless tokens no longer get a stand-in pixel figure; they show their disc, or the mini you gave them.
+
 ### Map library
 - The battle map library (`battlemap/`) now lives in this repo and loads from this site, not from GeezSheets.
 

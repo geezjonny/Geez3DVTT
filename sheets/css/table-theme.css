@@ -9,7 +9,6 @@ html[data-skin] {
   --ink-crumple: none;
 }
 html[data-skin="dark"] { --serif: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; --font: var(--serif); --head: var(--serif); --fell: var(--serif); --body: var(--serif); }
-html[data-skin="pixel"] { --serif: "Cascadia Mono", Consolas, "Courier New", monospace; --font: var(--serif); --head: var(--serif); --fell: var(--serif); --body: var(--serif); --mono: var(--serif); }
 html[data-skin], html[data-skin] body { background: var(--bg); color: var(--text); font-family: var(--font); }
 html[data-skin] body::before, html[data-skin] body::after { display: none; }
 html[data-skin] :is(input, select, textarea) { background-color: var(--field); color: var(--text); border-color: var(--border); }
@@ -17,10 +16,6 @@ html[data-skin] button { color: var(--text); }
 html[data-skin] :is(.card, .char-card, dialog) { background: var(--panel); color: var(--text); }
 html[data-skin] :is(.top, .tablist, .header, nav) { background: var(--panel); border-color: var(--border); }
 html[data-skin="dark"] :is(.card, .char-card, dialog) { border: 3px double var(--gold-dim); }
-html[data-skin="pixel"] *, html[data-skin="pixel"] *::before, html[data-skin="pixel"] *::after { border-radius: 0 !important; }
-html[data-skin="pixel"] :is(.card, .char-card, dialog) { border: 3px solid var(--gold-dim); outline: 3px solid #000; box-shadow: 6px 6px 0 3px #0009; }
-html[data-skin="pixel"] :is(button, select) { border: 2px solid var(--gold-dim); box-shadow: inset -2px -2px 0 #0007, inset 2px 2px 0 #fff2; }
-html[data-skin="pixel"] img { image-rendering: pixelated; }
 
 /* ink-ui.css paints these as cream paper */
 html[data-skin] :is(.hp-bar-wrap, .hp-delta, .field input, .field textarea, .inv-add input, .stat-cell, .ab-box, .spell-item, .feat-item, .weapon-item, .inv-item, .ability-charge, .give-target, .geez-vtt-controls, .geez-vtt-controls input:not([type=checkbox]), .geez-vtt-controls select, .geez-token-elevation) {
@@ -32,6 +27,5 @@ html[data-skin] .geez-vtt-controls b { color: var(--gold); }
 html[data-skin="dark"] .ab-box { border: 3px double var(--gold-dim); }
 html[data-skin] input[aria-label="Concentration spell"] { background: var(--field) !important; color: var(--text) !important; border: 1px solid var(--border); }
 /* the little "?" help buttons stay little */
-html[data-skin="pixel"] button[data-help] { border: 0; box-shadow: none; }
 /* scenery.js sits behind the page, so the body must not paint over it */
 html[data-skin].scenic body { background: transparent; }

@@ -1,5 +1,7 @@
 // Low-poly props as plain data: a few flat-shaded shapes each, which view3d.js merges into one mesh per kind.
 // 1 unit = one grid cell, y = 0 is the floor, +z is the front. Boxes and cylinders sit ON y; balls, rocks and rings are centred.
+import { statesOf, startOf } from "../puzzle/objects.js";
+
 const box = (c, w, h, d, x = 0, y = 0, z = 0, rot) => ({ g: "box", c, a: [w, h, d], at: [x, y + h / 2, z], rot });
 const cyl = (c, r, h, x = 0, y = 0, z = 0, top = r, n = 7, rot) => ({ g: "cyl", c, a: [top, r, h, n], at: [x, y + h / 2, z], rot });
 const cone = (c, r, h, x = 0, y = 0, z = 0, n = 6) => cyl(c, r, h, x, y, z, 0, n);
@@ -236,4 +238,14 @@ export function propParts(kind) {
   const [name, n] = kind.split(":");
   const make = name.startsWith("decal_") ? DECALS[name.slice(6)] : Object.hasOwn(MODELS, name) ? MODELS[name] : null;
   return make ? [make(Number(n) || undefined)].flat(Infinity) : null;
+}
+
+// Which model a trap or trigger shows in its present state.
+export function modelName(o) {
+  if (o.kind === "switch") return o.state === "on" ? "lever_on" : "lever";
+  if (o.kind === "plate") return o.state === "down" ? "plate_down" : "plate";
+  if (o.kind === "tripwire") return `${o.state === "tripped" ? "tripwire_down" : "tripwire"}:${o.len || 3}`;
+  if (o.kind === "button") return "button";
+  const n = ["dial", "gauge"].includes(o.kind) ? Math.max(0, statesOf(o).indexOf(o.state)) : Number(o.state !== startOf(o));
+  return `trap_${o.kind}:${n}`;
 }

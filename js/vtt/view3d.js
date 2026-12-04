@@ -19,15 +19,13 @@ import { makeMini } from "./blockfolk.js";
 import { cleanHero } from "./blockfolk-data.js";
 import { SAYS, restOf, RESTS } from "./acts.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
-import { propParts } from "./propmodels.js";
+import { propParts, modelName } from "./propmodels.js";
 import { SOURCES, statesOf, startOf } from "../puzzle/objects.js";
 import { animate, animKey, animPixels, moves } from "./anim.js";
 import { vehicleImage, vehicleSolid } from "./mapimg.js";
 import { picUrl } from "./pictures.js";
 import { vehicleAt, pivotOf, turnOf, decks } from "./vehicles.js";
-import { floorTile, pixelTile, TILE } from "./floor-textures.js";
-import { THEMES, themeId, standIn } from "./themes.js";
-import { modelName } from "./topview.js";
+import { floorTile, TILE } from "./floor-textures.js";
 import { BLOCKS, SCATTER, layFloor, scatterFloor } from "./floor-blocks.js";
 
 const U = 40, THICK = 0.22, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -55,31 +53,18 @@ if (choice !== "auto" && !PRESETS[choice]) choice = "auto";
 let level = choice === "auto" ? guessQuality() : choice, Q = PRESETS[level];
 
 /* ---------------- shared shader pieces ---------------- */
-const U3 = { uLM: { value: null }, uFog: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uOrigin: { value: new THREE.Vector2(0, 0) }, uGain: { value: 1 }, uSat: { value: 1 }, uTime: { value: 0 }, uTexel: { value: 0 }, uAnimTime: { value: 0 }, uPx: { value: 1 }, uCarry: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) } };
+const U3 = { uLM: { value: null }, uFog: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uOrigin: { value: new THREE.Vector2(0, 0) }, uGain: { value: 1 }, uSat: { value: 1 }, uTime: { value: 0 }, uAnimTime: { value: 0 }, uPx: { value: 1 }, uCarry: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) } };
 const WORLD_POS = `#include <fog_vertex>
   vec4 wp4 = vec4(transformed, 1.0);
   #ifdef USE_INSTANCING
     wp4 = instanceMatrix * wp4;
   #endif
   vWp = (modelMatrix * wp4).xyz;`;
-// The pixel theme's grain: square texels fixed to the world, so every wall, prop and roof shares one pixel size.
-// Surfaces with their own picture (floors) already carry their pixels.
-const TEXEL = `
-      #ifndef USE_MAP
-      if (uTexel > 0.0) {
-        vec3 tn = abs(normalize(cross(dFdx(vWp), dFdy(vWp))));
-        vec2 face = tn.y > max(tn.x, tn.z) ? vWp.xz : tn.x > tn.z ? vWp.zy : vWp.xy;
-        vec2 cell = floor(face * uTexel + 0.01);
-        float speck = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-        float course = tn.y < 0.7 && mod(cell.y, 8.0) < 1.0 ? 0.78 : 1.0;
-        outgoingLight *= (0.82 + floor(speck * 4.0) * 0.11) * course;
-      }
-      #endif`;
 function lit(material) {
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uLM: U3.uLM, uFog: U3.uFog, uSize: U3.uSize, uOrigin: U3.uOrigin, uGain: U3.uGain, uSat: U3.uSat, uCarry: U3.uCarry, uTexel: U3.uTexel });
+    Object.assign(s.uniforms, { uLM: U3.uLM, uFog: U3.uFog, uSize: U3.uSize, uOrigin: U3.uOrigin, uGain: U3.uGain, uSat: U3.uSat, uCarry: U3.uCarry });
     s.vertexShader = "varying vec3 vWp;\n" + s.vertexShader.replace("#include <fog_vertex>", WORLD_POS);
-    s.fragmentShader = "uniform sampler2D uLM, uFog; uniform vec2 uSize, uOrigin; uniform float uGain, uSat, uTexel; uniform vec4 uCarry[12]; varying vec3 vWp;\n" + s.fragmentShader.replace("#include <opaque_fragment>", `
+    s.fragmentShader = "uniform sampler2D uLM, uFog; uniform vec2 uSize, uOrigin; uniform float uGain, uSat; uniform vec4 uCarry[12]; varying vec3 vWp;\n" + s.fragmentShader.replace("#include <opaque_fragment>", `
       vec3 fn = normalize(cross(dFdx(vWp), dFdy(vWp)));
       vec3 glow = texture2D(uLM, (vWp.xz + fn.xz * 0.25 - uOrigin) / uSize).rgb * uGain * mix(0.55, 1.0, abs(fn.y));
       outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.3, 0.59, 0.11))), outgoingLight, uSat); // moonlight drains colour
@@ -92,7 +77,6 @@ function lit(material) {
       vec2 inMap = vWp.xz - uOrigin;
       float edge = min(min(inMap.x, uSize.x - inMap.x), min(inMap.y, uSize.y - inMap.y));
       outgoingLight *= (0.5 + 0.5 * smoothstep(0.0, 3.0, edge)) * texture2D(uFog, (vWp.xz + fn.xz * 0.35 - uOrigin) / uSize).r; // fog of war
-      ${TEXEL}
       #include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => "geez-lit";
@@ -101,13 +85,12 @@ function lit(material) {
 // Floors you are not on: no map lights, no shadows, just dim, and only where that floor has been seen.
 function dimmed(material, mask) {
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uMask: { value: mask }, uSize: U3.uSize, uOrigin: U3.uOrigin, uTexel: U3.uTexel });
+    Object.assign(s.uniforms, { uMask: { value: mask }, uSize: U3.uSize, uOrigin: U3.uOrigin });
     s.vertexShader = "varying vec3 vWp;\n" + s.vertexShader.replace("#include <fog_vertex>", WORLD_POS);
-    s.fragmentShader = "uniform sampler2D uMask; uniform vec2 uSize, uOrigin; uniform float uTexel; varying vec3 vWp;\n" + s.fragmentShader.replace("#include <opaque_fragment>", `
+    s.fragmentShader = "uniform sampler2D uMask; uniform vec2 uSize, uOrigin; varying vec3 vWp;\n" + s.fragmentShader.replace("#include <opaque_fragment>", `
       float seen = texture2D(uMask, (vWp.xz - uOrigin) / uSize).r;
       if (seen < 0.15) discard;
       outgoingLight *= 0.42 * seen;
-      ${TEXEL}
       #include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => "geez-dim";
@@ -423,16 +406,15 @@ const pictureOf = (lv) => (lv === nowLv() ? getRefImage() && { url: getRefImage(
 // One floor painted flat: ground, map picture, floor swatches drawn over it, placed images. The bottom floor is solid; higher floors
 // are see-through where they have nothing, so the floors under them show.
 // Floors of a drawn ship are not part of the ground: they ride on their own layer above it.
-const texels = () => THEMES[themeId(S.theme)].texels;
-const blocksOn = () => Q.blocks && !texels();   // pixel floors are flat art, not laid blocks
+const blocksOn = () => Q.blocks;
 const onShip = (a) => !!S.map.vehicles?.[a.vehicle]?.drawn;
 const groundFloors = (lv) => Object.values(S.map.floors || {}).filter((a) => lvOf(a) === lv && !onShip(a));
 // The floor swatches, drawn in squares. ground: painted animations move these.
 function paintFloors(g, floors, lv, built, ground) {
   for (const a of floors) {
     const x = a.x / U, z = a.y / U, w = a.w / U, h = a.h / U;
-    const flat = FLOOR_COL[a.mat] || "#5c5346", size = texels() || TILE, pattern = FLOOR_COL[a.mat] && g.createPattern(texels() ? pixelTile(a.mat, flat, size) : floorTile(a.mat, flat), "repeat");
-    pattern?.setTransform(new DOMMatrix().scaleSelf(1 / size));   // one tile to a square
+    const flat = FLOOR_COL[a.mat] || "#5c5346", pattern = FLOOR_COL[a.mat] && g.createPattern(floorTile(a.mat, flat), "repeat");
+    pattern?.setTransform(new DOMMatrix().scaleSelf(1 / TILE));   // one tile to a square
     const mortar = built && BLOCKS[a.mat] && `#${new THREE.Color(flat).multiplyScalar(0.35).getHexString()}`;
     g.fillStyle = mortar || pattern || flat; g.fillRect(x, z, w, h);
     const r = random(Math.round(x * 91 + z * 17) | 0);
@@ -447,10 +429,9 @@ function paintFloors(g, floors, lv, built, ground) {
 function floorCanvas(lv, maxSize, solid, built = false, ships = false) {   // built: block floors get 3D pieces, so only their mortar is painted
   const { cols, rows, x: x0, y: y0 } = mapSize(), pic = pictureOf(lv), img = pic && cachedImage(pic.url);
   const floors = ships ? Object.values(S.map.floors || {}).filter((a) => lvOf(a) === lv) : groundFloors(lv), images = Object.values(S.map.images || {}).filter((a) => a?.url && lvOf(a) === lv);
-  const ppc = Math.min(64, maxSize / Math.max(cols, rows), img ? Math.max(24, img.naturalWidth / (pic.cols || cols)) : texels() || 48);
+  const ppc = Math.min(64, maxSize / Math.max(cols, rows), img ? Math.max(24, img.naturalWidth / (pic.cols || cols)) : 48);
   const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(cols * ppc)); c.height = Math.max(1, Math.round(rows * ppc));
   const g = c.getContext("2d"); g.setTransform(c.width / cols, 0, 0, c.height / rows, -x0 * c.width / cols, -y0 * c.height / rows);
-  g.imageSmoothingEnabled = !texels() || !!img;
   const bare = S.map.blank ? "#6b6f76" : "#26221f";   // a blank grid is plain slate, so the lines read
   if (solid) {
     g.fillStyle = bare; g.fillRect(x0, y0, cols, rows);
@@ -467,7 +448,6 @@ function floorCanvas(lv, maxSize, solid, built = false, ships = false) {   // bu
 }
 function floorTexture(canvas) {
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  if (texels()) tex.magFilter = THREE.NearestFilter;
   return tex;
 }
 function ground(into, material, y = 0) {
@@ -941,7 +921,6 @@ function buildOtherFloor(lv, bottom) {
   });
 }
 
-let builtTheme = "3d-dark";
 let hitMesh = null, hitIds = [], staticSig = "", roofs = [], gridLines = null, gridOn = true;
 function signature() {
   const { cols, rows, x, y } = mapSize(), lv = nowLv();
@@ -949,7 +928,7 @@ function signature() {
   const pictures = levels().map((l) => { const p = pictureOf(l); return p && [l, p.url.length, p.url.slice(-32), !!cachedImage(p.url)]; });
   const images = Object.values(S.map.images || {}).map((a) => [a, !!(a?.url && cachedImage(picUrl(a.url)))]);
   const vehicles = Object.values(S.map.vehicles || {}).map((a) => [a, !!vehicleImage(a)]);
-  return JSON.stringify([themeId(S.theme), !!fp, occupied(), cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, S.map.props, S.map.roofs, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, vehicles, pictures, objects]);
+  return JSON.stringify([!!fp, occupied(), cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, S.map.props, S.map.roofs, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, vehicles, pictures, objects]);
 }
 function buildStatic() {
   const { cols, rows, x: x0, y: y0 } = mapSize(), sig = signature();
@@ -957,8 +936,6 @@ function buildStatic() {
   data.lights = mapLights(S.map).filter(here).map((l) => ({ x: l.x / U, z: l.y / U, range: l.radius / U, power: clamp(0.35 + l.intensity * 0.55, 0.4, 1.2), color: l.color, flame: l.flame }));
   if (sig === staticSig) return false;
   staticSig = sig; animated = false;
-  U3.uTexel.value = texels();
-  if (builtTheme !== themeId(S.theme)) { builtTheme = themeId(S.theme); dropVehicleTextures(); }   // cached pictures carry the old filtering
   disposeTree(world); world.clear(); disposeTree(others); others.clear(); root = world;
   dropVehicleTextures(new Set(Object.values(S.map.vehicles || {}).map(pictureKey)));   // forget deleted ships
   const all = levels(), H = WALL_H;
@@ -1120,23 +1097,6 @@ function tokenArt(t, id, i, entry) {
   return { ring, art };
 }
 function hpOf(id, t) { const s = S.pcLive?.[S.tokPc?.[id]]; return s?.hp_max ? { hp: s.hp_current ?? s.hp_max, max: s.hp_max } : t.hp != null && S.isGM ? { hp: t.hp, max: t.max || t.hp } : null; }
-// 3D Pixel minis: hard bands of light, fewer colour steps, and square texels fixed to each body part so they move with it.
-const bands = new THREE.DataTexture(new Uint8Array([110, 170, 235, 255]), 4, 1, THREE.RedFormat); bands.needsUpdate = true;
-function pixelMini(look) {
-  const m = new THREE.MeshToonMaterial({ gradientMap: bands, ...look });
-  m.flatShading = true;
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = "varying vec3 vPart;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vPart = position * length(modelMatrix[0].xyz);");   // sized in grid squares, still or posed
-    s.fragmentShader = "varying vec3 vPart;\n" + s.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-      diffuseColor.rgb = pow(floor(pow(diffuseColor.rgb, vec3(1.0 / 2.2)) * 7.0 + 0.5) / 7.0, vec3(2.2));
-      vec3 pn = abs(normalize(cross(dFdx(vPart), dFdy(vPart))));
-      vec2 face = pn.y > max(pn.x, pn.z) ? vPart.xz : pn.x > pn.z ? vPart.zy : vPart.xy;
-      float speck = fract(sin(dot(floor(face * ${THEMES["3d-pixel"].texels}.0 + 0.01), vec2(12.9898, 78.233))) * 43758.5453);
-      diffuseColor.rgb *= 0.78 + floor(speck * 4.0) * 0.15;`);
-  };
-  m.customProgramCacheKey = () => "geez-pixel-mini";
-  return m;
-}
 // An active ability's energy around a token: a pool of light, a dark band, a coloured rim and wisps that orbit and bob.
 function auraRing(color, faint) {
   const ring = new THREE.Group(), glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: faint ? opacity * 0.4 : opacity, depthWrite: false });
@@ -1165,11 +1125,10 @@ function buildToken(id, t, i) {
   g.add(base, entry.disc);
   const aura = S.glow?.[S.tokPc?.[id]];
   if (aura) g.add(entry.aura = auraRing(aura, faint));
-  const figure = t.mini || (texels() && !t.img ? standIn(id, t.guard || (t.hp != null && !t.pc)) : null);
-  if (figure) try { // an optional Blockfolk figure stands on the base instead of the floating picture
+  if (t.mini) try { // an optional Blockfolk figure stands on the base instead of the floating picture
     const body = { vertexColors: true, side: THREE.DoubleSide, ...ghost };
-    const looks = [texels() ? pixelMini(body) : new THREE.MeshLambertMaterial({ ...body, flatShading: true }), new THREE.MeshBasicMaterial({ vertexColors: true, ...ghost })];
-    const { group, height, pose, hover } = makeMini(cleanHero(figure), looks);
+    const looks = [new THREE.MeshLambertMaterial({ ...body, flatShading: true }), new THREE.MeshBasicMaterial({ vertexColors: true, ...ghost })];
+    const { group, height, pose, hover } = makeMini(cleanHero(t.mini), looks);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
   } catch (err) { console.warn("token mini", id, err.message); } // a bad code keeps the picture
   const grow = Math.max(1, 1 / (Number(t.size) || 1)); // a small token keeps a readable name and HP bar
@@ -1204,7 +1163,7 @@ function syncTokens() {
     if (!here(t) && !S.isGM) return; // other floors: only the GM sees who is there
     if (!S.isGM && !own && (!seenByRules(t) || (S.map.exploredEnabled !== false && !isCurrentlyVisible(t.x, t.y)))) return;
     seen.add(id);
-    const sig = JSON.stringify([themeId(S.theme), picUrl(t.img), t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.rot, S.glow?.[S.tokPc?.[id]]]);
+    const sig = JSON.stringify([picUrl(t.img), t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.rot, S.glow?.[S.tokPc?.[id]]]);
     let e = tokens.get(id);
     if (!e || e.sig !== sig) { const old = e?.group.position.clone(); if (e) { tokenRoot.remove(e.group); disposeTree(e.group); } e = buildToken(id, t, i); e.sig = sig; if (old) e.group.position.copy(old); dirty = true; }
     const base = (lvOf(t) - nowLv()) * floorGap();
@@ -1559,9 +1518,4 @@ export function open() {
   document.body.classList.toggle("topdown", topDown);
   S.refresh3d = () => { pending = true; };
   if (!raf) raf = requestAnimationFrame(loop);
-}
-export function close() {
-  if (!host) return; if (fp) setFirstPerson(null); clearSelection(); host.hidden = true; cancelAnimationFrame(raf); raf = 0; S.refresh3d = null;
-  document.body.classList.remove("topdown");
-  if (flat) { flat.removeAttribute("style"); flat.removeAttribute("preserveAspectRatio"); document.querySelector(".paper").append(flat); }   // it is the map itself again
 }

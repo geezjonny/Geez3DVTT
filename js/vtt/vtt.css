@@ -6,7 +6,6 @@
 [hidden] { display: none !important; }
 body { margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
 main { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; container-type: size; }
-.paper { --ar: 1.4; width: min(100cqw, 100cqh * var(--ar)); }
 .grow { flex: 1; }
 
 /* controls */
@@ -35,7 +34,7 @@ summary { cursor: pointer; }
 .fwin.pal-active { outline: 2px solid var(--accent); }
 
 /* menus */
-.dropmenu { position: fixed; z-index: 9; display: grid; min-width: 10rem; padding: .2rem; }
+.dropmenu { position: fixed; z-index: 9; display: grid; min-width: 10rem; max-height: calc(100vh - 16px); overflow-y: auto; padding: .2rem; }
 .dropmenu button, #tokmenu > button { background: transparent; border: 0; text-align: left; padding: .3rem .5rem; }
 .dropmenu button:hover, #tokmenu > button:hover { background: var(--hover); }
 .dropmenu .dim { padding: .2rem .5rem; color: var(--muted); }
@@ -105,7 +104,7 @@ summary { cursor: pointer; }
 /* puzzle logic */
 #panel { display: none; padding: .7rem 1rem; }
 #panel.on { display: block; }
-body.is3d #panel.on { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; max-height: 38vh; overflow: auto; }
+body #panel.on { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; max-height: 38vh; overflow: auto; }
 .zones { display: flex; gap: .6rem; flex-wrap: wrap; margin: .4rem 0; }
 .zone { flex: 1; min-width: 180px; min-height: 46px; display: flex; gap: .35rem; flex-wrap: wrap; align-items: center; padding: .35rem; border: 1px dashed var(--line); border-radius: .35rem; }
 .zone > b { width: 100%; color: var(--accent); }
@@ -163,13 +162,13 @@ body.is3d #panel.on { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7;
 #view3d .v3-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 55%, #02020455 80%, #010102bb 100%); }
 .v3-opts { position: fixed; z-index: 6; right: 10px; bottom: 10px; display: flex; gap: .6rem; align-items: center; padding: .3rem .5rem; }
 .v3-opts input { width: 80px; vertical-align: middle; }
-body.is3d #atmosphere-tint { display: none; }   /* time of day lights the 3D scene itself */
-body.is3d main { display: none; }
+#atmosphere-tint { display: none; }   /* time of day lights the 3D scene itself */
+main { display: none; }
 /* The top-down input layer: it takes the clicks and shows previews, rulers and drawings; the 3D scene is the picture. */
 body > #map { display: none; position: fixed; z-index: 5; margin: 0; background: none; touch-action: none; }
 body.topdown > #map { display: block; }
 body > #map * { filter: none !important; }
-body > #map > :is(#mapbase, #floors, #images, #lights, #props, #refimage, #walls, #tokens, #roofs, #explored-memory, #fog, #night-shade, .fullrect, text, path) { opacity: 0 !important; }
+body > #map > :is(#floors, #images, #lights, #props, #refimage, #walls, #tokens, #roofs, #fog, #night-shade, text, path) { opacity: 0 !important; }
 body > #map #objects .obj:not(.sel) { opacity: 0; }
 
 /* ---- map drawing (SVG) ---- */
@@ -242,7 +241,6 @@ svg { display: block; width: 100%; height: auto; touch-action: none; user-select
 .roof { fill: url(#shingle); stroke: #3a2415; stroke-width: 3; pointer-events: none; }
 .roof.gm { opacity: .38; } .roof.gm.open { opacity: .1; stroke-dasharray: 6 4; }
 .fog { fill: #14100a; stroke: #14100a; stroke-width: 1; pointer-events: none; }
-.explored-memory { fill: #14100a; opacity: .42; pointer-events: none; }
 .fog.gm { opacity: .5; } .fog.gm.open { opacity: .12; stroke-dasharray: 6 4; stroke: #c8871c; }
 .ghost { fill: #c8871c44; stroke: #c8871c; stroke-width: 3; stroke-dasharray: 5 4; pointer-events: none; }
 .elevationghost { fill: #6ba8b844; stroke: #6ba8b8; }
@@ -291,33 +289,14 @@ line.ghost { fill: none; stroke-width: 6; }
 #tokmenu [data-fold="more"] > button { display: block; width: 100%; }
 #tokmenu summary { cursor: pointer; padding: .2rem 0; }
 #tokmenu [data-fold] > label { padding: .1rem 0; }
-/* The flat 2D view: the painted map itself, without the paper grain and filters. */
-body:not(.is3d) #map :is(.fullrect, #mapbase ~ text, #mapbase ~ path) { display: none; }
-body:not(.is3d) #map #mapbase { fill: #26221f; stroke: #000; }
-body:not(.is3d) #map :is(#objects, #tokens, .detail, .room) { filter: none; }
-body:not(.is3d) .v3-opts { display: none; }
-.unseen { fill: #0b0a09; stroke: #0b0a09; stroke-width: 1; }
-body:not(.is3d) #map .token text.hp { fill: #fff; paint-order: stroke; stroke: #000c; stroke-width: 3px; }
-:where(body:not(.is3d)) .floorrect { fill: #5c5346; }
-body:not(.is3d) :is(#bar-top, #bar-fp) { display: none !important; }   /* 2D themes stay 2D */
-body > #map > #flatfx { display: none; }
-#themesw { order: -1; grid-column: 1 / -1; display: flex; gap: .4rem; align-items: center; font-size: .7rem; }
-#themesw select { flex: 1; min-width: 0; font-size: .7rem; }
 
-/* Window skins, set by the table's theme. Both are dark fantasy: old leather, bronze edges, candle gold. */
+/* Window skin, dark fantasy: old leather, bronze edges, candle gold. */
 body[data-skin] { --bg: #0d0a08; --panel: #15100d; --control: #2b2018; --hover: #48351f; --active: #17496f; --line: #cfa75c; --accent: #ffd36b; --text: #fff6e2; --muted: #e3d2ae; --ink: #0d0a08; --paper: #fff6e2; color: var(--text); }
 body[data-skin] :is(.fwin, #tokmenu, .dropmenu, #toast, #paused-banner, .v3-opts, #atk-card, #panel) { background: var(--panel); color: var(--text); border-color: var(--line); }
 body[data-skin] :is(button, input, select, textarea) { background-color: var(--control); color: var(--text); border-color: var(--line); }
 body[data-skin="dark"] { font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; }
 body[data-skin="dark"] :is(.fwin, #tokmenu, .dropmenu) { border: 3px double var(--line); box-shadow: 0 6px 18px #000a; }
 body[data-skin="dark"] .fwin-bar { background: linear-gradient(#4a3520, #281c12); border-bottom: 1px solid var(--line); color: var(--accent); font-variant: small-caps; letter-spacing: .04em; }
-body[data-skin="pixel"] { font-family: "Cascadia Mono", Consolas, "Courier New", monospace; }
-body[data-skin="pixel"] :is(.fwin, #tokmenu, .dropmenu, .v3-opts, #toast, #atk-card, #panel, button, input, select, textarea) { border-radius: 0 !important; }
-body[data-skin="pixel"] :is(.fwin, #tokmenu, .dropmenu, .v3-opts) { border: 3px solid var(--line); outline: 3px solid #000; box-shadow: 6px 6px 0 3px #0009; }
-body[data-skin="pixel"] .fwin-bar { background: var(--line); border-radius: 0; color: #120e0b; text-transform: uppercase; }
-body[data-skin="pixel"] :is(button, select) { border: 2px solid var(--line); box-shadow: inset -2px -2px 0 #0007, inset 2px 2px 0 #fff2; }
-body[data-skin="pixel"] svg { shape-rendering: crispEdges; }
-body[data-skin="pixel"] .fwin-body.toolbar svg { stroke-linecap: square; stroke-linejoin: miter; }
 
 /* Colour is never the only cue: a pale ring marks keyboard focus, a blue ring and dark inset mark what is on (blue and
    gold stay apart for colour-blind eyes), and what is unavailable is dashed. */
