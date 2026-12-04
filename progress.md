@@ -2,6 +2,14 @@
 
 ## 2026-12-03
 
+### Done (latest: attach tokens, as in Owlbear Rodeo)
+- Right-click a token > **Attach to…** > click a token, prop or mount; **Detach** undoes it (`js/vtt/attach.js`). The
+  attached token follows its carrier's moves, turns and floor changes and can still be moved on its own. The GM page does
+  the following, so it has to be open.
+- Tests: `js/vtt/test` 162 pass. Clicked through on a local test table: token carrier in 3D, mount and prop in top-down.
+- Not tried: turning or floor changes in the browser, a player walking, the flat 2D themes.
+- Limits: GM only; only tokens attach; drawn ships can't be picked (they already carry riders); no raise onto a mount in 3D.
+
 ### Done (latest: drop pictures, served from the GM's PC)
 - GM drops a PNG on the table and picks **Token, Prop, Mount or Map** (`js/vtt/imgdrop.js`). A mount behaves like a
   vehicle; a plain mount resizes by its corner in 2D or top-down. A size like `12x30` in the name sets the width.

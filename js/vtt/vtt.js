@@ -26,6 +26,7 @@ document.addEventListener("keydown", (e) => {
 import { initView, applyView, fitView } from "./view.js";
 import { tidy } from "./menu.js";
 import { initSelect } from "./select.js";
+import { attachment, follow } from "./attach.js";
 import { initImageDrop } from "./imgdrop.js";
 import { setPictureHost, fromLink, keepKey } from "./pictures.js";
 import { CONDITIONS } from "./conditions.js";
@@ -89,7 +90,7 @@ const loadedAt = Date.now();
     await rawPut("seeded", true);
   }
 })();
-for (const part of ["floors", "walls", "roofs", "props", "labels", "fog", "holes", "anims", "vehicles"]) watch(`map/${part}`, (v) => { S.map[part] = v || {}; drawMap(); drawObjects(); drawTokens(); document.dispatchEvent(new Event("vttvisibilitychange")); });
+for (const part of ["floors", "walls", "roofs", "props", "labels", "fog", "holes", "anims", "vehicles"]) watch(`map/${part}`, (v) => { S.map[part] = v || {}; drawMap(); drawObjects(); drawTokens(); carry(); document.dispatchEvent(new Event("vttvisibilitychange")); });
 function showLevel(lv) { S.level = S.map.level = lv; drawMap(); drawObjects(); drawTokens(); drawWalls(); document.dispatchEvent(new Event("levelchange")); }
 function followOwnFloor() {   // a player always looks at the floor their token is on
   const id = !S.isGM && myTokenId(); if (!id) return false;
@@ -141,7 +142,13 @@ watch("objects", (v) => {
     if (KINDS[o.kind]?.role === "event" && o.state === "fired" && before[id] === "armed") { rawPatch(onFired(id, o).changes); if (o.kind === "initiative") startInitiative(); }
   drawWalls(); drawObjects(); renderPanel(); afterChange(); document.dispatchEvent(new Event("vttobjectschanged"));
 });
-watch("tokens", (v) => { S.tokens = v || {}; followOwnFloor(); drawTokens(); drawTray(); afterChange(); document.dispatchEvent(new Event("tokenschanged")); trackPcs(); });
+watch("tokens", (v) => { S.tokens = v || {}; followOwnFloor(); drawTokens(); drawTray(); afterChange(); document.dispatchEvent(new Event("tokenschanged")); trackPcs(); carry(); });
+// Attached tokens follow their carrier. The GM page moves them (not an undo step: undoing the carrier's move brings them back).
+let carrying = 0;
+function carry() {
+  if (!S.isGM) return;
+  carrying ||= setTimeout(() => { carrying = 0; const changes = follow(S); if (Object.keys(changes).length) rawPatch(changes); });   // after every part of one write has arrived
+}
 // Live HP and auras: every PC token follows its sheet (characters/pcs/<id>) and redraws when it changes.
 S.pcLive = {}; S.tokPc = {}; S.glow = {};
 const pcWatched = new Set();
@@ -225,6 +232,7 @@ let propDrag = null;   // on the flat layer (2D, or 3D top-down); the tilted vie
 map.addEventListener("pointerdown", (e) => {
   if (S.pick?.zone === "link") { if (e.button === 0) connectTo(e, e.target.closest(".obj, .prop, .wall")?.dataset.id || wallAt(mapPoint(e))); return; }
   if (S.pick?.zone === "patrol") { if (e.button === 0) patrolPoint(mapPoint(e)); return; }
+  if (S.pick?.zone === "attach") { const hit = e.target.closest(".token, .prop"); if (e.button === 0) attachTo(hit && `${hit.classList.contains("token") ? "tokens" : "map/props"}/${hit.dataset.id}`, mapPoint(e)); return; }
   if (e.button !== 0 || (!S.isGM && S.paused)) return;   // only the left button draws, drags or uses; right-click is the menu
   const { objects, tokens } = S;
   const p = mapPoint(e), objEl = e.target.closest(".obj"), tokEl = e.target.closest(".token");
@@ -286,7 +294,7 @@ const release = (e) => {
 let tokMenu = null;
 const closeTokMenu = () => { tokMenu?.remove(); tokMenu = null; };
 document.addEventListener("pointerdown", (e) => { if (tokMenu && !tokMenu.contains(e.target)) closeTokMenu(); }, true);   // capture: map panning stops the event before it bubbles
-document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; closeTokMenu(); if (S.pick?.zone === "link") { S.pick = null; map.classList.remove("picking"); } endPatrol(); });
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; closeTokMenu(); if (["link", "attach"].includes(S.pick?.zone)) { S.pick = null; map.classList.remove("picking"); } endPatrol(); });
 const SHEET_URL = "sheets/companion.html";   // sheet.html?char=<pc id> also works
 let pcs = null;   // player characters from the main app (read only): [{ id, name }]
 function loadPcs() {   // the pending read is shared; a failed or empty read is not kept, so the next call reads again
@@ -400,6 +408,8 @@ async function buildTokenMenu(menu, id, done, alive) {
     const ib = document.createElement("button"), inn = inInitiative(id); ib.textContent = inn ? "Remove from initiative" : "Add to initiative";
     ib.addEventListener("click", () => { done(); inn ? removeFromInitiative(id) : addToInitiative(id); }); menu.append(ib);
   }
+  if (S.isGM) { const ab = document.createElement("button"); ab.textContent = "Attach to…"; ab.addEventListener("click", () => { done(); startAttach(id); }); menu.append(ab); }
+  if (S.isGM && t.on) { const ab = document.createElement("button"); ab.textContent = "Detach"; ab.addEventListener("click", () => { done(); put(`tokens/${id}/on`, null); }); menu.append(ab); }
   if (S.isGM) { const cb = document.createElement("button"); cb.textContent = "Duplicate"; cb.addEventListener("click", () => { done(); duplicate("token", id); }); menu.append(cb); }
   if (S.isGM) { const db = document.createElement("button"); db.textContent = "Delete token"; db.addEventListener("click", () => { done(); if (inInitiative(id)) removeFromInitiative(id); put(`tokens/${id}`, null); }); menu.append(db); }
   if (S.isGM) {   // condition > pick: toggles a coloured ring around the token
@@ -629,6 +639,18 @@ function linkMenu(menu, id) {
     button("Disconnect", () => put(`objects/${id}/links/${tid}`, null), one);
   }
 }
+function startAttach(id) {
+  setTool(null); S.pick = { zone: "attach", id }; map.classList.add("picking");
+  toast("Click the token, prop or mount to attach to (Esc cancels).");
+}
+// path: the token or prop clicked, if any; otherwise whatever mount is under p.
+function attachTo(path, p) {
+  const vid = !path && p && vehicleAt(S.map, p, S.level ?? S.map.level ?? 0, vehicleSolid);
+  const on = (path || vid) && attachment(S, S.pick.id, path || `map/vehicles/${vid}`);
+  if (!on || !S.tokens[S.pick.id]) return;   // keep waiting
+  const id = S.pick.id; S.pick = null; map.classList.remove("picking");
+  put(`tokens/${id}/on`, on); toast(`${tokenName(id)} attached.`);
+}
 // Generic right-click menu: items are [label, action]; stays open until you pick something or click away.
 function showActionMenu(e, title, items, fields = [], extra) {
   closeTokMenu();
@@ -782,6 +804,7 @@ function useObject(id) {
     const d = down; down = null;
     if (!d || !S.v3d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5 || S.v3d.controlsBlocked()) return;
     if (S.pick?.zone === "patrol") { if (d.button === 0) patrolPoint(S.v3d.groundAt(e.clientX, e.clientY)); else if (d.button === 2) endPatrol(); return; }
+    if (d.button === 0 && S.pick?.zone === "attach") { const hit = S.v3d.pickAt(e.clientX, e.clientY); return attachTo(hit?.type === "token" ? `tokens/${hit.id}` : hit?.type === "prop" ? `map/props/${hit.id}` : null, S.v3d.groundAt(e.clientX, e.clientY)); }
     if (d.button === 0 && S.pick?.zone === "link") return connectTo(e, S.v3d.peekAt(e.clientX, e.clientY)?.id);   // objects, props and walls
     if (d.button === 0 && (S.tool || S.placing)) return;   // building: that click drew something
     if (d.button === 0 && S.puzzleMode) {   // traps and triggers in the angled view: the same clicks the flat layer takes

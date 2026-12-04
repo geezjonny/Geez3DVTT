@@ -4,6 +4,7 @@
 // A ship drawn with Build > Make ship is one record { drawn: true } for all its floors: its shape is the floors, walls,
 // doors, lights and props tagged with its id. Pure: no DOM, no Firebase.
 import { grown, MAX_CELLS } from "./bounds.js";
+import { leaveToFollow } from "./attach.js";
 
 export const snap = (v) => Math.round(v / 40) * 40;
 const inside = (a, p) => p.x >= a.x && p.x < a.x + a.w && p.y >= a.y && p.y < a.y + a.h;
@@ -121,7 +122,7 @@ export function turnVehicle(state, id, deg, solid = () => true) {
   for (const [oid, o] of Object.entries(objects || {})) if (aboard(o)) at(`objects/${oid}`, o);
   for (const part of ["props", "labels"]) for (const [pid, p] of Object.entries(map[part] || {})) if (aboard(p)) at(`map/${part}/${pid}`, p);
   for (const [tid, t] of Object.entries(tokens || {})) if (aboard(t)) at(`tokens/${tid}`, t);
-  return changes;
+  return leaveToFollow(tokens, changes);
 }
 
 // Database changes for dragging a ship: everything tagged to it, every floor of it, and whatever stands on those.
@@ -142,7 +143,7 @@ export function moveVehicle(state, size, id, dx, dy, solid = () => true) {
   for (const [oid, o] of Object.entries(objects || {})) if (aboard(o)) move(`objects/${oid}`, o);
   for (const part of ["props", "labels"]) for (const [pid, p] of Object.entries(map[part] || {})) if (aboard(p)) move(`map/${part}/${pid}`, p);
   for (const [tid, t] of Object.entries(tokens || {})) if (aboard(t)) move(`tokens/${tid}`, t);
-  return changes;
+  return leaveToFollow(tokens, changes);
 }
 
 // Deleting a ship takes all its floors and everything tagged to it; tokens, and things merely standing on it, stay.
