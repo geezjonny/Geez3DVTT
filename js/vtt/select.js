@@ -1,18 +1,20 @@
-// GM: click a token, prop or picture to select it; drag it to move, drag the corner to size it, the knob to turn it.
+// GM: click a token, prop, picture or mount to select it; drag it to move, drag the corner to size it, the knob to turn it.
 // A drag shows the new outline and is written once, on release (one undo step). Esc or a click elsewhere lets go.
 import { $, S } from "./state.js";
 import { patch } from "./undo.js";
 import { PROP_CATALOG, el } from "./draw.js";
 import { scaled, turned } from "./handles.js";
+import { vehicleAt, canResize, resized } from "./vehicles.js";
+import { vehicleSolid } from "./mapimg.js";
 
 const lvNow = () => S.level ?? S.map.level ?? 0;
-const record = ({ type, id }) => (type === "token" ? S.tokens[id] : type === "prop" ? S.map.props?.[id] : S.map.images?.[id]);
-const path = ({ type, id }) => (type === "token" ? `tokens/${id}` : type === "prop" ? `map/props/${id}` : `map/images/${id}`);
+const record = ({ type, id }) => (type === "token" ? S.tokens[id] : type === "prop" ? S.map.props?.[id] : type === "vehicle" ? (canResize(S, id) ? S.map.vehicles[id] : undefined) : S.map.images?.[id]);
+const path = ({ type, id }) => (type === "token" ? `tokens/${id}` : type === "prop" ? `map/props/${id}` : type === "vehicle" ? `map/vehicles/${id}` : `map/images/${id}`);
 // The outline of a record: middle, half sides and turn, in map pixels.
 function box(type, a) {
   if (type === "token") { const r = 20 * (Number(a.size) || 1); return { x: a.x, y: a.y, hw: r, hh: r, rot: a.rot || 0 }; }
   if (type === "prop") { const [w, h] = PROP_CATALOG[a.kind]?.size || [1, 1], s = a.s || 1; return { x: a.x, y: a.y, hw: w * 20 * s, hh: h * 20 * s, rot: a.rot || 0 }; }
-  return { x: a.x + a.w / 2, y: a.y + a.h / 2, hw: a.w / 2, hh: a.h / 2, rot: 0 };
+  return { x: a.x + a.w / 2, y: a.y + a.h / 2, hw: a.w / 2, hh: a.h / 2, rot: Number(a.rot) || 0 };
 }
 
 export function initSelect() {
@@ -26,7 +28,8 @@ export function initSelect() {
     const hit = e.target.closest?.(".token, .prop");
     if (hit) return { type: hit.classList.contains("token") ? "token" : "prop", id: hit.dataset.id };
     if (e.target.closest?.(".obj")) return null;
-    const id = pictureAt(at(e)); return id ? { type: "picture", id } : null;
+    const p = at(e), id = pictureAt(p); if (id) return { type: "picture", id };
+    const vid = vehicleAt(S.map, p, lvNow(), vehicleSolid); return vid && canResize(S, vid) ? { type: "vehicle", id: vid } : null;
   }
   function draw() {
     raf = 0;
@@ -42,7 +45,8 @@ export function initSelect() {
       el("rect", sel.type === "picture" ? { ...frame, "data-act": "move", class: "selhandle", style: "cursor:move" } : { ...frame, "pointer-events": "none" }, g);
       const knob = (act, x, y, cursor) => el("circle", { cx: x, cy: y, r: 9 * unit, fill: "#a2cbff", stroke: "#15191f", "stroke-width": 2 * unit, "data-act": act, class: "selhandle", style: `cursor:${cursor};touch-action:none` }, g);
       knob("scale", b.hw, b.hh, "nwse-resize");
-      if (sel.type !== "picture") { el("line", { x1: 0, y1: -b.hh, x2: 0, y2: -b.hh - 22 * unit, stroke: "#a2cbff", "stroke-width": 2 * unit }, g); knob("turn", 0, -b.hh - 22 * unit, "grab"); }
+      if (sel.type !== "picture" && sel.type !== "vehicle") {   // a mount turns from its right-click menu
+        el("line", { x1: 0, y1: -b.hh, x2: 0, y2: -b.hh - 22 * unit, stroke: "#a2cbff", "stroke-width": 2 * unit }, g); knob("turn", 0, -b.hh - 22 * unit, "grab"); }
     }
     raf = requestAnimationFrame(draw);   // follows zoom, drags and other people's moves
   }
@@ -66,7 +70,7 @@ export function initSelect() {
     else if (drag.act === "move") drag.preview = { x: Math.round(a.x + p.x - drag.p.x), y: Math.round(a.y + p.y - drag.p.y) };
     else {
       const f = Math.hypot(p.x - b.x, p.y - b.y) / drag.far;
-      drag.preview = sel.type === "token" ? { size: scaled("token", Number(a.size) || 1, f) } : sel.type === "prop" ? { s: scaled("prop", a.s || 1, f) } : scaled("picture", a, f);
+      drag.preview = sel.type === "vehicle" ? resized(a, drag.p, p) : sel.type === "token" ? { size: scaled("token", Number(a.size) || 1, f) } : sel.type === "prop" ? { s: scaled("prop", a.s || 1, f) } : scaled("picture", a, f);
     }
   }, true);
   const up = (e) => {

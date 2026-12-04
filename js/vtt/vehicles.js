@@ -93,6 +93,17 @@ const aboardOf = (map, ids, solid) => (o) => !o.vehicle && ids.some((k) => {
 // Only picture ships without drawn floors: floors are rectangles, which cannot turn.
 export const canTurn = (state, id) => !!state.map.vehicles?.[id] && !state.map.vehicles[id].drawn && !partsOf(state, decks(state.map.vehicles, id)).some(([path]) => path.startsWith("map/floors/"));
 
+// A plain picture (one floor, no pieces of its own, not locked) can be sized by its corner.
+export const canResize = (state, id) => { const a = state.map.vehicles?.[id]; return !!a && !a.drawn && !a.locked && decks(state.map.vehicles, id).length === 1 && !hasParts(state, id); };
+// Dragging that corner from p0 to p: the same shape, with the opposite corner staying put, turned or not.
+export function resized(a, p0, p) {
+  const c = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, rot = Number(a.rot) || 0;
+  const fixed = spin({ x: a.x, y: a.y }, c, rot), far = (q) => Math.hypot(q.x - fixed.x, q.y - fixed.y);
+  const k = Math.max(40 / Math.min(a.w, a.h), Math.min(MAX_CELLS * 40 / Math.max(a.w, a.h), far(p) / (far(p0) || 1)));
+  const w = a.w * k, h = a.h * k, mid = spin({ x: c.x + (w - a.w) / 2, y: c.y + (h - a.h) / 2 }, c, rot);
+  return { x: round(mid.x - w / 2), y: round(mid.y - h / 2), w: round(w), h: round(h) };
+}
+
 // Database changes for turning a picture ship to `deg`: its rot, its tagged walls/doors/lights, and whatever stands on it
 // swing about the pivot. {} when it cannot turn.
 export function turnVehicle(state, id, deg, solid = () => true) {

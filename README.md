@@ -1,5 +1,11 @@
 # Geez 3D VTT
 
+## Game night: pictures from your PC
+Double-click `game-night.cmd`. It shares only the `pictures/` folder through a Cloudflare tunnel (install once with
+`winget install --id Cloudflare.cloudflared`), opens the GM page, OBS and Discord, and players use the usual site.
+As GM, drop a picture on the table and pick Token, Prop, Mount or Map; it is saved in `pictures/`. Keep the window open:
+pictures only load while it runs. Saved scenes and exported files hold picture names, not the pictures.
+
 ## Reuse creator designs in a three.js game
 
 In `blockfolk.html` (heroes) or `blockcreature.html` (monsters), **Export JSON**

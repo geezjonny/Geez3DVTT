@@ -23,6 +23,7 @@ import { propParts } from "./propmodels.js";
 import { SOURCES, statesOf, startOf } from "../puzzle/objects.js";
 import { animate, animKey, animPixels, moves } from "./anim.js";
 import { vehicleImage, vehicleSolid } from "./mapimg.js";
+import { picUrl } from "./pictures.js";
 import { vehicleAt, pivotOf, turnOf, decks } from "./vehicles.js";
 import { floorTile, pixelTile, TILE } from "./floor-textures.js";
 import { THEMES, themeId, standIn } from "./themes.js";
@@ -461,7 +462,7 @@ function floorCanvas(lv, maxSize, solid, built = false, ships = false) {   // bu
     const at = [a.x / U, a.y / U, a.w / U, a.h / U]; g.clearRect(...at); if (solid) { g.fillStyle = bare; g.fillRect(...at); }
   }
   paintFloors(g, floors, lv, built, true);
-  for (const a of images) { const im = cachedImage(a.url); if (im) { g.globalAlpha = a.op ?? 1; g.drawImage(im, a.x / U, a.y / U, a.w / U, a.h / U); g.globalAlpha = 1; } }
+  for (const a of images) { const im = cachedImage(picUrl(a.url)); if (im) { g.globalAlpha = a.op ?? 1; g.drawImage(im, a.x / U, a.y / U, a.w / U, a.h / U); g.globalAlpha = 1; } }
   return c;
 }
 function floorTexture(canvas) {
@@ -488,7 +489,7 @@ function moving(material, lv) {   // gives a floor's material its animated cells
 }
 // A vehicle's picture is made into a texture once and kept, so a rebuild (every drop) does not upload it again.
 const vehicleTextures = new Map(); // picture -> texture
-const pictureKey = (a) => a.src || a.id;
+const pictureKey = (a) => a.src || a.id || a.file;
 function vehicleTexture(a, img) {
   if (!vehicleTextures.has(pictureKey(a))) {
     const k = Math.min(1, Math.min(Q.tex, renderer.capabilities.maxTextureSize) / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
@@ -946,7 +947,7 @@ function signature() {
   const { cols, rows, x, y } = mapSize(), lv = nowLv();
   const objects = Object.entries(S.objects).map(([id, o]) => { if (o.kind !== "door" || lvOf(o) !== lv) return [id, o]; const { state, locked, ...rest } = o; return [id, { ...rest, shut: o.doorKind === "secret" || o.win ? state : null }]; });
   const pictures = levels().map((l) => { const p = pictureOf(l); return p && [l, p.url.length, p.url.slice(-32), !!cachedImage(p.url)]; });
-  const images = Object.values(S.map.images || {}).map((a) => [a, !!(a?.url && cachedImage(a.url))]);
+  const images = Object.values(S.map.images || {}).map((a) => [a, !!(a?.url && cachedImage(picUrl(a.url)))]);
   const vehicles = Object.values(S.map.vehicles || {}).map((a) => [a, !!vehicleImage(a)]);
   return JSON.stringify([themeId(S.theme), !!fp, occupied(), cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, S.map.props, S.map.roofs, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, vehicles, pictures, objects]);
 }
@@ -1114,7 +1115,7 @@ function tokenArt(t, id, i, entry) {
   if (t.img) {
     const img = new Image(); img.crossOrigin = "anonymous";
     img.onload = () => { if (tokens.get(id) !== entry) return; draw(art.image.getContext("2d"), art.image.width, img); art.needsUpdate = true; dirty = true; };
-    img.src = t.img;
+    img.src = picUrl(t.img);
   }
   return { ring, art };
 }
@@ -1203,7 +1204,7 @@ function syncTokens() {
     if (!here(t) && !S.isGM) return; // other floors: only the GM sees who is there
     if (!S.isGM && !own && (!seenByRules(t) || (S.map.exploredEnabled !== false && !isCurrentlyVisible(t.x, t.y)))) return;
     seen.add(id);
-    const sig = JSON.stringify([themeId(S.theme), t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.rot, S.glow?.[S.tokPc?.[id]]]);
+    const sig = JSON.stringify([themeId(S.theme), picUrl(t.img), t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.rot, S.glow?.[S.tokPc?.[id]]]);
     let e = tokens.get(id);
     if (!e || e.sig !== sig) { const old = e?.group.position.clone(); if (e) { tokenRoot.remove(e.group); disposeTree(e.group); } e = buildToken(id, t, i); e.sig = sig; if (old) e.group.position.copy(old); dirty = true; }
     const base = (lvOf(t) - nowLv()) * floorGap();

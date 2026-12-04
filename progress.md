@@ -1,6 +1,19 @@
 # Progress
 
 ## 2026-12-03
+
+### Done (latest: drop pictures, served from the GM's PC)
+- GM drops a PNG on the table and picks **Token, Prop, Mount or Map** (`js/vtt/imgdrop.js`). A mount behaves like a
+  vehicle; a plain mount resizes by its corner in 2D or top-down. A size like `12x30` in the name sets the width.
+- Pictures are saved in `pictures/` (ignored by git) by `picserver.py`; Firebase holds `pic:<file>` and `/pictureHost`.
+  `game-night.cmd` starts it with a Cloudflare tunnel and opens the GM page (which receives the upload key), OBS, Discord.
+- `Image > URL` pictures now show only on their own floor in 2D too.
+- Tests: `js/vtt/test` 159 pass, `tools/test_picserver.py` passes. All four drops tried on a local test table.
+- Still to do: install `cloudflared` (`winget install --id Cloudflare.cloudflared`), then try `game-night.cmd`, the live
+  site and one remote player. Not tried: a real drag from the desktop, resize in a turned mount. TODO boxes stay unticked.
+- Limits: saved scenes and exported files hold picture names only (back up `pictures/`); no Pictures library window.
+
+### Earlier
 - Copied the 41 `.dd2vtt` maps and `index.json` from GeezSheets into `battlemap/`; the board now loads them from this site. GeezSheets keeps its copies.
 
 ### Done (latest: import ship floors inside Make ship) - ship work shelved here

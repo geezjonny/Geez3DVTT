@@ -1,4 +1,5 @@
 import { watch } from "../store.js";
+import { picUrl } from "./pictures.js";
 import { put } from "./undo.js";
 import { $, S } from "./state.js";
 import { floatWindow, addBarButton, dropMenu, menuWindow } from "./ui.js";
@@ -32,9 +33,9 @@ function render(v) {
   const g = layer(); if (!g) return;
   g.replaceChildren();
   for (const [id, a] of Object.entries(S.map.images)) {
-    if (!a?.url) continue;
+    if (!a?.url || (a.lv ?? 0) !== (S.level ?? S.map.level ?? 0)) continue;
     const image = document.createElementNS("http://www.w3.org/2000/svg", "image");
-    image.setAttribute("href", a.url); image.setAttribute("preserveAspectRatio", "none");
+    image.setAttribute("href", picUrl(a.url)); image.setAttribute("preserveAspectRatio", "none");
     image.setAttribute("x", number(a.x)); image.setAttribute("y", number(a.y));
     image.setAttribute("width", Math.max(0, number(a.w))); image.setAttribute("height", Math.max(0, number(a.h)));
     image.setAttribute("opacity", Math.max(0, Math.min(1, number(a.op, 1))));
@@ -68,7 +69,7 @@ function openForm() {
       e.preventDefault(); const src = url.value.trim(), ww = number(w.value), hh = number(h.value);
       if (!src || ww <= 0 || hh <= 0 || !preview.naturalWidth) { error.textContent = "Enter a valid image URL and wait for its preview."; return; }
       const svg = mapSvg(), vb = svg?.viewBox?.baseVal || { x: 0, y: 0, width: 800, height: 560 }, pw = ww * PX, ph = hh * PX;
-      put(`map/images/${idFor()}`, { url: src, x: vb.x + (vb.width - pw) / 2, y: vb.y + (vb.height - ph) / 2, w: pw, h: ph, op: 1 });
+      put(`map/images/${idFor()}`, { url: src, x: vb.x + (vb.width - pw) / 2, y: vb.y + (vb.height - ph) / 2, w: pw, h: ph, op: 1, lv: S.level ?? S.map.level ?? 0 });
       form.reset(); preview.hidden = true; error.textContent = ""; win.hide();
     });
   }
@@ -79,6 +80,7 @@ function openForm() {
 export function initImages() {
   if (ready) return; ready = true; css();
   watch("map/images", render);
+  for (const event of ["levelchange", "pictureschange"]) document.addEventListener(event, () => render(S.map.images));
   if (S.isGM) {
     const b = addBarButton({ id: "image", icon: "🖼", label: "Image", gmOnly: true, onClick: menuWindow("image", "Image", () => [["Add > URL…", openForm]]) });
     b.dataset.imageButton = "1";

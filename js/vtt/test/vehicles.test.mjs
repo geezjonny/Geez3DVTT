@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asVehicle, moveVehicle, turnVehicle, shipFrame, pictureShip, removeVehicle, unlinkVehicle, vehicleAt, decks, shipsWithout, hasParts, outline, floorSlot, canTurn } from "../vehicles.js";
+import { asVehicle, moveVehicle, turnVehicle, shipFrame, pictureShip, removeVehicle, unlinkVehicle, vehicleAt, decks, shipsWithout, hasParts, outline, floorSlot, canTurn, canResize, resized } from "../vehicles.js";
 import { imageIds } from "../scenefile.js";
 
 const data = { cols: 4, rows: 2, walls: [{ x1: 0, y1: 0, x2: 160, y2: 0 }], doors: [{ x: 40, y: 20, seg: [20, 20, 60, 20] }], lights: [{ x: 60, y: 60, radius: 80 }] };
@@ -142,4 +142,15 @@ test("files go into the ship being built, one picture a floor; a ship with drawn
   state.map.floors.f = { x: 40, y: 80, w: 40, h: 40, vehicle: "s" };
   assert.equal(canTurn(state, "s"), false);
   assert.deepEqual(turnVehicle(state, "s", 90), {});
+});
+
+test("a plain picture sizes by its corner, keeping its shape and the opposite corner", () => {
+  const a = { x: 40, y: 80, w: 160, h: 80 };
+  assert.deepEqual(resized(a, { x: 200, y: 160 }, { x: 360, y: 240 }), { x: 40, y: 80, w: 320, h: 160 });
+  assert.deepEqual(resized(a, { x: 200, y: 160 }, { x: 40, y: 80 }), { x: 40, y: 80, w: 80, h: 40 });
+  // turned half round, the unturned top-left shows at (200, 160): that point stays
+  assert.deepEqual(resized({ ...a, rot: 180 }, { x: 40, y: 80 }, { x: -120, y: 0 }), { x: -120, y: 0, w: 320, h: 160 });
+  assert.equal(canResize({ map: { vehicles: { v: a } }, objects: {} }, "v"), true);
+  assert.equal(canResize({ map: { vehicles: { v: { ...a, locked: true } } }, objects: {} }, "v"), false);
+  assert.equal(canResize(table, "v1"), false);   // it has walls of its own
 });

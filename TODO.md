@@ -2,6 +2,13 @@
 
 Gaps checked against this code on 2026-11-26. Tick an item when it works and has been tried at the table.
 
+## Next: drag a PNG onto the table (ship battles)
+- [ ] **Drop a PNG** from the desktop or a web page onto the map; it lands where dropped.
+- [ ] **Drag it** and it snaps to the grid.
+- [ ] **Resize by dragging a corner**, keeping its shape.
+- [ ] **Behaves like a vehicle:** tokens on it ride along (also after a resize); turn and lock on right-click.
+- [ ] **Players see it move** on their own screens.
+
 ## Missing from GeezVTT
 - [ ] **Chest contents:** GM adds SRD or custom items and coins; players right-click > Interact and take them into the bag
       they see in `companion.html`.
