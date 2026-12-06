@@ -2,10 +2,11 @@
 
 ## 2026-12-05
 
-- Ashara's Queen of the Dead border is now green flames (flickering tongues licking in from every edge, breathing about
-  every 3 s) instead of thorned vines. Tongues cut to 20% of their first height and the edge glow to 60% brightness, on request.
-- Checked only in a throwaway preview page (dark backdrop), not on the live table; at this height the flames are near slivers,
-  so they may need to go back up to about half.
+- Ashara's Queen of the Dead border is now flames instead of thorned vines: green bodies (bright at the base, darker at
+  the tips) with a lit rim, drawn as one mass along every edge, creeping in from the corners and flickering.
+  Height and edge glow were cut down on request (tongues about 0.35 of reach).
+- Checked only in a throwaway preview page (dark backdrop), not on the live table. At this size it reads as a jagged green
+  border more than fire; curling wisps instead of spikes would be the next try.
 
 ## 2026-12-03
 

@@ -1,6 +1,6 @@
 // Ability auras around the edges of a player's table while their sheet has the ability active:
 // thorned vines for a bark ability (Bark Arm, Barkskin), black bark with a red glow for Bloodthirst,
-// green flames for Queen of the Dead, crystal growth for Crystal Cannon, curling white wind for Wind Form.
+// black-green flames for Queen of the Dead, crystal growth for Crystal Cannon, curling white wind for Wind Form.
 import { watchAt } from "../store.js";
 
 export function abilityActive(pc, name) {
@@ -153,43 +153,63 @@ export function initBloodthirst(myPc) {
   aura(myPc, "bloodthirst", /bloodthirst/i, (w, h) => { vines = creepers(w, h); }, draw);
 }
 
-// Ashara: green necrotic flames licking in from every edge, flickering and breathing in and out.
+// Ashara: black-green flames like Amaterasu, dark bodies with a bright rim, creeping in from the corners along every edge.
 export function initDeathFlame(myPc) {
   let tongues = [];
   const build = (w, h) => {
     let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     tongues = [];
     for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]])
-      for (let at = rnd() * 12; at < len; at += 20 + rnd() * 22) {
-        const corner = 1 - Math.abs(at / len - .5) * 2;   // taller toward the corners
-        tongues.push({ x, y, turn, at, wide: 17 + rnd() * 14, tall: .55 + rnd() * .6 + corner * .6, phase: rnd() * 7, speed: 2 + rnd() * 3, born: (1 - corner) * .5 + rnd() * .3 });
+      for (let at = -10 + rnd() * 10; at < len + 10; at += 9 + rnd() * 15) {
+        const corner = 1 - Math.abs(at / len - .5) * 2;   // taller and earlier toward the corners
+        tongues.push({ x, y, turn, at, wide: 14 + rnd() * 18, tall: .5 + rnd() * .7 + corner * .6, phase: rnd() * 7, speed: 2.5 + rnd() * 3, born: (1 - corner) * .6 + rnd() * .2 });
       }
+    tongues.sort((a, b) => b.tall - a.tall);   // tall ones first, so the small ones lick in front
   };
 
   function draw(g, w, h, grown, t) {
-    const beat = .5 - .5 * Math.cos(t * 2.2), reach = Math.min(w, h) * (.17 + .08 * beat);   // one breath about every 3 seconds
+    const beat = .5 - .5 * Math.cos(t * 2.2), reach = Math.min(w, h) * (.085 + .015 * beat);
     gloom(g, w, h, .85 * grown);
+    const sides = [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]];
     g.save(); g.globalCompositeOperation = "lighter";
-    for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]]) {
+    for (const [len, x, y, turn] of sides) {
       g.save(); g.translate(x, y); g.rotate(turn);
-      const bed = g.createLinearGradient(0, 0, 0, reach * .7);
-      bed.addColorStop(0, `rgba(30, 255, 100, ${(.3 + .25 * beat) * .6 * grown})`); bed.addColorStop(1, "rgba(10, 120, 50, 0)");
-      g.fillStyle = bed; g.fillRect(0, 0, len, reach * .7); g.restore();
+      const bed = g.createLinearGradient(0, 0, 0, reach * .8);
+      bed.addColorStop(0, `rgba(30, 255, 100, ${(.3 + .1 * beat) * .6 * grown})`); bed.addColorStop(1, "rgba(10, 120, 50, 0)");
+      g.fillStyle = bed; g.fillRect(0, 0, len, reach * .8); g.restore();
     }
-    for (const { x, y, turn, at, wide, tall, phase, speed, born } of tongues) {
-      const life = Math.min(1, Math.max(0, (grown - born) / (1 - born)));
-      if (!life) continue;
-      const lick = .65 + .35 * Math.sin(t * speed + phase) * Math.sin(t * speed * .7 + phase * 2), H = reach * .2 * tall * lick * life * (.8 + .4 * beat), lean = Math.sin(t * speed * .8 + phase) * wide * 1.4;
-      g.save(); g.translate(x, y); g.rotate(turn);
-      for (const [scale, rgb, a] of [[1, "0, 190, 70", .5], [.66, "70, 255, 130", .65], [.34, "225, 255, 210", .8]]) {   // outer flame, bright body, pale core
-        const bw = wide * scale, top = H * (.5 + .5 * scale);
-        g.beginPath(); g.moveTo(at - bw, 0);
-        g.bezierCurveTo(at - bw * 1.1, top * .35, at - lean * .5, top * .6, at + lean * scale, top);   // an S-curve that flicks over at the tip
-        g.bezierCurveTo(at + lean * .3 + bw * .5, top * .55, at + bw * 1.1, top * .3, at + bw, 0);
-        g.closePath(); g.fillStyle = `rgba(${rgb}, ${a * life})`; g.fill();
+    g.restore();
+    g.save(); g.lineJoin = "round";
+    const shape = (c, { at, wide, top, lean }) => {
+      c.beginPath(); c.moveTo(at - wide, -2);
+      c.bezierCurveTo(at - wide * 1.1, top * .35, at - lean * .5, top * .6, at + lean, top);   // an S-curve that flicks over at the tip
+      c.bezierCurveTo(at + lean * .3 + wide * .5, top * .55, at + wide * 1.1, top * .3, at + wide, -2);
+      c.closePath();
+    };
+    const live = tongues.flatMap((it) => {
+      const life = Math.min(1, Math.max(0, (grown - it.born) / (1 - it.born)));
+      if (!life) return [];
+      const lick = .75 + .25 * Math.sin(t * it.speed + it.phase) + .15 * Math.sin(t * it.speed * 2.3 + it.phase * 3);
+      return [{ ...it, life, top: reach * .35 * it.tall * lick * life, lean: Math.sin(t * it.speed * .7 + it.phase) * it.wide * 1.1 }];
+    });
+    // every rim first, then every black body over them: only the outline of the whole mass stays lit
+    for (const [pass, ink] of [[0, null], [1, null]])
+      for (const [len, x, y, turn] of sides) {
+        g.save(); g.translate(x, y); g.rotate(turn);
+        const body = g.createLinearGradient(0, 0, 0, reach * .55);
+        body.addColorStop(0, "rgb(30, 150, 70)"); body.addColorStop(.5, "rgb(14, 90, 42)"); body.addColorStop(1, "rgb(5, 40, 20)");   // mostly green, darkening toward the tips
+        for (const it of live) {
+          if (it.x !== x || it.y !== y || it.turn !== turn) continue;
+          shape(g, it);
+          if (pass) { g.fillStyle = body; g.fill(); }
+          else {
+            g.strokeStyle = `rgba(30, 255, 110, ${.14 * it.life})`; g.lineWidth = 15; g.stroke();
+            g.strokeStyle = `rgba(140, 255, 175, ${.95 * it.life})`; g.lineWidth = 1.8; g.stroke();
+          }
+        }
+        if (pass) { g.fillStyle = body; g.fillRect(0, -2, len, reach * .06 * grown); }   // a solid base the flames rise from
+        g.restore();
       }
-      g.restore();
-    }
     g.restore();
   }
 
