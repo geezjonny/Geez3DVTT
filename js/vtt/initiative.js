@@ -1,6 +1,5 @@
 import { watch, read, put, patch } from "../store.js";
 import { S, cellOf } from "./state.js";
-import { picUrl } from "./pictures.js";
 import { toolbar, svg } from "./ui.js";
 import { buildInitiative, joined } from "./initiative-rules.js";
 import { tickEffects } from "./effects.js";
@@ -35,7 +34,7 @@ function render() {
     tile.title = token ? `${name}${order[i][1].init == null ? "" : ` (${order[i][1].init})`}` : "Empty turn";
     tile.setAttribute("aria-label", token ? `${active && i === 0 ? "Current turn" : `Turn ${i + 1}`}: ${tile.title}` : tile.title);
     if (token && active && i === 0) tile.setAttribute("aria-current", "true");
-    if (token?.img) { const img = Object.assign(document.createElement("img"), { alt: "", src: picUrl(token.img) }); img.addEventListener("error", () => img.remove(), { once: true }); tile.append(img); }
+    if (token?.img) { const img = Object.assign(document.createElement("img"), { alt: "", src: token.img }); img.addEventListener("error", () => img.remove(), { once: true }); tile.append(img); }
     return tile;
   });
   win.body.replaceChildren(...(isGM() ? [startBtn, ...tiles, nextBtn] : tiles));
@@ -120,7 +119,6 @@ export function initInitiative() {
   startBtn = button(toggleCombat); nextBtn = button(nextTurn);
   nextBtn.title = "Next Turn"; nextBtn.setAttribute("aria-label", nextBtn.title); nextBtn.innerHTML = svg('<path d="m5 4 10 8-10 8ZM19 4v16"/>');
   render();
-  document.addEventListener("pictureschange", () => render());
   watch("initiative", (value) => { snapJoined(value); S.combat = value?.turn != null; current = { turn: value?.turn ?? null, round: value?.round || 1, order: value?.order || {} }; S.round = current.round; if (S.turn !== current.turn) { S.turn = current.turn; document.dispatchEvent(new Event("turnchanged")); } render(); cleanMissing(); });
   watch("tokens", (value) => { if (value) S.tokens = value; render(); cleanMissing(); });
   document.addEventListener("tokenschanged", render);

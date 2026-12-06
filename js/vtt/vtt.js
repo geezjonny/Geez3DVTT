@@ -27,8 +27,6 @@ import { initView, applyView } from "./view.js";
 import { tidy } from "./menu.js";
 import { initSelect } from "./select.js";
 import { attachment, follow } from "./attach.js";
-import { initImageDrop } from "./imgdrop.js";
-import { setPictureHost, fromLink, keepKey } from "./pictures.js";
 import { CONDITIONS } from "./conditions.js";
 import { initCmd } from "./cmd.js";
 import { initInitiative, addToInitiative, removeFromInitiative, inInitiative, startInitiative } from "./initiative.js";
@@ -100,12 +98,6 @@ watch("map/level", (v) => { if (!followOwnFloor()) showLevel(Number(v) || 0); })
 addEventListener("vtt-me-changed", () => followOwnFloor());
 watch("map/levelNames", (v) => { S.map.levelNames = v || {}; });
 watch("map/blank", (v) => { S.map.blank = !!v; S.refresh3d?.(); });
-watch("pictureHost", setPictureHost);   // where the GM's pictures folder is shared today
-document.addEventListener("pictureschange", () => { drawMap(); drawObjects(); drawTokens(); S.refresh3d?.(); });
-if (S.isGM) {   // opened by game-night.cmd
-  const link = fromLink(location.hash);
-  if (link) { keepKey(link.key); rawPut("pictureHost", link.address); history.replaceState(null, "", location.pathname + location.search); }
-}
 document.addEventListener("vttpicture", () => drawMap());   // a ship picture arrived: redraw
 
 initTools(); initView(); initInitiative(); initScenes(); initImages(); initRefImage(); initMapImage(); initReplace(); initMeasure(); initDice(); initHandouts(); initRollCall(); initAtmosphere(); initAttack(); initCmd(); initTable(); initExplored();
@@ -821,7 +813,6 @@ function useObject(id) {
 
 if (S.isGM) initLoot({ loadPcs });
 initSelect();
-initImageDrop();
 initStealth({ myToken: () => (S.isGM ? null : myTokenId()), toast });
 
 // Who this player is: kept in the browser, so walking, floors and roll call follow that character.

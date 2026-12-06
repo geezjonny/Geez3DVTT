@@ -1,5 +1,4 @@
 import { watch } from "../store.js";
-import { picUrl } from "./pictures.js";
 import { put } from "./undo.js";
 import { $, S } from "./state.js";
 import { floatWindow, addBarButton, dropMenu, menuWindow } from "./ui.js";
@@ -35,7 +34,7 @@ function render(v) {
   for (const [id, a] of Object.entries(S.map.images)) {
     if (!a?.url || (a.lv ?? 0) !== (S.level ?? S.map.level ?? 0)) continue;
     const image = document.createElementNS("http://www.w3.org/2000/svg", "image");
-    image.setAttribute("href", picUrl(a.url)); image.setAttribute("preserveAspectRatio", "none");
+    image.setAttribute("href", a.url); image.setAttribute("preserveAspectRatio", "none");
     image.setAttribute("x", number(a.x)); image.setAttribute("y", number(a.y));
     image.setAttribute("width", Math.max(0, number(a.w))); image.setAttribute("height", Math.max(0, number(a.h)));
     image.setAttribute("opacity", Math.max(0, Math.min(1, number(a.op, 1))));
@@ -80,7 +79,7 @@ function openForm() {
 export function initImages() {
   if (ready) return; ready = true; css();
   watch("map/images", render);
-  for (const event of ["levelchange", "pictureschange"]) document.addEventListener(event, () => render(S.map.images));
+  document.addEventListener("levelchange", () => render(S.map.images));
   if (S.isGM) {
     const b = addBarButton({ id: "image", icon: "🖼", label: "Image", gmOnly: true, onClick: menuWindow("image", "Image", () => [["Add > URL…", openForm]]) });
     b.dataset.imageButton = "1";

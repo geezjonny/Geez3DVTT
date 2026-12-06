@@ -3,7 +3,6 @@ import { doorKind, doorHalf, doorSeg } from "./door-segment.js";
 import { $, S, mapSize } from "./state.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
 import { put } from "./undo.js";
-import { picUrl } from "./pictures.js";
 import { drawIcon } from "./icons.js";
 import { activeEffects, effectRemaining } from "./effects.js";
 import { recordVisible, isCurrentlyVisible } from "./explored-vtt.js";
@@ -110,7 +109,7 @@ export function drawTokens() {
     const aura = S.glow?.[S.tokPc?.[id]];   // an active ability lights the token up in its colour
     if (aura) { el("circle", { r: 44, fill: glowFor(aura), "pointer-events": "none" }, b); for (const [r, stroke, width, dash] of [[22, "#07090c", 7, "none"], [22, aura, 3, "9 5"], [26, aura, 1.5, "3 7"]]) el("circle", { r, fill: "none", stroke, "stroke-width": width, "stroke-dasharray": dash, "pointer-events": "none" }, b); }
     el("circle", { r: 17, fill: t.color || (t.hp != null ? "#5a2a24" : COLORS[i % COLORS.length]), class: "stamp" }, b);
-    if (t.img) el("image", { href: picUrl(t.img), transform: `rotate(${t.rot || 0})`, x: -17, y: -17, width: 34, height: 34, preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#tokclip)", "pointer-events": "none" }, b);
+    if (t.img) el("image", { href: t.img, transform: `rotate(${t.rot || 0})`, x: -17, y: -17, width: 34, height: 34, preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#tokclip)", "pointer-events": "none" }, b);
     else { el("circle", { r: 12.5, class: "stamp-ring" }, b); el("text", { y: 1 }, b).textContent = (t.label || id).slice(0, 2); }
     const sheetHp = S.pcLive?.[S.tokPc?.[id]];   // a PC's sheet is the truth, even if the token also carries an old hp number
     if (sheetHp?.hp_max) el("text", { y: 28, class: "hp" }, b).textContent = `${sheetHp.hp_current ?? sheetHp.hp_max}/${sheetHp.hp_max}`;

@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-12-06
+
+- Removed the picture server and dropped pictures: `picserver.py`, `imgdrop.js`, `pictures.js`, `dropsize.js`, their tests, the `pic:`
+  handling (`picUrl`, `/pictureHost`, `pictureschange`) and the README and TODO sections. The Handout window (image URL) is the way to
+  show a picture to players. `game-night.cmd` now pulls, opens the GM page, OBS and Discord. `pictures/` on this PC is left (git-ignored).
+- A token, prop or mount that used a `pic:` picture stops loading; none are in the repo's scenes or maps.
+- Tests: 148 in `js/vtt/test` pass; the GM table loaded on a local test table with no console errors. Not tried: players' pages, the
+  rewritten `game-night.cmd`.
+- Not shipped: `mount.html`, `building-test.html`, `crop.html` and their modules (still being tried), and local changes to `battlemap/`.
+
 ## 2026-12-05
 
 - Ashara's Queen of the Dead border is now flames instead of thorned vines: green bodies (bright at the base, darker at
