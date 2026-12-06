@@ -1,6 +1,6 @@
 // Ability auras around the edges of a player's table while their sheet has the ability active:
 // thorned vines for a bark ability (Bark Arm, Barkskin), black bark with a red glow for Bloodthirst,
-// thorned vines with a pulsing green glow for Queen of the Dead, crystal growth for Crystal Cannon, curling white wind for Wind Form.
+// green flames for Queen of the Dead, crystal growth for Crystal Cannon, curling white wind for Wind Form.
 import { watchAt } from "../store.js";
 
 export function abilityActive(pc, name) {
@@ -82,7 +82,6 @@ function creepers(w, h, coil = 1) {
 
 const BARK = { outline: "#030101", bark: "#21140f", ridge: "#5b4638", thorn: "#140b08", edge: "#9a8470" };
 const BLACK_BARK = { outline: "#000000", bark: "#100b0d", ridge: "#554349", thorn: "#080405", edge: "#d8a0a4" };
-const DEAD_BARK = { outline: "#010402", bark: "#0c1710", ridge: "#3f5a45", thorn: "#060d08", edge: "#a6e8b4", sap: "#4dff7a", sapGlow: "#00ff55" };
 
 // Hooked thorns on alternating sides, drawn under the stem so their roots are hidden.
 function thorns(g, { thick, pts }, live, grown, wood) {
@@ -154,32 +153,44 @@ export function initBloodthirst(myPc) {
   aura(myPc, "bloodthirst", /bloodthirst/i, (w, h) => { vines = creepers(w, h); }, draw);
 }
 
-// Ashara: thorned vines in dead wood, with a green necrotic glow breathing in and out.
+// Ashara: green necrotic flames licking in from every edge, flickering and breathing in and out.
 export function initDeathFlame(myPc) {
-  let vines = [], drawn = -1;
-  const glow = document.createElement("canvas"), wood = document.createElement("canvas");
-  const build = (w, h) => { vines = creepers(w, h); glow.width = wood.width = w; glow.height = wood.height = h; drawn = -1; };
+  let tongues = [];
+  const build = (w, h) => {
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    tongues = [];
+    for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]])
+      for (let at = rnd() * 12; at < len; at += 20 + rnd() * 22) {
+        const corner = 1 - Math.abs(at / len - .5) * 2;   // taller toward the corners
+        tongues.push({ x, y, turn, at, wide: 17 + rnd() * 14, tall: .55 + rnd() * .6 + corner * .6, phase: rnd() * 7, speed: 2 + rnd() * 3, born: (1 - corner) * .5 + rnd() * .3 });
+      }
+  };
 
   function draw(g, w, h, grown, t) {
-    if (grown !== drawn) {   // the shaded vines are costly, so they are only redrawn while growing; the pulse reuses them
-      for (const [layer, paint] of [[glow, (c) => halo(c, vines, grown, "#00ff55", "rgba(30, 220, 90, .75)")], [wood, (c) => vines.forEach((v) => vine(c, v, grown, DEAD_BARK))]]) {
-        const c = layer.getContext("2d"); c.clearRect(0, 0, w, h); paint(c);
-      }
-      drawn = grown;
-    }
-    const beat = .5 - .5 * Math.cos(t * 2.2), deep = Math.min(w, h) * (.05 + .13 * beat);   // one breath about every 3 seconds
+    const beat = .5 - .5 * Math.cos(t * 2.2), reach = Math.min(w, h) * (.17 + .08 * beat);   // one breath about every 3 seconds
     gloom(g, w, h, .85 * grown);
-    g.save();
+    g.save(); g.globalCompositeOperation = "lighter";
     for (const [len, x, y, turn] of [[w, 0, 0, 0], [h, w, 0, Math.PI / 2], [w, w, h, Math.PI], [h, 0, h, -Math.PI / 2]]) {
       g.save(); g.translate(x, y); g.rotate(turn);
-      const reach = g.createLinearGradient(0, 0, 0, deep);
-      reach.addColorStop(0, `rgba(40, 255, 110, ${(.2 + .3 * beat) * grown})`); reach.addColorStop(1, "rgba(10, 120, 50, 0)");
-      g.fillStyle = reach; g.fillRect(0, 0, len, deep); g.restore();
+      const bed = g.createLinearGradient(0, 0, 0, reach * .7);
+      bed.addColorStop(0, `rgba(30, 255, 100, ${(.3 + .25 * beat) * .6 * grown})`); bed.addColorStop(1, "rgba(10, 120, 50, 0)");
+      g.fillStyle = bed; g.fillRect(0, 0, len, reach * .7); g.restore();
     }
-    g.globalAlpha = .25 + .75 * beat; g.drawImage(glow, 0, 0);
-    g.globalCompositeOperation = "lighter"; g.globalAlpha = .6 * beat; g.drawImage(glow, 0, 0);
+    for (const { x, y, turn, at, wide, tall, phase, speed, born } of tongues) {
+      const life = Math.min(1, Math.max(0, (grown - born) / (1 - born)));
+      if (!life) continue;
+      const lick = .65 + .35 * Math.sin(t * speed + phase) * Math.sin(t * speed * .7 + phase * 2), H = reach * .2 * tall * lick * life * (.8 + .4 * beat), lean = Math.sin(t * speed * .8 + phase) * wide * 1.4;
+      g.save(); g.translate(x, y); g.rotate(turn);
+      for (const [scale, rgb, a] of [[1, "0, 190, 70", .5], [.66, "70, 255, 130", .65], [.34, "225, 255, 210", .8]]) {   // outer flame, bright body, pale core
+        const bw = wide * scale, top = H * (.5 + .5 * scale);
+        g.beginPath(); g.moveTo(at - bw, 0);
+        g.bezierCurveTo(at - bw * 1.1, top * .35, at - lean * .5, top * .6, at + lean * scale, top);   // an S-curve that flicks over at the tip
+        g.bezierCurveTo(at + lean * .3 + bw * .5, top * .55, at + bw * 1.1, top * .3, at + bw, 0);
+        g.closePath(); g.fillStyle = `rgba(${rgb}, ${a * life})`; g.fill();
+      }
+      g.restore();
+    }
     g.restore();
-    g.drawImage(wood, 0, 0);
   }
 
   aura(myPc, "deathflame", /queen of the dead/i, build, draw, true);
