@@ -1,5 +1,14 @@
 # Progress
 
+## 2026-12-07
+
+- Trial: smooth "Squishy" made in Blender (`art/squishy_blender.py` writes `art/squishy.glb`, 21k triangles, 425 KB) and
+  `squishy-test.html`, old against smooth with the VTT's quality levels and a speed test.
+- On an RTX 4050 laptop the smooth one was about as fast or faster (100 moving: 11 ms against 15.8 ms a frame); draw calls
+  mattered more than triangles. Not tried: weaker devices, a real map, aura and the other poses.
+- Tried and reverted: Blockcreature parts remodeled after the DndGeez monsters (bodies and heads came out boxy).
+- Left: a wolf or goat trial before deciding on GLB figures.
+
 ## 2026-12-06
 
 - Removed the picture server and dropped pictures: `picserver.py`, `imgdrop.js`, `pictures.js`, `dropsize.js`, their tests, the `pic:`
