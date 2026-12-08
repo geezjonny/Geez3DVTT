@@ -55,7 +55,7 @@ import { drawObjects, drawTokens, drawTray, drawMap, drawWalls, isPcToken, doors
 import { torchProps } from "./light-types.js";
 import { propParts } from "./propmodels.js";
 import { canReach } from "./reach.js";
-import { initTools, setTool, makeShip, duplicate, snapFor, toolDown, toolMove, toolUp, roofAt, fogAt, wallAt, floorAt, settingsFor } from "./tools.js";
+import { initTools, setTool, makeShip, duplicate, snapFor, toolDown, toolMove, toolUp, roofAt, shellAt, fogAt, wallAt, floorAt, settingsFor } from "./tools.js";
 import { renderPanel, openLogic } from "./panel.js";
 import { initAttack, attackOptions, beginAttack, sheetOf } from "./attack.js";
 import { initJoin } from "./join.js";
@@ -86,7 +86,7 @@ const loadedAt = Date.now();
     await rawPut("seeded", true);
   }
 })();
-for (const part of ["floors", "walls", "roofs", "props", "labels", "fog", "holes", "anims", "vehicles"]) watch(`map/${part}`, (v) => { S.map[part] = v || {}; drawMap(); drawObjects(); drawTokens(); carry(); document.dispatchEvent(new Event("vttvisibilitychange")); });
+for (const part of ["floors", "walls", "roofs", "shells", "props", "labels", "fog", "holes", "anims", "vehicles"]) watch(`map/${part}`, (v) => { S.map[part] = v || {}; drawMap(); drawObjects(); drawTokens(); carry(); document.dispatchEvent(new Event("vttvisibilitychange")); });
 function showLevel(lv) { S.level = S.map.level = lv; drawMap(); drawObjects(); drawTokens(); drawWalls(); document.dispatchEvent(new Event("levelchange")); }
 function followOwnFloor() {   // a player always looks at the floor their token is on
   const id = !S.isGM && myTokenId(); if (!id) return false;
@@ -500,6 +500,8 @@ function groundMenu(e, p) {
   if (wl) { e.preventDefault(); return showActionMenu(e, "Wall", [["Replace all like this...", () => openReplace({ category: "wall", from: S.map.walls[wl]?.mat || "" })], wallItem(wl), ["Delete", () => put(`map/walls/${wl}`, null)]], settingsFor("wall", wl).fields); }
   const fg = fogAt(p);
   if (fg) { e.preventDefault(); const f = S.map.fog[fg]; return showActionMenu(e, "Fog", [[f.open ? "Re-fog room" : "Reveal room", () => put(`map/fog/${fg}/open`, !f.open)], ["Delete", () => put(`map/fog/${fg}`, null)]]); }
+  const sh = shellAt(p);
+  if (sh) { e.preventDefault(); return showActionMenu(e, "Shell", [["Delete", () => put(`map/shells/${sh}`, null)]], settingsFor("shell", sh).fields); }
   const r = roofAt(p);
   if (r) { e.preventDefault(); const rf = S.map.roofs[r]; return showActionMenu(e, "Roof", [["Replace all like this...", () => openReplace({ category: "roof", from: rf.mat || "" })], [rf.open ? "Drop roof" : "Lift roof", () => put(`map/roofs/${r}/open`, !rf.open)], ["Delete", () => put(`map/roofs/${r}`, null)]]); }
   const vid = !S.drawing && vehicleAt(S.map, p, S.level ?? S.map.level ?? 0, vehicleSolid);   // while making one, the menus are for its pieces
@@ -659,12 +661,24 @@ function miniMenu(e, id) {
   const use = (code) => {
     try {
       const hero = cleanHero(code);
+      put(`tokens/${id}/folk`, null);
       if (!hero.creature) return put(`tokens/${id}/mini`, hero);
       const { size, mini } = fitToToken(hero);
       put(`tokens/${id}/size`, size); put(`tokens/${id}/mini`, mini);
     } catch (err) { toast(err.message); }
   };
+  const townsfolk = !new URLSearchParams(location.search).has("classic") ? [ // the classic look does not draw these
+    ["Paste townsfolk link…", () => {
+      const text = prompt("Paste the link from the townsfolk creator (Copy link)"); if (!text) return;
+      const recipe = text.split("#")[1];
+      if (!new URLSearchParams(recipe).has("race")) return toast("That is not a townsfolk link.");
+      put(`tokens/${id}/mini`, null); put(`tokens/${id}/folk`, recipe);
+    }],
+    ["Open the townsfolk creator", () => window.open("folk.html", "_blank")],
+    ...(S.tokens[id]?.folk ? [["Remove townsfolk figure", () => put(`tokens/${id}/folk`, null)]] : []),
+  ] : [];
   showActionMenu(e, "3D mini", [
+    ...townsfolk,
     ...saved("blockfolk-party").map((h) => [`${h?.name || "Unnamed"} (${h?.race} ${h?.cls})`, () => use(h)]),
     ...saved("blockcreature-saved").map((m) => [`${m?.name || "Unnamed"} (monster)`, () => use(m)]),
     ["Paste mini code…", () => { const text = prompt("Paste a hero or monster code (Copy code in a creator)"); if (!text) return; let code; try { code = JSON.parse(text); } catch { return toast("That is not a mini code."); } use(code); }],

@@ -20,6 +20,7 @@ function items({ map, objects, tokens }) {
   add(6, "", "point", "map/labels", map.labels);
   add(7, "", "area", "map/fog", map.fog);
   add(8, "", "area", "map/roofs", map.roofs);
+  add(8, "", "area", "map/shells", map.shells);
   add(9, "", "area", "map/holes", map.holes);
   add(10, "floors", "area", "map/floors", map.floors);
   add(11, "floors", "area", "map/anims", map.anims, (id) => { const [lv, x, y] = id.split("_").map(Number); return { lv, o: { x: x * 40, y: y * 40, w: 40, h: 40 } }; });

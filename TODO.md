@@ -2,6 +2,13 @@
 
 Gaps checked against this code on 2026-11-26. Tick an item when it works and has been tried at the table.
 
+## New look (default since 2026-12-08, `?classic` for the old one)
+
+- [ ] Friday's maps checked in the new look
+- [ ] A phone and the weakest player PC
+- [ ] Character figures: adjust any that translate badly (right-click a token > townsfolk)
+- Later: more props, monsters, walking and emotes, beast races, halfling and goliath proportions
+
 ## Missing from GeezVTT
 - [ ] **Chest contents:** GM adds SRD or custom items and coins; players right-click > Interact and take them into the bag
       they see in `companion.html`.

@@ -835,7 +835,9 @@ def validate_export():
         if ob.name.startswith('wall_') or ob.name=='door_frame':
             assert np.max(np.abs(bounds[:,0]))<=.5001,(ob.name,bounds.tolist())
             assert bounds[:,2].min()>=-.0001 and bounds[:,2].max()<=1.5001,(ob.name,bounds.tolist())
-        ob.select_set(True)
+        # floors, walls and doors are painted by js/vtt/codetex.js; built here still so the props' random shapes stay put
+        ob.select_set(not ob.name.startswith(('floor_','wall_','door_')))
+    names={n for n in names if not n.startswith(('floor_','wall_','door_'))}
     path=HERE/'bg3_set.glb'
     bpy.ops.export_scene.gltf(filepath=str(path),export_format='GLB',use_selection=True,
         export_yup=True,export_image_format='WEBP',export_image_quality=86,

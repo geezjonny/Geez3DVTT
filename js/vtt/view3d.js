@@ -24,6 +24,9 @@ import { SOURCES, statesOf, startOf } from "../puzzle/objects.js";
 import { animate, animKey, animPixels, moves } from "./anim.js";
 import { vehicleImage, vehicleSolid } from "./mapimg.js";
 import { vehicleAt, pivotOf, turnOf, decks } from "./vehicles.js";
+import { buildShell, shellLoops, shellLevels, shellMask, splitRects } from "./shell.js";
+import { buildTavern } from "./tavern.js";
+import { buildHull } from "./hullmodel.js";
 import { floorTile, TILE } from "./floor-textures.js";
 import { BLOCKS, SCATTER, layFloor, scatterFloor } from "./floor-blocks.js";
 
@@ -123,6 +126,10 @@ const emberMaterial = (colour = "1.0, 0.25 + 0.45 * vLife, 0.05", spread = "0.18
     }`,
   fragmentShader: `varying float vLife; void main() { gl_FragColor = vec4(${colour}, vLife); }`
 });
+
+// The painted look with model figures and props. ?classic brings back the old one, which also stays if this does not load.
+const glb = !new URLSearchParams(location.search).has("classic")
+  ? await import("./glbart.js").then((m) => m.loadArt(THREE, lit, fogged)).catch((err) => { console.error("GLB art did not load", err); return null; }) : null;
 
 /* ---------------- scene, renderer, camera ---------------- */
 const scene = new THREE.Scene(); scene.background = new THREE.Color(); scene.fog = new THREE.Fog(0x000000, 40, 120);
@@ -306,6 +313,8 @@ function kit(kind) {
     kits.set(kind, [[parts.filter((p) => !p.glow), solidMat], [parts.filter((p) => p.glow && !p.flame), glowMat], [parts.filter((p) => p.flame), glowMat, true]].filter(([list]) => list.length).map(([list, m, flame]) => {
       const geo = merged(list.map(shape)); geo.userData.shared = true; return [geo, m, flame];
     }));
+    const made = glb?.prop(kind, kits.get(kind));
+    if (made) kits.set(kind, made);
   }
   return kits.get(kind);
 }
@@ -318,7 +327,7 @@ function prop(p, pid) {
   const g = new THREE.Group(); g.position.set(p.x / U, p.elevation || 0, p.y / U); g.rotation.y = -(p.rot || 0) * Math.PI / 180; g.scale.set((p.flip ? -1 : 1) * (p.s || 1), p.s || 1, p.s || 1); g.userData.pick = { type: "prop", id: pid }; root.add(g);
   for (const [geo, m, flame] of kit(p.kind)) {
     if (p.off && flame) continue;
-    const mesh = new THREE.Mesh(geo, p.hidden ? ghost3() : p.off && m === glowMat ? unlit() : p.color ? tinted(p.color) : m); mesh.castShadow = mesh.receiveShadow = m === solidMat && !p.hidden; g.add(mesh);
+    const mesh = new THREE.Mesh(geo, p.hidden ? ghost3() : p.off && m === glowMat ? unlit() : p.color ? tinted(p.color) : m); mesh.castShadow = mesh.receiveShadow = (m === solidMat || !!m.userData.solid) && !p.hidden; g.add(mesh);
   }
 }
 
@@ -412,7 +421,7 @@ const groundFloors = (lv) => Object.values(S.map.floors || {}).filter((a) => lvO
 function paintFloors(g, floors, lv, built, ground) {
   for (const a of floors) {
     const x = a.x / U, z = a.y / U, w = a.w / U, h = a.h / U;
-    const flat = FLOOR_COL[a.mat] || "#5c5346", pattern = FLOOR_COL[a.mat] && g.createPattern(floorTile(a.mat, flat), "repeat");
+    const flat = FLOOR_COL[a.mat] || "#5c5346", pattern = FLOOR_COL[a.mat] && g.createPattern(glb ? glb.tile(a.mat) : floorTile(a.mat, flat), "repeat");
     pattern?.setTransform(new DOMMatrix().scaleSelf(1 / TILE));   // one tile to a square
     const mortar = built && BLOCKS[a.mat] && `#${new THREE.Color(flat).multiplyScalar(0.35).getHexString()}`;
     g.fillStyle = mortar || pattern || flat; g.fillRect(x, z, w, h);
@@ -590,7 +599,11 @@ function buildVehicles(into, lv, material) {
     g.position.set(pv.x / U, 0.016, pv.y / U); g.rotation.y = -turnOf(S.map.vehicles, id) * Math.PI / 180;
     m.position.set((a.x + a.w / 2 - pv.x) / U, 0, (a.y + a.h / 2 - pv.y) / U); m.receiveShadow = true; g.add(m);
     const lead = S.map.vehicles[a.ship || id], levels = [...new Set(decks(S.map.vehicles, id).map((k) => lvOf(S.map.vehicles[k])))];
-    if (lead?.hull) shipHull(g, material, (a.x - pv.x) / U, (a.y - pv.y) / U, a.w / U, a.h / U, levels.filter((l) => l > lvOf(a)).length, levels.length);
+    if (lead?.hull && typeof lead.hull === "object") {
+      const hull = buildHull(THREE, { ...lead.hull, floors: levels.length, above: levels.filter((l) => l > lvOf(a)).length }, { deep: floorGap() }), looks = new Map();
+      hull.traverse((o) => { if (!o.material) return; const old = o.material; if (!looks.has(old)) { looks.set(old, material({ color: old.color, map: old.map, side: old.side })); old.dispose(); } o.material = looks.get(old); });
+      hull.position.set((lead.x - pv.x) / U, 0, (lead.y - pv.y) / U); g.add(hull);
+    } else if (lead?.hull) shipHull(g, material, (a.x - pv.x) / U, (a.y - pv.y) / U, a.w / U, a.h / U, levels.filter((l) => l > lvOf(a)).length, levels.length);
     g.userData.pick = { type: "vehicle", id }; g.traverse((o) => { o.raycast = () => {}; }); into.add(g);   // the name is for dragPiece; clicks go through to the floor
   }
 }
@@ -606,9 +619,9 @@ function buildFloor(bottom) {
   try { sampler = sg.getImageData(0, 0, small.width, small.height); } catch { sampler = null; } // a picture from another site may not be readable
   ground(floorRoot, moving(lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, map: floorTexture(canvas), alphaTest: bottom ? 0 : 0.5 })), nowLv())).receiveShadow = true;
   if (bottom) slab(floorRoot);
-  if (blocksOn()) buildFloorBlocks(floorRoot, nowLv(), groundFloors(nowLv()), true);
+  if (blocksOn() || glb) buildFloorBlocks(floorRoot, nowLv(), groundFloors(nowLv()), true);
   for (const a of Object.values(S.map.floors || {}).filter((a) => here(a) && Number(a.elev))) {
-    const e = a.elev / U, m = new THREE.Mesh(boxGeo(a.w / U, Math.max(0.04, Math.abs(e)), a.h / U), mat(parseInt((FLOOR_COL[a.mat] || "#5c5346").slice(1), 16)));
+    const e = a.elev / U, m = new THREE.Mesh(boxGeo(a.w / U, Math.max(0.04, Math.abs(e)), a.h / U), glb ? glb.skin(lit(new THREE.MeshLambertMaterial()), "floor", a.mat) : mat(parseInt((FLOOR_COL[a.mat] || "#5c5346").slice(1), 16)));
     m.position.set((a.x + a.w / 2) / U, e / 2, (a.y + a.h / 2) / U); m.receiveShadow = true; floorRoot.add(m);
   }
 }
@@ -634,6 +647,8 @@ function buildFloorBlocks(into, lv, floors, ground) {
     const [x, y] = key.split(",").map(Number);
     if (moves(S.map.anims?.[animKey(lv, x, y)], mat) || vehicleAt(S.map, { x: (x + 0.5) * U, y: (y + 0.5) * U }, lv, vehicleSolid)) cells.delete(key);
   }
+  if (glb) for (const mesh of glb.floors(cells)) into.add(mesh);
+  if (!blocksOn()) return;
   const moss = new THREE.Color(0x2c3a1c);
   const list = layFloor(cells).map((b) => {
     const c = new THREE.Color(FLOOR_COL[b.mat]).multiplyScalar(0.75 + b.shade * 0.5); if (b.moss) c.lerp(moss, 0.55);
@@ -659,10 +674,16 @@ function wallPlanks([x1, z1, x2, z2], H, rnd, into) {
   put(0, len, H + 0.045, 0.09, THICK + 0.07, 1.15);
 }
 function buildWalls(H) {
-  const blocks = [], boards = [], posts = [], spires = [], rnd = random(7), moss = new THREE.Color(0x1f2b16);
+  const blocks = [], boards = [], posts = [], spires = [], rnd = random(7), moss = new THREE.Color(0x1f2b16), pieces = new Map(); // pieces: GLB model -> where
+  const piece = (model, m) => { if (!pieces.has(model)) pieces.set(model, []); pieces.get(model).push({ m }); };
   for (const { seg: [x1, z1, x2, z2], mat: m } of data.walls) {
     const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz), ry = along(dx, dz);
     if (len < 0.01) continue;
+    if (glb) { // the GLB wall is 1 long and 1.5 high
+      const n = Math.max(1, Math.round(len));
+      for (let i = 0; i < n; i++) piece(glb.wall(m), matrix(x1 + dx * (i + 0.5) / n, 0, z1 + dz * (i + 0.5) / n, ry, len / n, H / 1.5, 1));
+      continue;
+    }
     if (m === "wood") { wallPlanks([x1, z1, x2, z2], H, rnd, boards); continue; }
     const put = (t, y, sx, sy, sz, c, wobble = 0) => blocks.push({ m: matrix(x1 + dx * t, y, z1 + dz * t, ry + wobble, sx, sy, sz), c });
     const n = Math.max(1, Math.round(len / 0.55)), tint = (t) => stone(x1 + dx * t, z1 + dz * t, rnd, m);
@@ -694,20 +715,27 @@ function buildWalls(H) {
   const post = (x, z, r, h) => {
     if (joints.get(key(x, z))?.wood) return boards.push({ m: matrix(x, h / 2, z, 0, r * 0.3, h, r * 0.3), c: new THREE.Color(WALL_COL.wood).multiplyScalar(0.75) });
     const c = stone(x, z, rnd), spin = rnd() * 6; posts.push({ m: matrix(x, h / 2, z, spin, r, h, r), c }); spires.push({ m: matrix(x, h + 0.13 * r, z, spin, r, r, r), c: c.clone().multiplyScalar(0.75) }); };
-  for (const { x, z, dirs } of joints.values()) if (dirs.length !== 2 || dirs[0][0] * dirs[1][0] + dirs[0][1] * dirs[1][1] > -0.9) post(x, z, 1, H + 0.16);
-  for (const d of data.doors) if (d.kind !== "secret") { post(d.seg[0], d.seg[1], 0.85, H + 0.2); post(d.seg[2], d.seg[3], 0.85, H + 0.2); }
-  for (const d of data.doors.filter((d) => d.kind === "arch")) { // an open archway: lintel and two stepped shoulders
+  if (!glb) for (const { x, z, dirs } of joints.values()) if (dirs.length !== 2 || dirs[0][0] * dirs[1][0] + dirs[0][1] * dirs[1][1] > -0.9) post(x, z, 1, H + 0.16);
+  const frameModel = glb?.frame;
+  if (glb) for (const { seg: [x1, z1, x2, z2], kind, window } of data.doors) if (kind !== "secret" && !window) piece(frameModel, matrix((x1 + x2) / 2, 0, (z1 + z2) / 2, along(x2 - x1, z2 - z1), Math.hypot(x2 - x1, z2 - z1), H / 1.5, 1));
+  if (!glb) for (const d of data.doors) if (d.kind !== "secret") { post(d.seg[0], d.seg[1], 0.85, H + 0.2); post(d.seg[2], d.seg[3], 0.85, H + 0.2); }
+  for (const d of data.doors.filter((d) => !glb && d.kind === "arch")) { // an open archway: lintel and two stepped shoulders
     const [x1, z1, x2, z2] = d.seg, len = Math.hypot(x2 - x1, z2 - z1), c = stone((x1 + x2) / 2, (z1 + z2) / 2, rnd, d.o.mat);
     const add = (from, to, y, h) => blocks.push({ m: onSeg(part(d.seg, from, to), H * y, H * h, THICK * 1.05), c });
     add(0, 1, 0.95, 0.14);
     for (const [w, y] of [[0.6, 0.83], [0.38, 0.72], [0.24, 0.61]]) { add(0, w / len, y, 0.11); add(1 - w / len, 1, y, 0.11); }
   }
   for (const d of data.doors.filter((d) => d.kind === "curtain")) blocks.push({ m: onSeg(d.seg, H * 0.98, 0.05, 0.05), c: new THREE.Color(0x6b5430) }); // the rod
-  for (const d of data.doors.filter((d) => d.window)) { // windows share the stone: sill and lintel
+  if (glb) for (const d of data.doors.filter((d) => d.window)) { // sill and lintel in the wall it sits in
+    const near = (w) => [0, 2].some((i) => [0, 2].some((k) => Math.hypot(w.seg[i] - d.seg[k], w.seg[i + 1] - d.seg[k + 1]) < 0.1));
+    instances(boxGeo(1, 1, 1), glb.skin(lit(new THREE.MeshLambertMaterial()), "wall", d.o.mat || data.walls.find(near)?.mat || "stone"), [{ m: onSeg(d.seg, H * 0.18, H * 0.36, 0.2) }, { m: onSeg(d.seg, H * 0.92, H * 0.16, 0.2) }]);
+  }
+  for (const d of data.doors.filter((d) => !glb && d.window)) { // windows share the stone: sill and lintel
     const x = (d.seg[0] + d.seg[2]) / 2, z = (d.seg[1] + d.seg[3]) / 2;
     blocks.push({ m: onSeg(d.seg, H * 0.18, H * 0.36, THICK * 1.05), c: stone(x, z, rnd) });
     blocks.push({ m: onSeg(d.seg, H * 0.92, H * 0.16, THICK * 1.05), c: stone(x, z, rnd) });
   }
+  for (const [model, list] of pieces) for (const [geo, m] of model) instances(geo, m, list);
   instances(chunk(Q.blocks ? 0.045 : 0), stoneMat(), blocks);
   instances(boxGeo(1, 1, 1), stoneMat(), boards);
   instances(new THREE.CylinderGeometry(0.14, 0.2, 1, 6), stoneMat(), posts);
@@ -762,8 +790,10 @@ function buildDoors(H) {
     for (const side of sides) groups.get(key).list.push({ d, side });
   }
   for (const { style, n, list } of groups.values()) {
-    const mesh = instances(doorLeaf(style, n), lit(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })), list.map(({ d, side }) => ({ m: doorMatrix(d, H, side) })));
-    mesh.frustumCulled = false; list.forEach(({ d, side }, i) => leaves.push({ d, side, mesh, i }));
+    for (const [geo, m] of glb && style === "wood" ? glb.leaf : [[doorLeaf(style, n), lit(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))]]) {
+      const mesh = instances(geo, m, list.map(({ d, side }) => ({ m: doorMatrix(d, H, side) })));
+      mesh.frustumCulled = false; list.forEach(({ d, side }, i) => leaves.push({ d, side, mesh, i }));
+    }
   }
   const panes = [];
   for (const d of data.doors.filter((d) => d.window && !doorOpen(d.id))) {
@@ -904,7 +934,8 @@ function buildOtherFloor(lv, bottom) {
   if (!above) buildVehicles(shell, lv, (look) => dimmed(new THREE.MeshLambertMaterial(look), mask));
   if (!above) buildShips(shell, lv, (look) => dimmed(new THREE.MeshLambertMaterial(look), mask), false);
   const p = plan(lv), blocks = [], rnd = random(lv * 13 + 5), flat = { shadows: false, into: shell };
-  for (const w of p.walls) blocks.push({ m: onSeg(w.seg, H / 2, H, THICK), c: new THREE.Color(WALL_COL[w.mat] ?? 0x6d6a76).multiplyScalar(0.85 + rnd() * 0.3) });
+  if (glb) for (const name of new Set(p.walls.map((w) => w.mat || "stone"))) instances(boxGeo(1, 1, 1), glb.skin(faded(new THREE.MeshLambertMaterial()), "wall", name), p.walls.filter((w) => (w.mat || "stone") === name).map((w) => ({ m: onSeg(w.seg, H / 2, H, THICK) })), flat);
+  else for (const w of p.walls) blocks.push({ m: onSeg(w.seg, H / 2, H, THICK), c: new THREE.Color(WALL_COL[w.mat] ?? 0x6d6a76).multiplyScalar(0.85 + rnd() * 0.3) });
   for (const d of p.doors) if (d.window) blocks.push({ m: onSeg(d.seg, H * 0.18, H * 0.36, THICK), c: new THREE.Color(0x6d6a76) });
     else if (!isOpenDoor(d.o) && d.kind !== "secret") blocks.push({ m: onSeg(d.seg, H * 0.47, H * 0.94, 0.12), c: new THREE.Color({ iron: 0x4d5964, bars: 0x3a3f48, portcullis: 0x2b2f38, curtain: 0x6e2746 }[doorStyle(d)] ?? WALL_COL[doorStyle(d)] ?? 0x5a3a22) });
   instances(boxGeo(1, 1, 1), faded(new THREE.MeshLambertMaterial({ flatShading: true })), blocks, flat);
@@ -920,6 +951,7 @@ function buildOtherFloor(lv, bottom) {
   });
 }
 
+const shellCache = new Map();
 let hitMesh = null, hitIds = [], staticSig = "", roofs = [], gridLines = null, gridOn = true;
 function signature() {
   const { cols, rows, x, y } = mapSize(), lv = nowLv();
@@ -927,7 +959,7 @@ function signature() {
   const pictures = levels().map((l) => { const p = pictureOf(l); return p && [l, p.url.length, p.url.slice(-32), !!cachedImage(p.url)]; });
   const images = Object.values(S.map.images || {}).map((a) => [a, !!(a?.url && cachedImage(a.url))]);
   const vehicles = Object.values(S.map.vehicles || {}).map((a) => [a, !!vehicleImage(a)]);
-  return JSON.stringify([!!fp, occupied(), cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, S.map.props, S.map.roofs, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, vehicles, pictures, objects]);
+  return JSON.stringify([!!fp, occupied(), cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, S.map.props, S.map.roofs, S.map.shells, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, vehicles, pictures, objects]);
 }
 function buildStatic() {
   const { cols, rows, x: x0, y: y0 } = mapSize(), sig = signature();
@@ -935,6 +967,7 @@ function buildStatic() {
   data.lights = mapLights(S.map).filter(here).map((l) => ({ x: l.x / U, z: l.y / U, range: l.radius / U, power: clamp(0.35 + l.intensity * 0.55, 0.4, 1.2), color: l.color, flame: l.flame }));
   if (sig === staticSig) return false;
   staticSig = sig; animated = false;
+  for (const { group } of shellCache.values()) group.removeFromParent(); // Keep cached geometry alive across unrelated rebuilds.
   disposeTree(world); world.clear(); disposeTree(others); others.clear(); root = world;
   dropVehicleTextures(new Set(Object.values(S.map.vehicles || {}).map(pictureKey)));   // forget deleted ships
   const all = levels(), H = WALL_H;
@@ -955,8 +988,32 @@ function buildStatic() {
     if (S.isGM) m.material = lit(new THREE.MeshLambertMaterial({ color: m.material.color, transparent: true, opacity: 0.3, depthWrite: false, flatShading: true }));
     else m.castShadow = true;
     if (fp) m.material = lit(new THREE.MeshLambertMaterial({ color: m.material.color, side: THREE.DoubleSide, flatShading: true }));   // seen from inside
+    if (glb) { if (m.material.userData.shared) m.material = lit(new THREE.MeshLambertMaterial({ color: m.material.color, flatShading: true })); glb.roof(m.material, a.mat); }
     roofs.push({ a, m }); world.add(m);
   }
+  const shells = new Set();
+  for (const [id, a] of Object.entries(S.map.shells || {})) {
+    shells.add(id);
+    const map = { ...S.map, objects: S.objects }, tavern = a.style === "tavern", loops = tavern ? null : shellLoops(map, a), { lv0, floors } = shellLevels(map, a);
+    const parts = tavern ? (() => { const { mask, cols, rows } = shellMask(map, a), cut = splitRects(mask); return cut.length ? cut : [{ x: 0, y: 0, w: cols, h: rows }]; })() : null;   // a tavern is built from rectangles: the main block and its wings
+    const sig = JSON.stringify([a, loops, parts, floors, floorGap(), S.isGM]);
+    let cached = shellCache.get(id);
+    if (cached?.sig !== sig) {
+      if (cached) disposeTree(cached.group);
+      const group = tavern ? buildTavern(THREE, { parts, floors, open: a.open }, { deep: floorGap() }) : buildShell(THREE, { ...a, loops, floors }, { deep: floorGap() });
+      if (tavern) group.position.set(a.x / U, 0, a.y / U);
+      group.traverse(o => {
+        if (!o.material) return;
+        const old = o.material;
+        o.material = lit(new THREE.MeshLambertMaterial({ color: old.color, side: old.side, flatShading: true, emissive: old.emissive }));   // solid for everyone: the GM lifts the roof with Open top
+        if (glb && old.userData.skin) glb.skin(o.material, ...old.userData.skin, true);
+        old.dispose(); o.castShadow = o.receiveShadow = true;
+      });
+      cached = { sig, group }; shellCache.set(id, cached);
+    }
+    cached.group.position.y = (lv0 - nowLv()) * floorGap(); world.add(cached.group);
+  }
+  for (const [id, cached] of shellCache) if (!shells.has(id)) { disposeTree(cached.group); shellCache.delete(id); }
   for (const [id, o] of Object.entries(S.objects)) if (here(o) && canExist(o) && o.kind !== "door") trap(id, o);
   for (const a of Object.values(S.map.labels || {})) if (here(a) && seenByRules(a)) { const s = sprite(a.text || "", { color: a.color && a.color !== "#3d2632" ? a.color : "#e6ebf1", size: 0.45 * (a.size || 1) }); s.position.set(a.x / U, H + 0.3, a.y / U); world.add(s); }
   // invisible boxes that make walls, doors and traps easy to click
@@ -1124,12 +1181,17 @@ function buildToken(id, t, i) {
   g.add(base, entry.disc);
   const aura = S.glow?.[S.tokPc?.[id]];
   if (aura) g.add(entry.aura = auraRing(aura, faint));
-  if (t.mini) try { // an optional Blockfolk figure stands on the base instead of the floating picture
+  const hero = glb && !t.folk && t.mini ? glb.fromHero(t.mini) : null; // a humanoid Blockfolk hero shows as a townsfolk figure
+  if (t.mini && !t.folk && !hero) try { // an optional Blockfolk figure stands on the base instead of the floating picture
     const body = { vertexColors: true, side: THREE.DoubleSide, ...ghost };
     const looks = [new THREE.MeshLambertMaterial({ ...body, flatShading: true }), new THREE.MeshBasicMaterial({ vertexColors: true, ...ghost })];
     const { group, height, pose, hover } = makeMini(cleanHero(t.mini), looks);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
   } catch (err) { console.warn("token mini", id, err.message); } // a bad code keeps the picture
+  else if (glb && (t.folk || hero || (!t.img && isPcToken(t)))) { // monsters with no picture keep their disc
+    const { group, height } = glb.figure(id, t.folk || hero, faint);
+    Object.assign(entry, { mini: group, miniHeight: height, pose: () => {} }); group.position.y = 0.09; g.add(group);
+  }
   const grow = Math.max(1, 1 / (Number(t.size) || 1)); // a small token keeps a readable name and HP bar
   const tag = (s, lift) => { s.scale.multiplyScalar(grow); s.userData.lift = lift * grow; s.raycast = () => {}; entry.tags.push(s); };
   const hp = hpOf(id, t);
@@ -1162,7 +1224,7 @@ function syncTokens() {
     if (!here(t) && !S.isGM) return; // other floors: only the GM sees who is there
     if (!S.isGM && !own && (!seenByRules(t) || (S.map.exploredEnabled !== false && !isCurrentlyVisible(t.x, t.y)))) return;
     seen.add(id);
-    const sig = JSON.stringify([t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.rot, S.glow?.[S.tokPc?.[id]]]);
+    const sig = JSON.stringify([t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.folk, t.rot, S.glow?.[S.tokPc?.[id]]]);
     let e = tokens.get(id);
     if (!e || e.sig !== sig) { const old = e?.group.position.clone(); if (e) { tokenRoot.remove(e.group); disposeTree(e.group); } e = buildToken(id, t, i); e.sig = sig; if (old) e.group.position.copy(old); dirty = true; }
     const base = (lvOf(t) - nowLv()) * floorGap();

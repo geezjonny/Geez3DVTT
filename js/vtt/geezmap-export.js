@@ -61,6 +61,8 @@ export function floorRecord(state, lv, opts = {}) {
   if (Object.keys(props).length) rec.props = props;
   if (Object.keys(decals).length) rec.decals = decals;
   if (Object.keys(stairs).length) rec.stairs = stairs;
+  const shells = Object.fromEntries(entries(map.shells).filter(([, a]) => lvOf(a) === lv).map(([id, a]) => [id, { x: g(a.x), y: g(a.y), w: g(a.w), h: g(a.h), lv, style: a.style, open: !!a.open }]));
+  if (Object.keys(shells).length) rec.shells = shells;
   const roofs = cellsOf(map.roofs, lv, ROOFS, "slate");
   if (Object.keys(roofs).length) rec.roofs = roofs;
   const labels = {};
@@ -76,7 +78,7 @@ export function floorRecord(state, lv, opts = {}) {
 export function exportGeezMap(state, opts = {}) {
   const map = state.map || {}, objects = state.objects || {};
   const keys = new Set([0]);
-  for (const layer of [map.floors, map.walls, map.roofs, map.props, map.labels, objects]) for (const [, o] of entries(layer)) keys.add(lvOf(o));
+  for (const layer of [map.floors, map.walls, map.roofs, map.shells, map.props, map.labels, objects]) for (const [, o] of entries(layer)) keys.add(lvOf(o));
   const floorIds = [...keys].sort((a, b) => a - b);
   const cols = Math.max(1, num(map.size?.cols, 20)), rows = Math.max(1, num(map.size?.rows, 14));
   const origin = { x: num(map.size?.x), y: num(map.size?.y) };

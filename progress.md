@@ -2,6 +2,15 @@
 
 ## 2026-12-08
 
+- The new look is now what `gm.html` and `index.html` show; `?classic` brings back the old one.
+- Walls, floors, doors, roofs, windows, raised floors, other storeys and 3D buildings are painted in code
+  (`js/vtt/codetex.js`). Model files are used only for figures and props (`js/vtt/glbart.js`, about 23 MB to download).
+- Humanoid Blockfolk heroes show as townsfolk figures. Dragonborn, beast races and monsters keep their Blockfolk mini;
+  a monster with no picture keeps its disc. Townsfolk figures do not walk or emote.
+- Checked on test tables here: drawn buildings, a dd2vtt import, upper storeys, ships, player fog and first person.
+- Left: check Friday's own maps; try a phone and the weakest player PC.
+- Earlier today, the first trial (its `glb.html` and `tavern-glb-test.html` are since removed):
+
 - Trial of a GLB look, apart from the live table (no live page or `view3d.js` change):
   `tavern-glb-test.html` (a six-room tavern), `glb.html` (a watch-only view of the real table data; `?gm` shows all) and
   `folk.html` (character creator; the link keeps the character).

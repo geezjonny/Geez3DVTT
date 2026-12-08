@@ -1,7 +1,7 @@
 """Props from Quaternius' free Fantasy Props MegaKit, named after the table's prop kinds. Writes props_kit.glb next to this file.
 
 blender -b --factory-startup --python-exit-code 1 -P art/props_kit_blender.py -- <folder holding the unzipped packs>
-Sizes are left as the pack made them; js/vtt/glbview.js fits each one to the spot its table prop takes.
+Sizes are left as the pack made them; js/vtt/glbart.js fits each one to the spot its table prop takes.
 """
 import os
 import sys
