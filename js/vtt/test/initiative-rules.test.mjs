@@ -35,3 +35,10 @@ test("newcomers snap, and everyone snaps when combat starts", () => {
   assert.deepEqual(joined(b, { ...b, turn: "pc" }), ["pc", "npc"]);
   assert.deepEqual(joined({ ...b, turn: "pc" }, { ...b, turn: "npc" }), []);
 });
+
+test("only a token seen here and then deleted leaves the list", async () => {
+  const { removals } = await import("../initiative-rules.js");
+  assert.deepEqual(removals({ a: {}, b: {} }, { a: {}, b: {} }, { b: {} }), { "initiative/order/a": null });
+  assert.deepEqual(removals({ a: {}, b: {} }, {}, {}), {}); // page load: nothing has arrived yet
+  assert.deepEqual(removals(undefined, undefined, undefined), {});
+});

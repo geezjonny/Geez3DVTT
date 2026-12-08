@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 from townsfolk_blender import PACKS, WHITE, simple  # noqa: E402
 
-KIT = os.path.join(PACKS, "Fantasy Props MegaKit", "Exports", "glTF")
+KIT = os.path.join(PACKS, "Fantasy Props MegaKit[Standard]", "Exports", "glTF")
 PROPS = {  # table prop kind: pack file(s)
     "table": ["Table_Large"], "chair": ["Chair_1"], "stool": ["Stool"], "bench": ["Bench"], "bed": ["Bed_Twin1"],
     "bookshelf": ["Bookcase_2"], "wardrobe": ["Cabinet"], "nightstand": ["Nightstand_Shelf"], "lectern": ["BookStand"],
@@ -39,24 +39,29 @@ for kind, files in PROPS.items():
             for i, m in enumerate(mesh.materials):
                 mesh.materials[i] = simple(m, (0.35, 0.34, 0.36) if "Metal" in m.name else WHITE)  # no reflections here, so metal is darkened
             meshes.append(bpy.data.objects.new("part", mesh))
+            meshes[-1]["lid"] = "Lid" in o.name
             bpy.context.collection.objects.link(meshes[-1])
         for o in new:
             bpy.data.objects.remove(o)
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in meshes:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = meshes[0]
-    if len(meshes) > 1:
-        bpy.ops.object.join()
-    prop = meshes[0]
-    prop.name = kind
-    prop.data.calc_loop_triangles()
-    count = len(prop.data.loop_triangles)
-    if count > 3000:
-        mod = prop.modifiers.new("thin", "DECIMATE")
-        mod.ratio = 3000 / count
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-    print("PROP", kind, count)
+    # a lid stays its own piece, "<kind>_lid", so the table can swing it
+    for name, group in ((kind, [o for o in meshes if not o["lid"]]), (kind + "_lid", [o for o in meshes if o["lid"]])):
+        if not group:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in group:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = group[0]
+        if len(group) > 1:
+            bpy.ops.object.join()
+        prop = group[0]
+        prop.name = name
+        prop.data.calc_loop_triangles()
+        count = len(prop.data.loop_triangles)
+        if count > 3000:
+            mod = prop.modifiers.new("thin", "DECIMATE")
+            mod.ratio = 3000 / count
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        print("PROP", name, count)
 
 path = os.path.join(HERE, "props_kit.glb")
 bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_animations=False, export_image_format="WEBP", export_image_quality=82,

@@ -1,5 +1,5 @@
 // Puts one townsfolk creator recipe together from art/folk_parts.glb. Used by folk.html and the table's GLB look.
-import { BUILDS, HANDS, applies, clean, partNames, shiftFor, stout, tintOf } from "./folk.js";
+import { BUILDS, HANDS, TINTS, applies, clean, partNames, shiftFor, stout } from "./folk.js";
 
 export function folkMaker(THREE, parts, finish = (m) => m) {
   const dyed = new Map(), moved = new Map(), reshaped = new Map(); // made once each, so rebuilding does not pile up memory
@@ -7,7 +7,7 @@ export function folkMaker(THREE, parts, finish = (m) => m) {
   function material(source, r) {
     const kind = /Hair/.test(source.name) ? "hairColor" : /Eyes/.test(source.name) ? null : /Regular|Superhero|_Elf|_Orc|_Imp|_Puglin/.test(source.name) ? "skin" : "cloth";
     const hand = /Regular/.test(source.name) ? HANDS[r.race] : undefined;
-    const tint = kind ? tintOf(kind, r[kind]) : "";
+    const tint = kind ? TINTS[kind][r[kind]] : "";
     return once(dyed, source.uuid + tint + (hand || ""), () => {
       const m = source.clone();
       if (kind) m.color.multiply(new THREE.Color(tint));

@@ -65,7 +65,7 @@ import { FACE } from "./stealth-rules.js";
 import { initTable } from "./table.js";
 import { EFFECT_PRESETS, effectsOf, effectRemaining, makeEffect, damageAdjustment, editHp } from "./effects.js";
 import { initExplored } from "./explored-vtt.js";
-import { initBark, initBloodthirst, initDeathFlame, initCrystal, initWind, tokenGlow } from "./bark.js";
+import { initBark, initBloodthirst, initDeathFlame, initCrystal, initWind, tokenGlow, tokenLook } from "./bark.js";
 import { autoActivate } from "./autoability.js";
 import { FUTURE_ABILITIES, setUnlocked } from "../../sheets/js/geez/future-abilities.js";
 import { changeEffects, effectDefinitions, resistedTypes } from "../../sheets/js/geez/effects-model.js";
@@ -140,7 +140,7 @@ function carry() {
   carrying ||= setTimeout(() => { carrying = 0; const changes = follow(S); if (Object.keys(changes).length) rawPatch(changes); });   // after every part of one write has arrived
 }
 // Live HP and auras: every PC token follows its sheet (characters/pcs/<id>) and redraws when it changes.
-S.pcLive = {}; S.tokPc = {}; S.glow = {};
+S.pcLive = {}; S.tokPc = {}; S.glow = {}; S.look = {};
 const pcWatched = new Set();
 let pcTrackBusy = false;
 async function trackPcs() {
@@ -150,7 +150,7 @@ async function trackPcs() {
       if (!isPcToken(t) || S.tokPc[tid]) continue;
       const pcId = await pcIdFor(t); if (!pcId) continue;
       S.tokPc[tid] = pcId;
-      if (!pcWatched.has(pcId)) { pcWatched.add(pcId); watchAt(`characters/pcs/${pcId}`, (pc) => { S.pcLive[pcId] = pc?.combat || null; S.glow[pcId] = tokenGlow(pc); drawTokens(); liveMenu(pcId); if (S.isGM && autoActivate(pc)) autoAbility(pcId); }); }
+      if (!pcWatched.has(pcId)) { pcWatched.add(pcId); watchAt(`characters/pcs/${pcId}`, (pc) => { S.pcLive[pcId] = pc?.combat || null; S.glow[pcId] = tokenGlow(pc); S.look[pcId] = tokenLook(pc); drawTokens(); liveMenu(pcId); if (S.isGM && autoActivate(pc)) autoAbility(pcId); }); }
     }
   } finally { pcTrackBusy = false; }
 }
@@ -482,14 +482,14 @@ map.addEventListener("contextmenu", (e) => {
   if (tokEl) { e.preventDefault(); return showTokenMenu(e, tokEl.dataset.id); }
   closeTokMenu();
   const objEl = e.target.closest(".obj"), propEl = e.target.closest(".prop"), p = mapPoint(e);
-  if (!S.isGM) return objEl && interactMenu(e, objEl.dataset.id);
+  if (!S.isGM) return objEl ? interactMenu(e, objEl.dataset.id) : propEl && chestMenu(e, propEl.dataset.id);
   if (objEl) {
     const id = objEl.dataset.id, o = S.objects[id]; if (!o) return; e.preventDefault();
     return showActionMenu(e, o.label || o.kind, [...(o.kind === "door" ? [[o.state === "open" ? "Close" : "Open", () => put(`objects/${id}/state`, o.state === "open" ? "closed" : "open")], [o.locked ? "Unlock" : "Lock", () => put(`objects/${id}/locked`, o.locked ? null : true)]] : []), ...(o.kind !== "door" ? [["Logic", () => openLogic(id)]] : []), ...(o.kind === "door" ? [["Replace all like this...", () => openReplace({ category: "door", from: o.doorKind || (o.win ? "window" : "wood") })]] : o.kind === "light" ? [["Replace all like this...", () => openReplace({ category: "light", from: o.color })]] : []), [o.hidden ? "Reveal to players" : "Hide from players", () => put(`objects/${id}/hidden`, !o.hidden)], ["Duplicate", () => duplicate("object", id)], ["Delete", () => put(`objects/${id}`, null)]], settingsFor("object", id).fields, (m) => linkMenu(m, id));
   }
   if (propEl) {
     const id = propEl.dataset.id, a = S.map.props[id]; if (!a) return; e.preventDefault();
-    return showActionMenu(e, a.kind, [["Replace all like this...", () => openReplace({ category: "prop", from: a.kind })], ...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields);
+    return showActionMenu(e, a.kind, [...chestItem(id, a), ["Replace all like this...", () => openReplace({ category: "prop", from: a.kind })], ...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields);
   }
   const labelEl = e.target.closest(".map-label");
   if (labelEl) { const id = labelEl.dataset.id, a = S.map.labels?.[id]; if (!a) return; e.preventDefault(); return showActionMenu(e, a.text || "Label", [["Delete", () => put(`map/labels/${id}`, null)]], settingsFor("label", id).fields); }
@@ -770,9 +770,9 @@ if (!S.isGM) {   // players can look through their character's eyes: drag to loo
 function open3dMenu(e, hit) {
   const { type, id } = hit;
   if (type === "token") return showTokenMenu(e, id);
-  if (!S.isGM) return type === "object" && interactMenu(e, id);
+  if (!S.isGM) return type === "object" ? interactMenu(e, id) : type === "prop" && chestMenu(e, id);
   if (type === "object") { const o = S.objects[id]; if (o) showActionMenu(e, o.label || o.kind, [...(o.kind === "door" ? [[o.state === "open" ? "Close" : "Open", () => put(`objects/${id}/state`, o.state === "open" ? "closed" : "open")], [o.locked ? "Unlock" : "Lock", () => put(`objects/${id}/locked`, o.locked ? null : true)]] : []), ...(o.kind !== "door" ? [["Logic", () => openLogic(id)]] : []), [o.hidden ? "Reveal to players" : "Hide from players", () => put(`objects/${id}/hidden`, !o.hidden)], ["Duplicate", () => duplicate("object", id)], ["Delete", () => put(`objects/${id}`, null)]], settingsFor("object", id).fields, (m) => linkMenu(m, id)); }
-  else if (type === "prop") { const a = S.map.props[id]; if (a) showActionMenu(e, a.kind, [...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields); }
+  else if (type === "prop") { const a = S.map.props[id]; if (a) showActionMenu(e, a.kind, [...chestItem(id, a), ...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields); }
   else if (type === "wall") showActionMenu(e, "Wall", [wallItem(id), ["Delete", () => put(`map/walls/${id}`, null)]], settingsFor("wall", id).fields);
 }
 const toast = (text) => { const t = $("#toast"); t.textContent = text; t.style.display = "block"; setTimeout(() => (t.style.display = "none"), 3000); };
@@ -780,6 +780,17 @@ const usable = (o) => ["switch", "button", "dial"].includes(o?.kind) || (o?.kind
 function interactMenu(e, id) {   // players: right-click a lever, dial or door
   const o = S.objects[id]; if (!usable(o) || o.hidden) return;
   e.preventDefault(); showActionMenu(e, KINDS[o.kind].label, [["Interact", () => useObject(id)]]);
+}
+// Chests open like doors: anyone whose character can reach one.
+const chestItem = (id, a) => (a.kind === "chest" ? [[a.open ? "Close" : "Open", () => useChest(id)]] : []);
+function chestMenu(e, id) {
+  const a = S.map.props?.[id]; if (a?.kind !== "chest" || a.hidden) return;
+  e.preventDefault(); showActionMenu(e, "Chest", chestItem(id, a));
+}
+function useChest(id) {
+  const a = S.map.props?.[id]; if (a?.kind !== "chest" || (!S.isGM && (S.paused || a.hidden))) return;
+  if (!S.isGM) { const mine = S.tokens[myTokenId()]; if (!mine || !canReach(mine, a)) return toast("You can't reach that from here."); }
+  play("click"); return put(`map/props/${id}/open`, a.open ? null : true);
 }
 function useObject(id) {
   const o = S.objects[id]; if (!o || (!S.isGM && (S.paused || o.hidden))) return;

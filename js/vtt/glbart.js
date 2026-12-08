@@ -3,14 +3,14 @@
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { folkMaker } from "./folkfigure.js";
-import { fromHero } from "./folk.js";
 import { paintSurface } from "./codetex.js";
 
-const FIGURES = ["ranger_m", "ranger_f", "peasant_f", "barmaid", "mercenary", "dwarf"];
+// where each lid turns, in the pack's own measure, and how far (from the pack's "Chest_Open" animation)
+const HINGES = { chest: { at: [0, 0.4286, -0.3143], open: -2.136 } };
 
 export async function loadArt(THREE, lit, fogged) {
   const loader = new GLTFLoader();
-  const [set, people, props, folk] = await Promise.all(["bg3_set", "townsfolk", "props_kit", "folk_parts"].map((n) => loader.loadAsync(`art/${n}.glb`)));
+  const [set, props, folk] = await Promise.all(["bg3_set", "props_kit", "folk_parts"].map((n) => loader.loadAsync(`art/${n}.glb`)));
   const share = (x) => { x.userData.shared = true; return x; };
 
   const models = new Map(), ready = new Map(); // name -> [[geometry, material]]
@@ -44,14 +44,16 @@ export async function loadArt(THREE, lit, fogged) {
     if (!models.has(kind)) return null;
     if (!fitted.has(kind)) {
       const mine = [...models.get(kind), ...(models.get(kind + "_glow") || []).map(([g, m]) => [g, m, true])];
-      const want = bounds(old.map(([g]) => g)), have = bounds(models.get(kind).map(([g]) => g));
+      const lid = models.get(kind + "_lid") || [];
+      const want = bounds(old.map(([g]) => g)), have = bounds([...models.get(kind), ...lid].map(([g]) => g));
       const w = want.getSize(new THREE.Vector3()), h = have.getSize(new THREE.Vector3());
       const turn = (w.x - w.z) * (h.x - h.z) < 0 && Math.max(h.x, h.z) > 1.3 * Math.min(h.x, h.z) ? Math.PI / 2 : 0; // long side the same way
       const k = Math.min(1.3, Math.max(w.x, w.z) / Math.max(h.x, h.z), 1.25 * w.y / h.y);
       const place = new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(k, k, k));
       const moved = have.clone().applyMatrix4(place), a = want.getCenter(new THREE.Vector3()), b = moved.getCenter(new THREE.Vector3());
       place.premultiply(new THREE.Matrix4().makeTranslation(a.x - b.x, want.min.y - moved.min.y, a.z - b.z));
-      for (const [g] of mine) g.applyMatrix4(place);
+      for (const [g] of [...mine, ...lid]) g.applyMatrix4(place);
+      if (lid.length) mine.lid = { parts: lid, hinge: new THREE.Vector3(...HINGES[kind].at).applyMatrix4(place), axis: new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn), open: HINGES[kind].open };
       fitted.set(kind, mine);
     }
     return fitted.get(kind);
@@ -157,36 +159,24 @@ export async function loadArt(THREE, lit, fogged) {
 
   // figures stay readable in the dark
   const lifted = (m) => share(lit(new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, color: m.color.clone().multiplyScalar(1.4), alphaTest: m.alphaTest, side: m.side, roughness: 0.8, emissive: m.map ? m.color.clone().multiplyScalar(0.45) : 0, emissiveMap: m.map })));
-  const cast = new Map(), ghosts = new Map();
+  const ghosts = new Map();
   const make = folkMaker(THREE, folk.scene, lifted);
-  people.scene.traverse((o) => { if (!o.isMesh) return; if (!cast.has(o.material)) cast.set(o.material, lifted(o.material)); o.material = cast.get(o.material); });
   const ghost = (m) => {
     if (!ghosts.has(m)) { const c = share(m.clone()); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.transparent = true; c.opacity = 0.45; ghosts.set(m, c); }
     return ghosts.get(m);
   };
-  // recipe: the part of a creator link after "#", or nothing for one of the six townsfolk, picked from the token's id
+  // A townsfolk figure someone picked for a token. recipe: the part of a creator link after "#".
   // shortcut: folk_parts shapes are cached for the page, a few MB at most with this many choices
-  // choice: a creator link's text, a translated Blockfolk hero ({ recipe, scale, horns }), or nothing
-  const hornGeo = share(new THREE.ConeGeometry(0.032, 0.17, 8).translate(0, 0.085, 0)), hornMat = share(lit(new THREE.MeshStandardMaterial({ color: 0x2c1a14, roughness: 0.5 })));
-  function figure(id, choice, faint) {
-    let body;
-    if (choice) {
-      const hero = typeof choice === "string" ? { recipe: Object.fromEntries(new URLSearchParams(choice)), scale: [1, 1] } : choice;
-      body = make(hero.recipe);
-      if (hero.horns) {
-        const crown = new THREE.Box3().setFromObject(body).max.y - body.position.y;
-        for (const x of [-1, 1]) { const h = new THREE.Mesh(hornGeo, hornMat); h.position.set(x * 0.065, crown / body.scale.y - 0.1, 0.03); h.rotation.set(-0.35, 0, -x * 0.5); body.add(h); }
-      }
-      const k = 1.1 / 1.8, [tall, wide] = hero.scale; // 1.8 m stands 1.1 squares tall
-      body.scale.multiply(new THREE.Vector3(wide * k, tall * k, wide * k)); body.position.y *= tall * k;
-    } else body = people.scene.getObjectByName(FIGURES[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % FIGURES.length]).clone();
+  function figure(recipe, faint) {
+    const body = make(Object.fromEntries(new URLSearchParams(recipe)));
+    body.scale.multiplyScalar(1.1 / 1.8); body.position.y *= 1.1 / 1.8; // 1.8 m stands 1.1 squares tall
     const group = new THREE.Group(); group.add(body); // the table turns the group; the body keeps its own height
     group.traverse((o) => { if (!o.isMesh) return; share(o.geometry); if (faint) o.material = ghost(o.material); o.castShadow = !faint; o.receiveShadow = true; });
     return { group, height: new THREE.Box3().setFromObject(group).max.y };
   }
 
   return {
-    prop, floors, figure, wall, skin, roof, tile, fromHero,
+    prop, floors, figure, wall, skin, roof, tile,
     get leaf() { return [[leafGeo, paint("door")]]; },
     get frame() { return [[frameGeo, paint("frame")]]; },
   };

@@ -1,7 +1,7 @@
 import { watch, read, put, patch } from "../store.js";
 import { S, cellOf } from "./state.js";
 import { toolbar, svg } from "./ui.js";
-import { buildInitiative, joined } from "./initiative-rules.js";
+import { buildInitiative, joined, removals } from "./initiative-rules.js";
 import { tickEffects } from "./effects.js";
 import { visibleToPlayer } from "./visibility.js";
 
@@ -51,11 +51,12 @@ function toggleCombat() {
   return patch({ "initiative/turn": current.turn == null ? first : null, "initiative/round": 1 });
 }
 
-async function cleanMissing() {
-  if (!isGM()) return;
-  const order = { ...(current.order || {}) }; let changed = false;
-  for (const id of Object.keys(order)) if (!S.tokens[id]) { delete order[id]; changed = true; }
-  if (changed) await saveOrder(order);
+let known = {}; // the tokens last seen here
+async function cleanMissing(tokens) {
+  if (!isGM() || !tokens) return;
+  const gone = removals(current.order, known, tokens);
+  known = tokens;
+  if (Object.keys(gone).length) await patch(gone);
 }
 
 // One place for every way in (menu, Start, roll call, traps): the GM's page watches the order and snaps newcomers.
@@ -119,8 +120,8 @@ export function initInitiative() {
   startBtn = button(toggleCombat); nextBtn = button(nextTurn);
   nextBtn.title = "Next Turn"; nextBtn.setAttribute("aria-label", nextBtn.title); nextBtn.innerHTML = svg('<path d="m5 4 10 8-10 8ZM19 4v16"/>');
   render();
-  watch("initiative", (value) => { snapJoined(value); S.combat = value?.turn != null; current = { turn: value?.turn ?? null, round: value?.round || 1, order: value?.order || {} }; S.round = current.round; if (S.turn !== current.turn) { S.turn = current.turn; document.dispatchEvent(new Event("turnchanged")); } render(); cleanMissing(); });
-  watch("tokens", (value) => { if (value) S.tokens = value; render(); cleanMissing(); });
+  watch("initiative", (value) => { snapJoined(value); S.combat = value?.turn != null; current = { turn: value?.turn ?? null, round: value?.round || 1, order: value?.order || {} }; S.round = current.round; if (S.turn !== current.turn) { S.turn = current.turn; document.dispatchEvent(new Event("turnchanged")); } render(); });
+  watch("tokens", (value) => { if (value) S.tokens = value; render(); cleanMissing(value); });
   document.addEventListener("tokenschanged", render);
   document.addEventListener("vttvisibilitychange", render);
 }

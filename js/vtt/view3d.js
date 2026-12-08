@@ -323,12 +323,19 @@ const unlit = () => (offMat ||= shared(lit(new THREE.MeshLambertMaterial({ verte
 const ghost3 = () => (ghostMat ||= shared(lit(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false, flatShading: true }))));
 const tints = new Map(); // a recoloured prop is one flat colour
 const tinted = (color) => { if (!tints.has(color)) tints.set(color, shared(lit(new THREE.MeshLambertMaterial({ color, flatShading: true })))); return tints.get(color); };
+let lids = []; // chest lids on screen
+const lidSwings = new Map(); // prop id -> how far open, kept across rebuilds so lids animate
+// shortcut: only the model chest has a separate lid; the code-built one (?classic) opens without moving
 function prop(p, pid) {
   const g = new THREE.Group(); g.position.set(p.x / U, p.elevation || 0, p.y / U); g.rotation.y = -(p.rot || 0) * Math.PI / 180; g.scale.set((p.flip ? -1 : 1) * (p.s || 1), p.s || 1, p.s || 1); g.userData.pick = { type: "prop", id: pid }; root.add(g);
-  for (const [geo, m, flame] of kit(p.kind)) {
-    if (p.off && flame) continue;
-    const mesh = new THREE.Mesh(geo, p.hidden ? ghost3() : p.off && m === glowMat ? unlit() : p.color ? tinted(p.color) : m); mesh.castShadow = mesh.receiveShadow = (m === solidMat || !!m.userData.solid) && !p.hidden; g.add(mesh);
-  }
+  const model = kit(p.kind);
+  const add = (into, [geo, m]) => { const mesh = new THREE.Mesh(geo, p.hidden ? ghost3() : p.off && m === glowMat ? unlit() : p.color ? tinted(p.color) : m); mesh.castShadow = mesh.receiveShadow = (m === solidMat || !!m.userData.solid) && !p.hidden; into.add(mesh); return mesh; };
+  for (const part of model) if (!(p.off && part[2])) add(g, part);
+  if (!model.lid) return;
+  const { parts, hinge, axis, open } = model.lid, pivot = new THREE.Group(), at = lidSwings.get(pid) ?? (p.open ? 1 : 0);
+  pivot.position.copy(hinge); pivot.quaternion.setFromAxisAngle(axis, open * at); g.add(pivot);
+  for (const part of parts) add(pivot, part).position.copy(hinge).negate();
+  lidSwings.set(pid, at); lids.push({ id: pid, pivot, axis, open });
 }
 
 
@@ -662,6 +669,7 @@ function buildFloorBlocks(into, lv, floors, ground) {
   }
 }
 // A wooden wall: long level planks over a dark core, with a top beam. No stone wear.
+const BARE_WALL = "plaster"; // painted look: walls nobody gave a material, such as imported ones
 function wallPlanks([x1, z1, x2, z2], H, rnd, into) {
   const len = Math.hypot(x2 - x1, z2 - z1), ry = along(x2 - x1, z2 - z1);
   const put = (a, b, y, h, thick, k) => into.push({ m: matrix(x1 + (x2 - x1) * (a + b) / 2 / len, y, z1 + (z2 - z1) * (a + b) / 2 / len, ry, b - a, h, thick), c: new THREE.Color(WALL_COL.wood).multiplyScalar(k) });
@@ -681,7 +689,7 @@ function buildWalls(H) {
     if (len < 0.01) continue;
     if (glb) { // the GLB wall is 1 long and 1.5 high
       const n = Math.max(1, Math.round(len));
-      for (let i = 0; i < n; i++) piece(glb.wall(m), matrix(x1 + dx * (i + 0.5) / n, 0, z1 + dz * (i + 0.5) / n, ry, len / n, H / 1.5, 1));
+      for (let i = 0; i < n; i++) piece(glb.wall(m || BARE_WALL), matrix(x1 + dx * (i + 0.5) / n, 0, z1 + dz * (i + 0.5) / n, ry, len / n, H / 1.5, 1));
       continue;
     }
     if (m === "wood") { wallPlanks([x1, z1, x2, z2], H, rnd, boards); continue; }
@@ -728,7 +736,7 @@ function buildWalls(H) {
   for (const d of data.doors.filter((d) => d.kind === "curtain")) blocks.push({ m: onSeg(d.seg, H * 0.98, 0.05, 0.05), c: new THREE.Color(0x6b5430) }); // the rod
   if (glb) for (const d of data.doors.filter((d) => d.window)) { // sill and lintel in the wall it sits in
     const near = (w) => [0, 2].some((i) => [0, 2].some((k) => Math.hypot(w.seg[i] - d.seg[k], w.seg[i + 1] - d.seg[k + 1]) < 0.1));
-    instances(boxGeo(1, 1, 1), glb.skin(lit(new THREE.MeshLambertMaterial()), "wall", d.o.mat || data.walls.find(near)?.mat || "stone"), [{ m: onSeg(d.seg, H * 0.18, H * 0.36, 0.2) }, { m: onSeg(d.seg, H * 0.92, H * 0.16, 0.2) }]);
+    instances(boxGeo(1, 1, 1), glb.skin(lit(new THREE.MeshLambertMaterial()), "wall", d.o.mat || data.walls.find(near)?.mat || BARE_WALL), [{ m: onSeg(d.seg, H * 0.18, H * 0.36, 0.2) }, { m: onSeg(d.seg, H * 0.92, H * 0.16, 0.2) }]);
   }
   for (const d of data.doors.filter((d) => !glb && d.window)) { // windows share the stone: sill and lintel
     const x = (d.seg[0] + d.seg[2]) / 2, z = (d.seg[1] + d.seg[3]) / 2;
@@ -934,7 +942,7 @@ function buildOtherFloor(lv, bottom) {
   if (!above) buildVehicles(shell, lv, (look) => dimmed(new THREE.MeshLambertMaterial(look), mask));
   if (!above) buildShips(shell, lv, (look) => dimmed(new THREE.MeshLambertMaterial(look), mask), false);
   const p = plan(lv), blocks = [], rnd = random(lv * 13 + 5), flat = { shadows: false, into: shell };
-  if (glb) for (const name of new Set(p.walls.map((w) => w.mat || "stone"))) instances(boxGeo(1, 1, 1), glb.skin(faded(new THREE.MeshLambertMaterial()), "wall", name), p.walls.filter((w) => (w.mat || "stone") === name).map((w) => ({ m: onSeg(w.seg, H / 2, H, THICK) })), flat);
+  if (glb) for (const name of new Set(p.walls.map((w) => w.mat || BARE_WALL))) instances(boxGeo(1, 1, 1), glb.skin(faded(new THREE.MeshLambertMaterial()), "wall", name), p.walls.filter((w) => (w.mat || BARE_WALL) === name).map((w) => ({ m: onSeg(w.seg, H / 2, H, THICK) })), flat);
   else for (const w of p.walls) blocks.push({ m: onSeg(w.seg, H / 2, H, THICK), c: new THREE.Color(WALL_COL[w.mat] ?? 0x6d6a76).multiplyScalar(0.85 + rnd() * 0.3) });
   for (const d of p.doors) if (d.window) blocks.push({ m: onSeg(d.seg, H * 0.18, H * 0.36, THICK), c: new THREE.Color(0x6d6a76) });
     else if (!isOpenDoor(d.o) && d.kind !== "secret") blocks.push({ m: onSeg(d.seg, H * 0.47, H * 0.94, 0.12), c: new THREE.Color({ iron: 0x4d5964, bars: 0x3a3f48, portcullis: 0x2b2f38, curtain: 0x6e2746 }[doorStyle(d)] ?? WALL_COL[doorStyle(d)] ?? 0x5a3a22) });
@@ -955,11 +963,12 @@ const shellCache = new Map();
 let hitMesh = null, hitIds = [], staticSig = "", roofs = [], gridLines = null, gridOn = true;
 function signature() {
   const { cols, rows, x, y } = mapSize(), lv = nowLv();
+  const props = Object.entries(S.map.props || {}).map(([id, { open, ...rest }]) => [id, rest]); // opening a lid redraws nothing else
   const objects = Object.entries(S.objects).map(([id, o]) => { if (o.kind !== "door" || lvOf(o) !== lv) return [id, o]; const { state, locked, ...rest } = o; return [id, { ...rest, shut: o.doorKind === "secret" || o.win ? state : null }]; });
   const pictures = levels().map((l) => { const p = pictureOf(l); return p && [l, p.url.length, p.url.slice(-32), !!cachedImage(p.url)]; });
   const images = Object.values(S.map.images || {}).map((a) => [a, !!(a?.url && cachedImage(a.url))]);
   const vehicles = Object.values(S.map.vehicles || {}).map((a) => [a, !!vehicleImage(a)]);
-  return JSON.stringify([!!fp, occupied(), cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, S.map.props, S.map.roofs, S.map.shells, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, vehicles, pictures, objects]);
+  return JSON.stringify([!!fp, occupied(), cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, props, S.map.roofs, S.map.shells, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, vehicles, pictures, objects]);
 }
 function buildStatic() {
   const { cols, rows, x: x0, y: y0 } = mapSize(), sig = signature();
@@ -968,7 +977,7 @@ function buildStatic() {
   if (sig === staticSig) return false;
   staticSig = sig; animated = false;
   for (const { group } of shellCache.values()) group.removeFromParent(); // Keep cached geometry alive across unrelated rebuilds.
-  disposeTree(world); world.clear(); disposeTree(others); others.clear(); root = world;
+  disposeTree(world); world.clear(); disposeTree(others); others.clear(); root = world; lids = [];
   dropVehicleTextures(new Set(Object.values(S.map.vehicles || {}).map(pictureKey)));   // forget deleted ships
   const all = levels(), H = WALL_H;
   buildFloor(all[0] === nowLv());
@@ -1168,6 +1177,31 @@ function auraRing(color, faint) {
   ring.traverse((o) => { o.raycast = () => {}; });
   return ring;
 }
+// Roots creeping round a token's base, with a few thorns and leaves.
+function rootRing(faint) {
+  const ring = new THREE.Group(), rnd = random(23);
+  const paint = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true, transparent: faint, opacity: faint ? 0.4 : 1 });
+  const wood = [paint(0x6a4628), paint(0x4a2f18)], leaf = paint(0x6a9a3a);
+  for (let i = 0; i < 9; i++) {
+    const from = i / 9 * Math.PI * 2, points = [0, 1, 2, 3, 4].map((k) => { const a = from + k * 0.3, r = 0.46 + (rnd() - 0.5) * 0.1 + (k === 4 ? 0.1 : 0); return new THREE.Vector3(Math.cos(a) * r, k === 0 || k === 4 ? 0.02 : 0.05 + rnd() * 0.06, Math.sin(a) * r); });
+    ring.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 12, 0.016 + rnd() * 0.012, 5), wood[i % 2]));
+    const thorn = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.13, 4), wood[(i + 1) % 2]); thorn.position.copy(points[2]).y += 0.06; thorn.rotation.set(rnd() - 0.5, 0, rnd() - 0.5); ring.add(thorn);
+    if (i % 3 === 0) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4).scale(1, 0.25, 0.6), leaf); l.position.copy(points[3]).y += 0.05; l.rotation.y = from; ring.add(l); }
+  }
+  ring.traverse((o) => { o.raycast = () => {}; });
+  return ring;
+}
+// White gusts circling a token at different heights. The table spins whatever it keeps as a token's aura.
+function windRing(faint) {
+  const ring = new THREE.Group(), rnd = random(31);
+  for (let i = 0; i < 12; i++) {
+    const arc = 1.1 + rnd() * 1.5, gust = new THREE.Mesh(new THREE.TorusGeometry(0.44 + rnd() * 0.2, 0.008 + rnd() * 0.016, 4, 20, arc).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: i % 3 ? 0xeefaff : 0xa8dcff, transparent: true, opacity: (faint ? 0.35 : 1) * (0.45 + rnd() * 0.4), depthWrite: false }));
+    gust.position.y = 0.07 + i * 0.045; gust.rotation.y = i * 2.4; ring.add(gust);
+  }
+  ring.traverse((o) => { o.raycast = () => {}; });
+  return ring;
+}
 function buildToken(id, t, i) {
   const entry = { group: new THREE.Group(), picture: null, disc: null, tags: [], drag: null, base: 0 };
   tokens.set(id, entry);
@@ -1179,17 +1213,18 @@ function buildToken(id, t, i) {
   const flat = (map, w, h) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: faint ? 0.45 : 1, depthTest: !!fp || !here(t), depthWrite: false, fog: false })); s.scale.set(w, h, 1); s.renderOrder = 11; g.add(s); return s; };
   entry.picture = flat(art, 0.82, 0.82);
   g.add(base, entry.disc);
-  const aura = S.glow?.[S.tokPc?.[id]];
-  if (aura) g.add(entry.aura = auraRing(aura, faint));
-  const hero = glb && !t.folk && t.mini ? glb.fromHero(t.mini) : null; // a humanoid Blockfolk hero shows as a townsfolk figure
-  if (t.mini && !t.folk && !hero) try { // an optional Blockfolk figure stands on the base instead of the floating picture
+  const aura = S.glow?.[S.tokPc?.[id]], { roots, wind, ...changed } = S.look?.[S.tokPc?.[id]] || {};
+  if (roots) g.add(rootRing(faint));
+  else if (wind) g.add(entry.aura = windRing(faint));
+  else if (aura) g.add(entry.aura = auraRing(aura, faint));
+  if (t.mini && !(glb && t.folk)) try { // an optional Blockfolk figure stands on the base instead of the floating picture
     const body = { vertexColors: true, side: THREE.DoubleSide, ...ghost };
     const looks = [new THREE.MeshLambertMaterial({ ...body, flatShading: true }), new THREE.MeshBasicMaterial({ vertexColors: true, ...ghost })];
-    const { group, height, pose, hover } = makeMini(cleanHero(t.mini), looks);
+    const { group, height, pose, hover } = makeMini({ ...cleanHero(t.mini), ...changed }, looks);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
   } catch (err) { console.warn("token mini", id, err.message); } // a bad code keeps the picture
-  else if (glb && (t.folk || hero || (!t.img && isPcToken(t)))) { // monsters with no picture keep their disc
-    const { group, height } = glb.figure(id, t.folk || hero, faint);
+  else if (glb && t.folk) { // a townsfolk figure picked from the token's menu
+    const { group, height } = glb.figure(t.folk, faint);
     Object.assign(entry, { mini: group, miniHeight: height, pose: () => {} }); group.position.y = 0.09; g.add(group);
   }
   const grow = Math.max(1, 1 / (Number(t.size) || 1)); // a small token keeps a readable name and HP bar
@@ -1224,7 +1259,7 @@ function syncTokens() {
     if (!here(t) && !S.isGM) return; // other floors: only the GM sees who is there
     if (!S.isGM && !own && (!seenByRules(t) || (S.map.exploredEnabled !== false && !isCurrentlyVisible(t.x, t.y)))) return;
     seen.add(id);
-    const sig = JSON.stringify([t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.folk, t.rot, S.glow?.[S.tokPc?.[id]]]);
+    const sig = JSON.stringify([t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.folk, t.rot, S.glow?.[S.tokPc?.[id]], S.look?.[S.tokPc?.[id]]]);
     let e = tokens.get(id);
     if (!e || e.sig !== sig) { const old = e?.group.position.clone(); if (e) { tokenRoot.remove(e.group); disposeTree(e.group); } e = buildToken(id, t, i); e.sig = sig; if (old) e.group.position.copy(old); dirty = true; }
     const base = (lvOf(t) - nowLv()) * floorGap();
@@ -1519,6 +1554,12 @@ function loop(now) {
     if (at === to && !stepped.has(d.id)) continue;
     if (!stepped.has(d.id)) { stepped.set(d.id, true); swings.set(d.id, Math.abs(to - at) < 0.01 ? to : at + (to - at) * Math.min(1, dt * 9)); }
     mesh.setMatrixAt(i, doorMatrix(d, WALL_H, side)); mesh.instanceMatrix.needsUpdate = true; moving = true;
+  }
+  for (const { id, pivot, axis, open } of lids) {
+    const to = S.map.props?.[id]?.open ? 1 : 0, at = lidSwings.get(id);
+    if (at === to) continue;
+    const next = Math.abs(to - at) < 0.01 ? to : at + (to - at) * Math.min(1, dt * 7);
+    lidSwings.set(id, next); pivot.quaternion.setFromAxisAngle(axis, open * next); moving = true;
   }
   if (moving) renderer.shadowMap.needsUpdate = true;
   if (easeFog(dt)) moving = true;

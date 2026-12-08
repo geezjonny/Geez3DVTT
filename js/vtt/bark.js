@@ -12,6 +12,9 @@ export function abilityActive(pc, name) {
 
 const GROW_MS = 4500;
 const TOKEN_GLOWS = [[/bark/i, "#e0962f"], [/bloodthirst/i, "#ff2436"], [/queen of the dead/i, "#3dff7a"], [/crystal cannon/i, "#52c8ff"], [/wind form/i, "#eefaff"]];
+const TOKEN_LOOKS = [[/bark/i, { barkArm: true, roots: true, main: "none" }], [/bloodthirst/i, { eyeGlow: "#ff1020" }], [/queen of the dead/i, { hairGlow: "#3dff7a" }], [/crystal cannon/i, { crystal: true, eyeGlow: "#7fe8ff", eyeDark: "#0f3f66" }], [/wind form/i, { wind: true, eyeGlow: "#ffffff", eyeDark: "#bfe8ff" }]];
+// How a character's figure changes while those abilities are on, or null. roots, wind: that ring instead of the glowing one.
+export const tokenLook = (pc) => { const on = TOKEN_LOOKS.filter(([name]) => abilityActive(pc, name)); return on.length ? Object.assign({}, ...on.map(([, look]) => look)) : null; };
 // The colour a character's token glows while one of these abilities is on, or null.
 export const tokenGlow = (pc) => TOKEN_GLOWS.find(([name]) => abilityActive(pc, name))?.[1] || null;
 function aura(myPc, domId, name, build, draw, flicker = false) {

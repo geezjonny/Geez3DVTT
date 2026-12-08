@@ -5,8 +5,14 @@
 - The new look is now what `gm.html` and `index.html` show; `?classic` brings back the old one.
 - Walls, floors, doors, roofs, windows, raised floors, other storeys and 3D buildings are painted in code
   (`js/vtt/codetex.js`). Model files are used only for figures and props (`js/vtt/glbart.js`, about 23 MB to download).
-- Humanoid Blockfolk heroes show as townsfolk figures. Dragonborn, beast races and monsters keep their Blockfolk mini;
-  a monster with no picture keeps its disc. Townsfolk figures do not walk or emote.
+- Figures are Blockfolk again. Heroes translated into townsfolk figures were tried and dropped; a townsfolk figure
+  shows only if picked from a token's menu (model download now about 16 MB).
+- Walls with no material, such as imported ones, are painted plaster.
+- Right-click a chest to open or close it; players need a clear line to it, as with doors. Nothing inside yet.
+- Fixed: reloading the GM page erased the initiative list. The Zersayth table's list was copied back from its save.
+- Active abilities change the figure: Bark (huge bark arm, no weapon, root ring), Bloodthirst (red eyes), Queen of the
+  Dead (green hair), Crystal Cannon (all crystal), Wind Form (white eyes, wind ring). `TOKEN_LOOKS` in `js/vtt/bark.js`.
+  Checked on test tables only, not yet from a real character sheet. The figure code lives in `../models`.
 - Checked on test tables here: drawn buildings, a dd2vtt import, upper storeys, ships, player fog and first person.
 - Left: check Friday's own maps; try a phone and the weakest player PC.
 - Earlier today, the first trial (its `glb.html` and `tavern-glb-test.html` are since removed):

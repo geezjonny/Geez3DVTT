@@ -11,6 +11,10 @@ const orderCompare = ([, a], [, b]) => {
   return (bi ?? 0) - (ai ?? 0) || (Number(a?.n) || 0) - (Number(b?.n) || 0);
 };
 
+// Drops entries for tokens this tab saw and then saw deleted, one by one. A token that has merely not arrived yet (page
+// load) is not deleted, and writing the whole list back could wipe a scene that was just loaded.
+export const removals = (order, before, now) => Object.fromEntries(Object.keys(order || {}).filter((id) => before?.[id] && !now?.[id]).map((id) => [`initiative/order/${id}`, null]));
+
 export function buildInitiative(tokens = {}, existing = {}, mode = "all", roll = () => 1) {
   const chosenMode = modes.has(mode) ? mode : "all";
   const order = { ...(existing || {}) };

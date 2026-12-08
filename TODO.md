@@ -6,7 +6,7 @@ Gaps checked against this code on 2026-11-26. Tick an item when it works and has
 
 - [ ] Friday's maps checked in the new look
 - [ ] A phone and the weakest player PC
-- [ ] Character figures: adjust any that translate badly (right-click a token > townsfolk)
+- [ ] Chest contents: items and coins players can take (chests already open)
 - Later: more props, monsters, walking and emotes, beast races, halfling and goliath proportions
 
 ## Missing from GeezVTT

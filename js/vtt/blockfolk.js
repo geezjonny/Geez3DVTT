@@ -177,7 +177,7 @@ export function buildHero(hero){
  // bone and metal arms replace sleeves, armour and hands; bare skin shows on muscular and clawed arms
  const own={bone:BONE,metal:METAL}[S.arms],skinArm=bare||hide||S.arms==='muscular'||S.arms==='claws',am=S.arms==='metal'?1:0;
  const sleeve=own||(skinArm?flesh:metal?METAL:chain?shade(METAL,-.28):top),fore=own||(skinArm?flesh:sleeve),cuffC=own||(metal?METAL:skinArm?LEATHER:trim),handC=own||(metal?shade(METAL,-.1):flesh),armour=metal&&!own,ad=dw*S.thick*({muscular:1.35,bone:.6}[S.arms]||1);
- refs.arms=[-1,1].map(s=>{const sh=grp(model,s*shX,shY,0);
+ refs.arms=[-1,1].map(s=>{const big=!!S.barkArm&&s<0,al=S.armLen*(big?1.3:1),sh=grp(model,s*shX*(big?1.18:1),shY,0);
   T(sh,[[.22,.4*wa,.42*ad],[0,.44*wa,.44*ad],[-.5*al,.42*wa,.42*ad],[-1.8*al,.34*wa,.35*ad],[-2.9*al,.29*wa,.3*ad]],{n:6,metal:am,cols:[sleeve]});
   const el=grp(sh,0,-2.9*al,0);
   if(own)sph(el,.3*wa+.14,am?MM(GOLD):BONE);
@@ -192,6 +192,13 @@ export function buildHero(hero){
   else if(shoulders==='pad')sph(sh,.55*sw,trim,s*.1,.14,0,1.1,.6,1.05);
   else if(shoulders==='fur'){sph(sh,.75*sw,FUR,s*.05,.2,0,1.25,.8,1.3);for(let k=0;k<5;k++)sph(sh,.34*sw,shade(FUR,k%2?.2:-.15),s*(.2+Math.cos(k*1.3)*.5),.45+Math.sin(k*2)*.15,Math.sin(k*1.3)*.7)}
   else if(shoulders==='tuft'&&s<0)sph(sh,.65*sw,'#e2d7c6',s*.06,.18,0,1.2,.8,1.2);
+  if(big){const BARK='#9a6b3a',DARK='#5c3b1e',LEAF='#7cc043'; // a game effect, not a creator choice: one arm swells into bark
+   T(sh,[[.35,.75*wa,.75*ad],[-.4*al,.95*wa,.95*ad],[-1.7*al,.78*wa,.8*ad],[-2.9*al,.72*wa,.74*ad]],{n:6,cols:[BARK,DARK,BARK]});
+   T(el,[[.15,.8*wa,.82*ad],[-1.2*al,1.2*wa,1.2*ad],[-2.5*al,.9*wa,.92*ad]],{n:6,cols:[DARK,BARK]});
+   T(wr,[[.15,.8,.7],[-.9,1.15,.95],[-1.8,.8,.7]],{n:6,cols:[BARK]});
+   [-.6,0,.6].forEach(x=>cone(wr,.3,2.1,DARK,x,-2.5,.1,4).rotation.x=Math.PI);
+   [[sh,-.3,.6],[sh,-1.9,-.5],[el,-.6,.6],[el,-1.8,-.55]].forEach(([p,y,z],k)=>{cone(p,.32,1.7,DARK,s*1.2,y*al,z,4).rotation.z=-s*(1.1+.2*(k%2));sph(p,.34,BARK,s*.8,(y-.5)*al,-z)});
+   [[sh,.7,.2],[el,-.9,.95],[el,-2,-.9]].forEach(([p,y,z])=>{sph(p,.55,LEAF,s*.8,y,z,1,.35,.65).rotation.z=-s*.5})}
   return{sh,el,wr,hand:grp(wr,0,-.55,0),s}});
  // faceless faceted head (narrow egg, reference proportions)
  const neck=refs.neck=grp(model,0,hipY+5.15,0);
@@ -216,9 +223,10 @@ export function buildHero(hero){
  refs.eyes=[-1,1].map(s=>{const g=grp(head,s*.38,eyeY,F?F[0]+.035:.915);g.rotation.y=s*(F?.3:.42);
   if(fem&&heroic)box(g,.13,.032,.02,'#140d10',s*.15,.15,.03).rotation.z=s*.6; // lashes
   if(shape==='skull')disc(g,.27,'#140d10',0,0,.004,1,1);
-  disc(g,shape==='skull'?.1:.17,R.glow||shape==='skull'?glow(shade(S.eye,.15)):shade(S.eye,-.78),0,0,.016,.82,1.08);   // solid dark oval eye
-  if(shape!=='skull'){disc(g,.055,glow('#ffffff'),s*.035,.075,.026,1,1,6);                              // big sparkle
-  disc(g,.025,glow('#ffffff'),s*-.04,-.06,.026,1,1,6);                             // small sparkle
+  if(S.eyeGlow){disc(g,.3,S.eyeDark||'#0a0406',0,0,.014,1,1);disc(g,.18,glow(S.eyeGlow),0,0,.03,1,1)}
+  else disc(g,shape==='skull'?.1:.17,R.glow||shape==='skull'?glow(shade(S.eye,.15)):shade(S.eye,-.78),0,0,.016,.82,1.08);   // solid dark oval eye
+  if(shape!=='skull'){if(!S.eyeGlow){disc(g,.055,glow('#ffffff'),s*.035,.075,.026,1,1,6);               // big sparkle
+  disc(g,.025,glow('#ffffff'),s*-.04,-.06,.026,1,1,6)}                             // small sparkle
   if(S.hat!=='helm'&&S.hat!=='horned')box(g,.2,.045,.02,S.hair==='bald'||covered?shade(S.skin,-.4):S.hairC,s*.02,.32,F?F[3]-F[0]+.015:.02).rotation.z=s*.18} // short soft brow
   return g});
  if(!bearded&&!noFace&&!dragon)[-1,1].forEach(s=>{const c=grp(head,s*.52,.72,F?F[1]+.025:.83);c.rotation.y=s*.55;disc(c,.13,mix(S.skin,'#ff7f86',.42),0,0,.01,1.25,.62)}); // blush
@@ -253,6 +261,7 @@ export function buildHero(hero){
   if(R.tusks&&!heroic)cone(head,.08,.32,'#f4ecd8',s*.3,.45,.98,3);
  });
  if(R.halo){const hl=refs.halo=add(head,new THREE.TorusGeometry(.8,.06,4,14),glow(GOLD),0,3.0,0);hl.rotation.x=Math.PI/2;addGlow(hl,GOLD,2.6)}
+ const bare0=head.children.length;
  if(!covered&&S.hair!=='bald'){
   if(['short','long','bun','braids'].includes(S.hair)){if(heroic)skullCap(head,fem,hc,1.075,HAIRLINE);else{const hg=grp(head,0,1.25,0);hg.rotation.x=-.3;T(hg,[[0,1.04,1.1,0,-.05],[.45,1.05,1.12,0,-.02],[.9,.9,.99,0,-.07],[1.22,.45,.56,0,-.1]],{n:8,dbl:1,cols:[hc],cap0:false})}}
   if(S.hair==='long')T(head,[[1.7,.98,.42,0,-.66],[.4,1.0,.42,0,-.78],[-.9,.92,.32,0,-.72]],{n:6,dbl:1,cols:[hc]});
@@ -260,6 +269,7 @@ export function buildHero(hero){
   if(S.hair==='braids')[-1,1].forEach(s=>{T(head,[[1.0,.2,.2],[-.9,.13,.13]],{n:5,cols:[hc]},s*.98,0,.15);sph(head,.16,trim,s*.98,-.95,.15)});
   if(S.hair==='mohawk'){if(heroic)skullCap(head,fem,hc,1.05,p=>Math.min(.22-Math.abs(p.x),HAIRLINE(p)));
    const out=heroic?1.13:1;for(let k=0;k<5;k++){const a=-.4+k*.4;cone(head,.2,.75,hc,0,1.2+1.15*out*Math.cos(a),-1.12*out*Math.sin(a),3).rotation.x=-a}}
+ if(S.hairGlow)head.children.slice(bare0).forEach(c=>c.traverse(o=>{if(o.isMesh)o.material=glow(S.hairGlow)}));
  }
  if(S.beard==='short'||S.beard==='long'){const r=[[1.0,.97,.45,0,.68],[.6,.9,.5,0,.62],[.2,.64,.45,0,.58],[-.15,.3,.3,0,.55]];if(S.beard==='long')r.splice(3,1,[-.4,.5,.4,0,.56],[-1.1,.3,.25,0,.5],[-1.6,.06,.06,0,.45]);if(heroic){ // start under the nose, follow how far this chin sticks out, and add a moustache
   const {v}=RACE_PARTS['head.'+S.race+(fem?'.f':'')];let front=0;for(let i=0;i<v.length;i+=3)if(v[i+1]<65&&Math.abs(v[i])<10)front=Math.max(front,longer?longer([0,0,v[i+2]/100])[2]:v[i+2]/100);
@@ -307,6 +317,14 @@ export function buildHero(hero){
   const g=item(it);g.scale.setScalar(['sword','greatsword','rapier','axe','mace','hammer','flail','club','staff','spear','trident','scythe','banner'].includes(it)?.45:.38);A.hand.add(g);
   if(['sword','greatsword','rapier','axe','mace','hammer','flail','club','dagger','rod','wand','crossbow'].includes(it)){g.rotation.x=Math.PI/2;refs.fwd[i]=true}
   else if(it==='orb')g.position.set(0,-.8,.9);else if(it==='book'){g.position.z=.55;g.rotation.x=.3}else g.position.z=.3});
+ if(S.crystal){ // a game effect: skin, clothes and gear all turn to crystal, with shards growing out
+  const deep=lin('#12537f'),pale=lin('#d8f8ff'),c=new THREE.Color();let face=0;
+  model.traverse(o=>{const a=o.isMesh&&!o.material.isMeshBasicMaterial&&o.geometry.attributes.color;if(!a)return;
+   for(let i=0;i<a.count;i+=3,face++){const light=.3*a.getX(i)+.6*a.getY(i)+.1*a.getZ(i);c.copy(deep).lerp(pale,Math.min(1,Math.sqrt(light)*.8+(face*7%11)/28));for(let v=i;v<i+3&&v<a.count;v++)a.setXYZ(v,c.r,c.g,c.b)}});
+  const shard=(p,x,y,z,len,rx,rz,col)=>{const m=add(p,new THREE.OctahedronGeometry(.45),col||'#8fe4ff',x,y,z);m.scale.set(1,len,1);m.rotation.set(rx,0,rz)};
+  refs.arms.forEach(({sh,el,s})=>{shard(sh,s*.5,.7,0,2.6,0,-s*.7);shard(sh,s*.7,.1,-.45,1.9,-.6,-s*1.1,'#c8f4ff');shard(el,s*.45,-1,0,1.8,0,-s*.9)});
+  [[0,4.4,-1.3,3.4,-.7,0],[-.9,3.3,-1.2,2.4,-.9,.55],[.9,3.1,-1.2,2.2,-.9,-.6]].forEach(([x,y,z,l,rx,rz])=>shard(model,x*w,hipY+y,z*dw,l,rx,rz));
+  [[0,2.5,0,1.7,0],[-.6,2.25,-.2,1.2,.55],[.6,2.25,-.2,1.2,-.55]].forEach(([x,y,z,l,rz])=>shard(head,x,y,z,l,-.15,rz,'#c8f4ff'))}
  model.traverse(o=>{if(o.isMesh)o.castShadow=true});
  model.scale.setScalar(sc);refs.sc=sc;refs.blob=w*sc;
  refs.body=(hipY+5.8+2.45*hk)*sc;refs.H=(hipY+5.8+2.45*hk+(S.hat==='wizard'?3.4*hk:S.hat==='tophat'?1.6*hk:horns==='antlers'?1.5*hk:R.halo||S.hat==='feather'||S.hat==='horned'?.9:S.hat==='helm'?.4:0))*sc;
