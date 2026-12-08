@@ -102,21 +102,6 @@ function adopt(gltf) {
     if (parts.length) models.set(name, { at: node.position.clone(), parts });
   }
 }
-const loader = new GLTFLoader();
-let folk;
-try {
-  const [kit, people] = await Promise.all([loader.loadAsync("art/tavern_kit.glb"), loader.loadAsync("art/townsfolk.glb")]);
-  adopt(kit);
-  folk = people.scene;
-  const lifted = new Map();
-  folk.traverse((o) => {
-    if (!o.isMesh) return;
-    const m = o.material;
-    if (!lifted.has(m)) lifted.set(m, torchLit(new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, color: m.color.clone().multiplyScalar(1.4), alphaTest: m.alphaTest, side: m.side, roughness: 0.8, emissive: m.map ? m.color.clone().multiplyScalar(0.45) : 0, emissiveMap: m.map }))); // figures stay readable in the dark
-    o.material = lifted.get(m);
-  });
-} catch (e) { say("The models did not load. Use the normal table."); throw e; }
-
 // Props nobody has made a GLB for are built from the same shapes the normal view uses.
 const propMat = torchLit(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 }));
 const SHAPES = { box: (w, h, d) => new THREE.BoxGeometry(w, h, d), cyl: (top, r, h, n) => new THREE.CylinderGeometry(top, r, h, n), ball: (r) => new THREE.IcosahedronGeometry(r, 0), rock: (r) => new THREE.DodecahedronGeometry(r, 0), ring: (r, t) => new THREE.TorusGeometry(r, t, 4, 10) };
@@ -131,6 +116,38 @@ function shape(part) {
   g.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
   return g;
 }
+const loader = new GLTFLoader();
+let folk;
+try {
+  const [kit, people, props] = await Promise.all(["bg3_set", "townsfolk", "props_kit"].map((n) => loader.loadAsync(`art/${n}.glb`)));
+  adopt(kit);
+  adopt(props);
+  for (const node of props.scene.children) fit(node.name);
+  folk = people.scene;
+  const lifted = new Map();
+  folk.traverse((o) => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    if (!lifted.has(m)) lifted.set(m, torchLit(new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, color: m.color.clone().multiplyScalar(1.4), alphaTest: m.alphaTest, side: m.side, roughness: 0.8, emissive: m.map ? m.color.clone().multiplyScalar(0.45) : 0, emissiveMap: m.map }))); // figures stay readable in the dark
+    o.material = lifted.get(m);
+  });
+} catch (e) { say("The models did not load. Use the normal table."); throw e; }
+
+// A pack prop takes the place of the table's own shape: same footprint, same spot (many sit back against a wall), same floor.
+function fit(kind) {
+  const old = propParts(kind), mine = models.get(kind);
+  if (!old || !mine) return;
+  const box = (geos) => geos.reduce((b, g) => { g.computeBoundingBox(); return b.union(g.boundingBox); }, new THREE.Box3());
+  const want = box(old.map(shape)), have = box(mine.parts.map(([g]) => g));
+  const w = want.getSize(new THREE.Vector3()), h = have.getSize(new THREE.Vector3());
+  const turn = (w.x - w.z) * (h.x - h.z) < 0 && Math.max(h.x, h.z) > 1.3 * Math.min(h.x, h.z) ? Math.PI / 2 : 0; // long side the same way
+  const k = Math.min(1.3, Math.max(w.x, w.z) / Math.max(h.x, h.z), 1.25 * w.y / h.y);
+  const place = new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(k, k, k));
+  const moved = have.clone().applyMatrix4(place), a = want.getCenter(new THREE.Vector3()), b = moved.getCenter(new THREE.Vector3());
+  place.premultiply(new THREE.Matrix4().makeTranslation(a.x - b.x, want.min.y - moved.min.y, a.z - b.z));
+  for (const [g] of mine.parts) g.applyMatrix4(place);
+}
+
 function model(kind) {
   if (!models.has(kind)) {
     const all = propParts(kind) || propParts("crate");

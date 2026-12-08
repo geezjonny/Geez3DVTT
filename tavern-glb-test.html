@@ -37,7 +37,7 @@ addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; cam
 controls.addEventListener("change", () => { dirty = true; });
 
 const loader = new GLTFLoader();
-const [kit, folk] = await Promise.all([loader.loadAsync("art/tavern_kit.glb"), loader.loadAsync("art/townsfolk.glb")]);
+const [kit, folk] = await Promise.all([loader.loadAsync("art/bg3_set.glb"), loader.loadAsync("art/townsfolk.glb")]);
 
 const W = 18, D = 14; // floor size in grid squares; x and z below count from the north-west corner
 // rooms are [x, z, width, depth]; torches are [x, z, into-room dx, dz]. The cellar and one bedroom have none: they stay dark.
@@ -73,7 +73,7 @@ for (const { rect: [x, z, w, d], torches } of ROOMS) {
   ctx.restore();
 }
 const torchMap = new THREE.CanvasTexture(plan); torchMap.flipY = false; torchMap.colorSpace = THREE.SRGBColorSpace;
-const torch = { torchMap: { value: torchMap }, torchPower: { value: 2.6 } };
+const torch = { torchMap: { value: torchMap }, torchPower: { value: 3.4 } };
 function torchLit(material) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, torch);
@@ -141,9 +141,9 @@ for (const s of [...SIDES, inner]) {
 }
 
 // darkness: a faint cold moon (the only shadow caster) so unlit rooms are barely readable
-const moon = new THREE.DirectionalLight(0x8fa0d8, 0.7); moon.position.set(4, 14, 7); moon.castShadow = Q.shadow > 0;
+const moon = new THREE.DirectionalLight(0x8fa0d8, 0.9); moon.position.set(4, 14, 7); moon.castShadow = Q.shadow > 0;
 if (moon.castShadow) { moon.shadow.mapSize.set(Q.shadow, Q.shadow); moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.03; Object.assign(moon.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 }); }
-scene.add(moon, new THREE.HemisphereLight(0x7a82b0, 0x2a2018, 0.6));
+scene.add(moon, new THREE.HemisphereLight(0x8a92c0, 0x3a2a1c, 0.9));
 
 const lambert = new Map();
 // the grafted townsfolk keep their bump maps and tints
@@ -180,7 +180,7 @@ renderer.setAnimationLoop((ms) => {
     if (gap) { leaf.rotation.y = Math.abs(gap) < 0.01 ? want : leaf.rotation.y + gap * 0.12; renderer.shadowMap.needsUpdate = true; dirty = true; }
   }
   if (!dirty && !(flicker && ms - drawn >= 32)) return; // flicker redraws at 30 a second; low sits still
-  if (flicker) torch.torchPower.value = 2.6 + Math.sin(ms / 90) * 0.12 + Math.sin(ms / 37) * 0.07;
+  if (flicker) torch.torchPower.value = 3.4 + Math.sin(ms / 90) * 0.12 + Math.sin(ms / 37) * 0.07;
   renderer.render(scene, camera);
   dirty = false; drawn = ms; frames++;
 });

@@ -76,10 +76,10 @@ def load(path, only_head=False):
     arm = next(o for o in new if o.type == "ARMATURE")
     meshes = [o for o in new if o.type == "MESH" and o.data.materials]
     if only_head:
-        assert any(o.name.lower().startswith("superhero") for o in meshes), "base body not found: " + path
-        for o in meshes:
-            if o.name.lower().startswith("superhero"):
-                head_only(o)
+        bodies = [o for o in meshes if o.name.lower().startswith("superhero") or o.name.split(".")[0].endswith("_Body")]
+        assert bodies, "base body not found: " + path
+        for o in bodies:
+            head_only(o)
     for bone, direction in POSE.items():
         aim(arm, bone, direction)
     bpy.context.view_layer.update()
@@ -89,6 +89,7 @@ def load(path, only_head=False):
         mesh = bpy.data.meshes.new_from_object(o.evaluated_get(deps))
         mesh.transform(o.matrix_world)
         copy = bpy.data.objects.new("part", mesh)
+        copy["source"] = o.name.split(".")[0]
         bpy.context.collection.objects.link(copy)
         frozen.append(copy)
     for o in new:
@@ -163,43 +164,53 @@ def simple(material, tint):
     return new
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-for name, (sex, outfit, hair, hair_color, cloth, build) in CAST.items():
-    pieces = load(os.path.join(BASES, f"Superhero_{sex}_FullBody.gltf"), only_head=True)
-    for piece in pieces:
-        for i, m in enumerate(piece.data.materials):
-            piece.data.materials[i] = simple(m, hair_color if "Hair" in m.name else WHITE)
-    for file, tint in [(os.path.join(OUTFITS, p + ".gltf"), cloth) for p in outfit] + [(os.path.join(HAIR, h + ".gltf"), hair_color) for h in hair]:
-        new = load(file)
-        for piece in new:
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for name, (sex, outfit, hair, hair_color, cloth, build) in CAST.items():
+        pieces = load(os.path.join(BASES, f"Superhero_{sex}_FullBody.gltf"), only_head=True)
+        for piece in pieces:
             for i, m in enumerate(piece.data.materials):
-                # skin showing at the hands and neck is never tinted with the clothes
-                piece.data.materials[i] = simple(m, WHITE if "Regular" in m.name else tint)
-        pieces += new
-    bpy.ops.object.select_all(action="DESELECT")
-    for p in pieces:
-        p.select_set(True)
-    bpy.context.view_layer.objects.active = pieces[0]
-    bpy.ops.object.join()
-    body = pieces[0]
-    body.name = name
-    body.data.calc_loop_triangles()
-    before = len(body.data.loop_triangles)
-    if before > 10000:
-        mod = body.modifiers.new("thin", "DECIMATE")
-        mod.ratio = 10000 / before
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-    low = min(v.co.z for v in body.data.vertices)
-    k = 1.1 / 1.8  # a 1.8 m person stands 1.1 squares tall
-    body.data.transform(Matrix.Translation((0, 0, -low)))
-    wide, tall = (1, 1) if build == "dwarf" else build
-    if build == "dwarf":
-        stout(body.data)
-    body.data.transform(Matrix.Diagonal((k * wide, k * wide, k * tall, 1)))
-    body.data.calc_loop_triangles()
-    print("MADE", name, before, "->", len(body.data.loop_triangles))
+                piece.data.materials[i] = simple(m, hair_color if "Hair" in m.name else WHITE)
+        for file, tint in [(os.path.join(OUTFITS, p + ".gltf"), cloth) for p in outfit] + [(os.path.join(HAIR, h + ".gltf"), hair_color) for h in hair]:
+            new = load(file)
+            made_for = "Female" if os.path.basename(file)[:-5] in ("Hair_BuzzedFemale", "Hair_Long", "Hair_Buns") else "Male"
+            if os.path.basename(file).startswith("Hair_") and made_for != sex:  # the male head sits 5 cm higher
+                up = 1 if sex == "Male" else -1
+                for piece in new:
+                    piece.data.transform(Matrix.Translation((0, 0.006 * up, 0.05 * up)))
+            for piece in new:
+                for i, m in enumerate(piece.data.materials):
+                    # skin showing at the hands and neck is never tinted with the clothes
+                    piece.data.materials[i] = simple(m, WHITE if "Regular" in m.name else tint)
+            pieces += new
+        bpy.ops.object.select_all(action="DESELECT")
+        for p in pieces:
+            p.select_set(True)
+        bpy.context.view_layer.objects.active = pieces[0]
+        bpy.ops.object.join()
+        body = pieces[0]
+        body.name = name
+        body.data.calc_loop_triangles()
+        before = len(body.data.loop_triangles)
+        if before > 10000:
+            mod = body.modifiers.new("thin", "DECIMATE")
+            mod.ratio = 10000 / before
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        low = min(v.co.z for v in body.data.vertices)
+        k = 1.1 / 1.8  # a 1.8 m person stands 1.1 squares tall
+        body.data.transform(Matrix.Translation((0, 0, -low)))
+        wide, tall = (1, 1) if build == "dwarf" else build
+        if build == "dwarf":
+            stout(body.data)
+        body.data.transform(Matrix.Diagonal((k * wide, k * wide, k * tall, 1)))
+        body.data.calc_loop_triangles()
+        print("MADE", name, before, "->", len(body.data.loop_triangles))
 
-path = os.path.join(HERE, "townsfolk.glb")
-bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_animations=False, export_skins=False,
-                          export_image_format="WEBP", export_image_quality=82)
-print("WROTE", os.path.getsize(path) // 1024, "KB")
+    path = os.path.join(HERE, "townsfolk.glb")
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_animations=False, export_skins=False,
+                              export_image_format="WEBP", export_image_quality=82)
+    print("WROTE", os.path.getsize(path) // 1024, "KB")
+
+
+if __name__ == "__main__":
+    main()

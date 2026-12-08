@@ -3,14 +3,19 @@
 ## 2026-12-08
 
 - Trial of a GLB look, apart from the live table (no live page or `view3d.js` change):
-  `tavern-glb-test.html` (a six-room tavern) and `glb.html` (a watch-only view of the real table data; `?gm` shows all).
-- Models: `art/tavern_kit_blender.py` builds floors, walls, door and torch from code (gritty, calmed down after the first
-  try was too busy). `art/townsfolk_blender.py` grafts the free Quaternius packs (CC0, unzipped in
-  `~/Downloads/quaternius`) into six figures.
-- Dropped: Codex's textured set and Poly Haven textures (too real next to the figures), and the Erika figure.
-- Simulated no graphics card: about 12 fps on low while moving the camera. Not tried: a real weak PC or a phone.
-- Left: a character creator; `glb.html` has no token moving, traps, labels, roofs, ships or buildings, follows the GM's
-  floor and picks each token's figure from its id. Not shipped: `art/bg3_*`, `art/tex`, `Erika Archer.fbx`.
+  `tavern-glb-test.html` (a six-room tavern), `glb.html` (a watch-only view of the real table data; `?gm` shows all) and
+  `folk.html` (character creator; the link keeps the character).
+- Look settled on: Codex's textured walls, floors and doors (`art/bg3_set_blender.py`, which paints its own textures into
+  `art/bg3_textures`, not committed) with the smoother CC0 Quaternius figures and props.
+- Creator: human, elf, orc (mix outfits, hair, dyes, builds), imp and puglin (gear on or off). `art/folk_parts_blender.py`.
+  Hair is shifted 5 cm between male and female heads.
+- Map view: 28 prop kinds use the free Fantasy Props MegaKit (`art/props_kit_blender.py`), fitted to the table prop's spot.
+- Packs are unzipped in `~/Downloads/quaternius`.
+- Tried and removed: code-built walls, Quaternius' low-poly "Ultimate" packs (hated), Poly Haven textures, Erika.
+- Simulated no graphics card (older, lighter scene): about 12 fps on low while moving the camera. Not tried: a real weak PC
+  or a phone. The real map now draws about 1.1 million triangles, mostly walls.
+- Left: put creations on map tokens (a token's figure is still picked from its id); imp and puglin on the map; elf hair
+  reads ginger when blonde; `glb.html` has no token moving, traps, labels, roofs, ships or buildings.
 
 ## 2026-12-07
 

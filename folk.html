@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Townsfolk creator</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+body{margin:0;background:#17131a;color:#eee;font:14px system-ui;display:flex;height:100vh;overflow:hidden}
+#panel{width:240px;flex:none;padding:12px;overflow:auto;background:#0d0b10}
+h1{font-size:16px;margin:0 0 10px}label[hidden]{display:none}label{display:flex;justify-content:space-between;align-items:center;margin:6px 0;gap:8px}
+select{width:120px;font:inherit}button{font:inherit;margin:8px 6px 0 0;padding:5px 10px}#view{flex:1;min-width:0;min-height:0}canvas{display:block}
+@media (max-width:600px){body{flex-direction:column}#panel{width:auto;order:1;height:45vh}}
+</style></head>
+<body>
+<form id="panel"><h1>Townsfolk creator</h1><div id="choices"></div><button type="button" id="random">Random</button><button type="button" id="copy">Copy link</button><p id="info" role="status">Loading…</p></form>
+<div id="view"></div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { BUILDS, CHOICES, HANDS, TINTS, applies, clean, partNames, shiftFor, stout } from "./js/vtt/folk.js";
+
+const $ = (id) => document.getElementById(id), view = $("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.append(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2a2430);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+camera.position.set(0.6, 1.3, 4.2);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.92, 0); controls.enablePan = false; controls.minDistance = 0.8; controls.maxDistance = 6; controls.update();
+scene.add(new THREE.HemisphereLight(0xd8dcf0, 0x6a5a48, 2.6));
+const key = new THREE.DirectionalLight(0xffe2bc, 2.6); key.position.set(2, 3, 3); scene.add(key);
+const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.08, 32), new THREE.MeshStandardMaterial({ color: 0x3a3238 }));
+base.position.y = -0.04; scene.add(base);
+const draw = () => renderer.render(scene, camera);
+controls.addEventListener("change", draw);
+new ResizeObserver(() => {
+  renderer.setSize(view.clientWidth, view.clientHeight);
+  camera.aspect = view.clientWidth / view.clientHeight; camera.updateProjectionMatrix(); draw();
+}).observe(view);
+
+for (const [name, [title, options]] of Object.entries(CHOICES)) {
+  const label = document.createElement("label"), select = document.createElement("select");
+  select.name = name;
+  select.append(...Object.entries(options).map(([value, text]) => new Option(text, value)));
+  label.append(title, select); $("choices").append(label);
+}
+const read = () => clean(Object.fromEntries(new FormData($("panel"))));
+function show(recipe) {
+  for (const [name, value] of Object.entries(recipe)) $("panel").elements[name].value = value;
+  history.replaceState(null, "", "#" + new URLSearchParams(recipe));
+}
+
+let parts, figure;
+const dyed = new Map(), reshaped = new Map(); // made once each, so flicking through choices does not pile up memory
+function material(source, r) {
+  const kind = /Hair/.test(source.name) ? "hairColor" : /Eyes/.test(source.name) ? null : /Regular|Superhero|_Elf|_Orc|_Imp|_Puglin/.test(source.name) ? "skin" : "cloth";
+  const hand = /Regular/.test(source.name) ? HANDS[r.race] : undefined;
+  const key = source.uuid + (kind ? TINTS[kind][r[kind]] : "") + (hand || "");
+  if (!dyed.has(key)) {
+    const m = source.clone();
+    if (kind) m.color.multiply(new THREE.Color(TINTS[kind][r[kind]]));
+    if (hand) m.color.multiply(new THREE.Color(hand));
+    dyed.set(key, m);
+  }
+  return dyed.get(key);
+}
+const moved = new Map();
+function shifted(geometry, by) {
+  const key = geometry.uuid + by;
+  if (!moved.has(key)) moved.set(key, geometry.clone().translate(...by));
+  return moved.get(key);
+}
+function dwarfed(geometry) {
+  if (!reshaped.has(geometry)) {
+    const g = geometry.clone(), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, ...stout(p.getX(i), p.getY(i), p.getZ(i)));
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    reshaped.set(geometry, g);
+  }
+  return reshaped.get(geometry);
+}
+function build() {
+  const r = read();
+  show(r);
+  for (const k of Object.keys(CHOICES)) $("panel").elements[k].parentElement.hidden = !applies(k, r.race);
+  if (!parts) return;
+  if (figure) scene.remove(figure);
+  figure = new THREE.Group();
+  for (const name of partNames(r)) {
+    const piece = parts.getObjectByName(name).clone();
+    piece.traverse((o) => {
+      if (!o.isMesh) return;
+      o.material = material(o.material, r);
+      const by = shiftFor(name, r.sex);
+      if (by) o.geometry = shifted(o.geometry, by);
+      if (r.build === "dwarf" && applies("build", r.race)) o.geometry = dwarfed(o.geometry);
+    });
+    figure.add(piece);
+  }
+  const [wide, tall] = BUILDS[applies("build", r.race) ? r.build : "average"];
+  figure.scale.set(wide, tall, wide);
+  figure.position.y = -new THREE.Box3().setFromObject(figure).min.y; // feet on the base
+  scene.add(figure);
+  draw();
+}
+
+$("panel").addEventListener("change", (e) => {
+  const { race, hair } = $("panel").elements; // a new elf or orc starts with its own hair
+  if (e.target === race) hair.value = race.value === "elf" || race.value === "orc" ? "own" : "parted";
+  build();
+});
+$("random").addEventListener("click", () => {
+  const pick = (options) => { const keys = Object.keys(options); return keys[Math.floor(Math.random() * keys.length)]; };
+  show(Object.fromEntries(Object.entries(CHOICES).map(([k, [, options]]) => [k, pick(options)])));
+  build();
+});
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(location.href); $("info").textContent = "Link copied."; }
+  catch { $("info").textContent = "Could not copy. Copy the address bar instead."; }
+});
+addEventListener("hashchange", () => { show(clean(Object.fromEntries(new URLSearchParams(location.hash.slice(1))))); build(); });
+
+show(clean(Object.fromEntries(new URLSearchParams(location.hash.slice(1)))));
+try {
+  parts = (await new GLTFLoader().loadAsync("art/folk_parts.glb")).scene;
+  $("info").textContent = "Drag to turn, scroll to zoom. The link keeps your character.";
+  build();
+} catch (e) { $("info").textContent = "The pieces did not load. Reload the page."; console.error(e); }
+</script>
+</body></html>
