@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-12-08
+
+- Trial of a GLB look, apart from the live table (no live page or `view3d.js` change):
+  `tavern-glb-test.html` (a six-room tavern) and `glb.html` (a watch-only view of the real table data; `?gm` shows all).
+- Models: `art/tavern_kit_blender.py` builds floors, walls, door and torch from code (gritty, calmed down after the first
+  try was too busy). `art/townsfolk_blender.py` grafts the free Quaternius packs (CC0, unzipped in
+  `~/Downloads/quaternius`) into six figures.
+- Dropped: Codex's textured set and Poly Haven textures (too real next to the figures), and the Erika figure.
+- Simulated no graphics card: about 12 fps on low while moving the camera. Not tried: a real weak PC or a phone.
+- Left: a character creator; `glb.html` has no token moving, traps, labels, roofs, ships or buildings, follows the GM's
+  floor and picks each token's figure from its id. Not shipped: `art/bg3_*`, `art/tex`, `Erika Archer.fbx`.
+
 ## 2026-12-07
 
 - Trial: smooth "Squishy" made in Blender (`art/squishy_blender.py` writes `art/squishy.glb`, 21k triangles, 425 KB) and
