@@ -74,6 +74,7 @@ textarea{width:100%;height:180px;font:13px ui-monospace,monospace;border-radius:
     <h1>Blockfolk</h1>
     <p class="lead">Faceted low-poly D&amp;D heroes. Pick a race and class, then tweak the details. Drag the mini to turn it.</p>
     <div class="row"><input type="text" id="name" maxlength="40" aria-label="Character name" placeholder="Character name"><button class="btn pri" id="rand">Roll a hero</button><button class="btn" id="undo" disabled title="Ctrl+Z">Undo</button></div>
+    <h2>Alternate</h2><div class="chips" id="c-alt"></div>
     <h2>Race</h2><div class="chips" id="c-race"></div>
     <h2>Class</h2><div class="chips" id="c-cls"></div>
     <div class="sec">
@@ -123,7 +124,7 @@ window.addEventListener('error',e=>{const v=document.getElementById('view');if(!
 <script type="module">
 import * as THREE from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
-import { RACES, CLASSES, HAIRS, BEARDS, HATS, STYLES, CAPES, ITEMS, HAIRC, EYES, SY1, SY2, UPI, PARTS, SLIDERS, cleanHero, switchHero } from "./js/vtt/blockfolk-data.js";
+import { RACES, CLASSES, HAIRS, BEARDS, HATS, STYLES, CAPES, ITEMS, HAIRC, EYES, SY1, SY2, UPI, PARTS, SLIDERS, cleanHero, switchHero, randomHero } from "./js/vtt/blockfolk-data.js";
 import { buildHero, tex, applyPose } from "./js/vtt/blockfolk.js";
 import { EMOTES } from "./js/vtt/acts.js";
 import { creatorStore, say, onUndoKey, NO_ROOM, designFiles } from "./js/vtt/creator.js";
@@ -201,6 +202,7 @@ function renderUI(){
  UI.forEach(([id,key,list,kind])=>{$('#'+id).innerHTML=list().map(v=>kind==='sw'?`<button class="sw${v===S[key]?' on':''}" data-v="${v}" style="--c:${v}" aria-label="${key} ${v}"></button>`:`<button class="chip${v===S[key]?' on':''}" data-v="${v}">${cap1(v)}</button>`).join('')});
  COLORS.forEach(k=>$('#k-'+k).value=S[k]);
  document.querySelectorAll('[data-s]').forEach(r=>{const k=r.dataset.s,[lo,hi]=SLIDERS[k];r.min=lo;r.max=hi;r.step=.05;r.value=S[k]??1});
+ $('#rand').textContent=S.alt==='thrall'?'Roll a thrall':'Roll a hero';
  $('#name').value=S.name;$('#nm').textContent=S.name||'Unnamed hero';{const i=Math.round((refs.body||17.85)/UPI);$('#sub').textContent=`${S.race} ${S.cls} · ${Math.floor(i/12)}′${i%12}″`}
 }
 function update(){build();renderUI();frame()}
@@ -216,11 +218,7 @@ COLORS.forEach(k=>$('#k-'+k).addEventListener('input',e=>{S[k]=e.target.value;re
 document.querySelectorAll('[data-s]').forEach(r=>r.addEventListener('input',()=>{S[r.dataset.s]=Number(r.value);redraw()}));
 $('#name').addEventListener('input',e=>{S.name=e.target.value;$('#nm').textContent=S.name||'Unnamed hero'});
 document.querySelectorAll('.panel input').forEach(i=>i.addEventListener('change',commit)); // one undo step per finished drag or edit
-const pick=a=>a[Math.random()*a.length|0];
-$('#rand').onclick=()=>{S=cleanHero({race:pick(Object.keys(RACES)),cls:pick(Object.keys(CLASSES))});const R=RACES[S.race];
- S.skin=pick(R.skins);S.hair=Math.random()<.6?R.hair:pick(HAIRS);S.hairC=pick(HAIRC);S.eye=pick(EYES);
- S.beard=R.beard||(Math.random()<.25?pick(BEARDS):'none');
- for(const [k,list] of Object.entries(PARTS))S[k]=Math.random()<.12?pick(list):list[0];if(Math.random()<.5){S.sex='female';S.beard='none'}for(const k of Object.keys(SLIDERS))S[k]=Math.random()<.3?Math.round((.85+Math.random()*.3)*20)/20:1;if(Math.random()<.3)S.hat=pick(HATS);if(Math.random()<.25)S.cape=pick(CAPES);if(R.legs)S.legs=R.legs;if(R.face)S.head=R.face;if(R.cape)S.cape=R.cape;S.name=pick(SY1)+pick(SY2);boost=.35;change()};
+$('#rand').onclick=()=>{S=randomHero(S.alt);boost=.35;change()};
 
 const HEX=/^#[0-9a-f]{6}$/i;
 function renderParty(){const el=$('#party'),party=store.list();el.textContent='';

@@ -44,7 +44,7 @@ export const HAIRS=['bald','short','long','mohawk','bun','braids'],BEARDS=['none
 export const HATS=['none','hood','wizard','helm','horned','crown','circlet','cap','feather','tophat','bandana'],STYLES=['cloth','leather','studded','hide','chain','scale','plate','robe','coat','bare'],CAPES=['none','cape','long','quiver','backpack','featherwings','batwings','fairywings'];
 export const ITEMS=['none','sword','greatsword','rapier','dagger','axe','mace','hammer','flail','club','spear','trident','scythe','staff','rod','wand','bow','crossbow','shield','towershield','buckler','book','orb','lute','torch','lantern','potion','tankard','skull','banner'];
 // body parts and extras: the first choice is the default ('race' and 'auto' follow the race or outfit)
-export const PARTS={sex:['male','female'],head:['normal','round','square','long','skull','beast','bird','heroic'],torso:['normal','slim','broad','belly','heroic'],arms:['normal','muscular','bone','claws','metal'],legs:['normal','bone','metal','hooves','peg','goat','paws','talons','centaur'],
+export const PARTS={alt:['normal','thrall'],sex:['male','female'],head:['normal','round','square','long','skull','beast','bird','heroic'],torso:['normal','slim','broad','belly','heroic'],arms:['normal','muscular','bone','claws','metal'],legs:['normal','bone','metal','hooves','peg','goat','paws','talons','centaur'],
  ears:['race','none','round','elf','goblin','cat','rabbit'],horns:['race','none','tief','drag','antlers','ram','bull'],tail:['race','none','drag','cat','tief','wolf','horse','bull','bunny'],face:['none','glasses','eyepatch','mask'],neck:['none','scarf','amulet'],shoulders:['auto','none','pauldrons','spikes','fur']};
 export const SLIDERS={height:[.7,1.4],build:[.75,1.4],headSize:[.7,1.45],armLen:[.75,1.35],legLen:[.7,1.35],thick:[.6,1.6]}; // all 1 to start
 export const HAIRC=['#2a1d14','#5a3a22','#8a5a2a','#c98a3a','#e8d08a','#c94a2a','#e8e6e0','#4a5aa6','#7a3a8a','#1c1c1c'];
@@ -75,3 +75,18 @@ export function switchHero(hero,key,value){
  // a skin from the old race's swatches does not carry to a race without it; a custom colour does
  if(key==='race'&&RACES[hero.race].skins.includes(hero.skin)&&!RACES[value].skins.includes(hero.skin))next.skin=now.skin;
  return next}
+
+// thralls are townsfolk taken over by a mind flayer: common people, plain clothes, whatever was to hand
+const FOLK={race:['Human','Human','Human','Human','Elf','Dwarf','Halfling','Gnome','Half-Orc','Tiefling','Goblin'],style:['cloth','cloth','cloth','coat','leather','robe','hide'],
+ main:['none','none','none','club','dagger','torch','spear','hammer','scythe','lantern','tankard'],hat:['none','none','none','cap','hood','bandana'],cloth:['#6b5a48','#55604a','#5a5560','#7a6a55','#4a5058','#6e4a42','#8a8272','#3f4640']};
+export function randomHero(alt='normal',random=Math.random){
+ const pick=a=>a[random()*a.length|0],thrall=alt==='thrall';
+ const h=cleanHero({race:pick(thrall?FOLK.race:Object.keys(RACES)),cls:pick(Object.keys(CLASSES))}),R=RACES[h.race];
+ Object.assign(h,{skin:pick(R.skins),hair:random()<.6?R.hair:pick(HAIRS),hairC:pick(HAIRC),eye:pick(EYES),beard:R.beard||(random()<.25?pick(BEARDS):'none')});
+ for(const [k,list] of Object.entries(PARTS))h[k]=random()<(thrall?0:.12)?pick(list):list[0];
+ if(random()<.5){h.sex='female';h.beard='none'}
+ for(const k of Object.keys(SLIDERS))h[k]=random()<.3?Math.round((.85+random()*.3)*20)/20:1;
+ if(random()<.3)h.hat=pick(HATS);if(random()<.25)h.cape=pick(CAPES);
+ if(thrall)Object.assign(h,{style:pick(FOLK.style),top:pick(FOLK.cloth),bot:pick(FOLK.cloth),trim:pick(FOLK.cloth),main:pick(FOLK.main),off:'none',hat:pick(FOLK.hat),cape:R.cape||'none'});
+ if(R.legs)h.legs=R.legs;if(R.face)h.head=R.face;if(R.cape)h.cape=R.cape;
+ return Object.assign(h,{alt,name:pick(SY1)+pick(SY2)})}

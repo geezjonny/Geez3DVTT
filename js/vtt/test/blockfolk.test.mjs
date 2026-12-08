@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanHero, RACES, CLASSES, SLIDERS } from "../blockfolk-data.js";
+import { cleanHero, randomHero, RACES, CLASSES, SLIDERS } from "../blockfolk-data.js";
 import { PRESETS, MONSTER_COLORS } from "../blockcreature-data.js";
 import { RACE_PARTS, RACE_FACE } from "../raceparts-data.js";
 
@@ -56,4 +56,14 @@ test("every preset is already clean", () => {
 
 test("a code without a known race and class is refused", () => {
   for (const bad of [null, {}, { race: "__proto__", cls: "Wizard" }, { race: "Elf", cls: "toString" }]) assert.throws(() => cleanHero(bad), /valid race or class/);
+});
+
+test("a random thrall is a valid hero code that stays a thrall", () => {
+  for (let i = 0; i < 200; i++) {
+    const t = randomHero("thrall");
+    assert.deepEqual(cleanHero(t), t);
+    assert.equal(t.alt, "thrall");
+  }
+  assert.equal(randomHero().alt, "normal");
+  assert.equal(cleanHero({ race: "Human", cls: "Bard" }).alt, "normal");
 });

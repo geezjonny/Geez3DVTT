@@ -11,7 +11,8 @@ import { generateDungeon } from "./gen.js";
 import { cutWall, segmentDoors, doorKind, doorHalf } from "./door-segment.js";
 import { doorSeg } from "./reach.js";
 import { roomProps } from "./room.js";
-import { recentTokenRefs, tokenInitials, TOKEN_BASE, tokenFileName, artFor } from "./token-palette.js";
+import { recentTokenRefs, tokenInitials, TOKEN_BASE, tokenFileName, artFor, cellsAround } from "./token-palette.js";
+import { randomHero } from "./blockfolk-data.js";
 import { loadArt } from "./tokenpics.js";
 import { grown, MAX_CELLS } from "./bounds.js";
 import { applyElevation } from "./elevation.js";
@@ -77,6 +78,7 @@ function renderTokenWin() {
       <label>/Token <select data-o="art"><option value="">Select image</option></select></label>
       <div class="tok-fields"><label>Name <input data-o="name" type="text" placeholder="auto"></label><label>HP <input data-o="hp" type="number" min="0" placeholder="blank = PC" title="Leave blank for a player token"></label>
       <label>Colour <input data-o="color" type="color" value="#c8871c"></label><label>Picture <input data-o="img" type="url" placeholder="image URL"></label></div>
+      <label>Thralls <input data-o="thralls" type="number" min="0" max="30" placeholder="0" title="Drop this many random mind-flayer thralls, visible to players. HP above applies to each (blank = 9)."></label>
       <div class="tok-hint">Click a cell on the map to drop it.</div></div>`;
     tokWin.body.addEventListener("change", (e) => {   // picking a PC / NPC fills in its name and HP
       if (e.target.dataset.o === "npc") selectToken(e.target.value);
@@ -395,7 +397,20 @@ export function initTools() {
 }
 
 // ---- placing ----------------------------------------------------------------
+// a crowd of random thralls, shown to the players at once; one Ctrl+Z takes them all back
+function placeThralls(c, n) {
+  const lv = S.level ?? 0, hp = parseInt(opt("hp")?.value, 10) || 9, changes = {};
+  const used = new Set(Object.values(S.tokens).map((t) => t.label));
+  let k = 0;
+  for (const at of cellsAround(c, n, Object.values(S.tokens).filter((t) => (t.lv ?? 0) === lv))) {
+    do k++; while (used.has(`Thrall ${k}`));
+    changes[`tokens/${uid("t")}${k}`] = { ...at, lv, label: `Thrall ${k}`, color: "#7a3a8a", hp, max: hp, mini: randomHero("thrall") };
+  }
+  patch(changes);
+}
 function placeToken(c) {
+  const thralls = Math.min(30, parseInt(opt("thralls")?.value, 10) || 0);
+  if (thralls > 0) return placeThralls(c, thralls);
   const [kind, ref] = (opt("npc")?.value || "").split(":"), cur = (pcList || []).find((x) => x.id === ref)?.cur, npc = kind === "npc" || kind === "enemy" ? ref : "", pc = kind === "pc" ? ref : "", name = opt("name")?.value.trim(), hp = parseInt(opt("hp")?.value, 10), color = opt("color")?.value, img = opt("img")?.value.trim() || artFor(name, artFiles);
   const used = new Set(Object.entries(S.tokens).map(([id, t]) => t.label || id));
   const label = name || [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find((l) => !used.has(l)) || "?";

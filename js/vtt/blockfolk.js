@@ -122,6 +122,8 @@ function item(name){const g=new THREE.Group(),B='#e8edf3';
 
 export function buildHero(hero){
  S={...Object.fromEntries([...Object.entries(PARTS).map(([k,v])=>[k,v[0]]),...Object.keys(SLIDERS).map(k=>[k,1])]),...hero};const model=new THREE.Group();refs={orbs:[],fwd:[false,false],capeSegs:[]};jr=rng(hash(S.race+S.cls+S.skin+S.top));
+ const thrall=refs.thrall=S.alt==='thrall'; // an alternate of any hero: drained skin, blank violet eyes, slack stance
+ if(thrall)Object.assign(S,{skin:mix(S.skin,'#8b86a8',.45),eyeGlow:'#d9b8ff',eyeDark:'#2a0f45'});
  const R=RACES[S.race],[rsc,rlk]=SCALE[S.race],sc=rsc*S.height,lk=rlk*S.legLen,st=S.style,sk=S.head==='skull'?BONE:S.skin,w=(R.w||1)*S.build,dw=.5+.5*w,hk=(R.head||1)*(rsc<.8?1.12:1)*S.headSize,hc=S.hairC,top=S.top,bot=S.bot,trim=S.trim,al=S.armLen,flesh=S.skin;
  const pick=(chosen,own)=>chosen==='race'?own:chosen,ears=pick(S.ears,R.ears),has=v=>v==='none'?undefined:v,horns=has(pick(S.horns,R.horns)),tail=has(pick(S.tail,R.tail)),shoulders=S.shoulders==='auto'?{plate:'plate',leather:'pad',studded:'pad',hide:'fur',scale:'pad',bare:'tuft'}[st]||'none':S.shoulders;
  const metal=st==='plate',bare=st==='bare',chain=st==='chain',hide=st==='hide',leathery=st==='leather'||st==='studded',covered=['hood','helm','horned','bandana'].includes(S.hat),gold=trim===METAL?GOLD:trim;
@@ -229,8 +231,10 @@ export function buildHero(hero){
   disc(g,.025,glow('#ffffff'),s*-.04,-.06,.026,1,1,6)}                             // small sparkle
   if(S.hat!=='helm'&&S.hat!=='horned')box(g,.2,.045,.02,S.hair==='bald'||covered?shade(S.skin,-.4):S.hairC,s*.02,.32,F?F[3]-F[0]+.015:.02).rotation.z=s*.18} // short soft brow
   return g});
- if(!bearded&&!noFace&&!dragon)[-1,1].forEach(s=>{const c=grp(head,s*.52,.72,F?F[1]+.025:.83);c.rotation.y=s*.55;disc(c,.13,mix(S.skin,'#ff7f86',.42),0,0,.01,1.25,.62)}); // blush
- if(!bearded&&!beast&&!noFace&&!dragon&&!(heroic&&S.race==='Harengon')){const m=grp(head,0,.56,F?F[2]+.03:1.035);disc(m,.08,'#5a2a2e',0,0,.012,1.3,1,8,Math.PI,-Math.PI/2)} // tiny smile
+ if(!bearded&&!noFace&&!dragon&&!thrall)[-1,1].forEach(s=>{const c=grp(head,s*.52,.72,F?F[1]+.025:.83);c.rotation.y=s*.55;disc(c,.13,mix(S.skin,'#ff7f86',.42),0,0,.01,1.25,.62)}); // blush
+ if(!bearded&&!beast&&!noFace&&!dragon&&!(heroic&&S.race==='Harengon')){const m=grp(head,0,.56,F?F[2]+.03:1.035);disc(m,.08,'#5a2a2e',0,0,.012,1.3,1,8,thrall?Math.PI*2:Math.PI,-Math.PI/2)} // tiny smile (a thrall's mouth hangs open)
+ // the mind flayer's hold: a ring over the head, easy to spot from above
+ if(thrall){const hold=add(head,new THREE.TorusGeometry(.95,.1,4,14),glow('#a45cff'),0,3.1);hold.rotation.x=Math.PI/2}
  if(beast){T(head,[[.3,.62,.42,0,.62],[.9,.56,.4,0,.6],[1.5,.4,.3,0,.58],[1.85,.22,.18,0,.58]],{n:6,axis:'z',cols:[sk]});if(shape==='beast')sph(head,.17,'#2a1a1a',0,.7,1.86)}
  else if(shape==='bird'){cone(head,.45,1.35,'#e8a83a',0,.72,1.5,4).rotation.x=Math.PI/2+.18;cone(head,.28,.7,'#c8842a',0,.45,1.25,3).rotation.x=Math.PI/2-.15}
  else if(shape==='skull'||heroic){}
@@ -364,6 +368,7 @@ export function applyPose(r,pose,t){const [A,B]=r.arms,[L0,L1]=r.legs;
  else if(pose==='cry'){r.arms.forEach(toFace);r.neck.rotation.x=.4+Math.sin(t*14)*.04;tilt=.08;sway=Math.sin(t*14)*.025}
  else if(pose==='fart'){const k=Math.sin(Math.PI*Math.min(1,(t%1.4)/1.1));r.arms.forEach(a=>{a.sh.rotation.z+=a.s*.45*k});r.legs.forEach(l=>{l.hip.rotation.x=-.55*k;l.knee.rotation.x=1*k});r.neck.rotation.x=-.2*k;tilt=.25*k;y=-1*k}
  else{const w=Math.sin(t*1.6);A.sh.rotation.z+=-w*.02;B.sh.rotation.z+=w*.02}
+ if(r.thrall&&(pose==='idle'||pose==='walk')){r.neck.rotation.set(.22,0,.24);r.arms.forEach((a,i)=>{if(!r.fwd[i]){a.sh.rotation.x-=.55;a.el.rotation.x-=.2}})} // sleepwalking
  r.back?.forEach((b,i)=>{const l=r.legs[1-i];b.hip.rotation.set(l.hip.rotation.x,l.hip.rotation.y,-l.hip.rotation.z);b.knee.rotation.copy(l.knee.rotation)}); // diagonal pairs step together, splayed to their own side
  return{y,z,cw,tilt,sway,spin}}
 
@@ -394,7 +399,7 @@ function template(hero) {
   const fit = new THREE.Matrix4().makeScale(SIZE, SIZE, SIZE);
   const out = {
     creature: beast && { limbs: beast.limbs.map(({ kind, side, phase, node }) => ({ kind, side, phase, rest: node.rotation.clone() })), floating: beast.floating, aura: beast.aura },
-    height: (beast ? beast.height : r.H) * SIZE, sc: beast ? beast.sc : r.sc, fwd: r.fwd, sides: beast ? [] : r.arms.map((a) => a.s),
+    height: (beast ? beast.height : r.H) * SIZE, sc: beast ? beast.sc : r.sc, fwd: r.fwd, thrall: r.thrall, sides: beast ? [] : r.arms.map((a) => a.s),
     still: bake(all, (o) => fit.clone().multiply(o.matrixWorld)),
     nodes: joints.map((j, i) => { const back = j.matrixWorld.clone().invert(); return { parent: joints.indexOf(j.parent), position: j.position.clone(), rotation: j.rotation.clone(), parts: bake(owned[i], (o) => back.clone().multiply(o.matrixWorld)) }; }),
   };
@@ -417,7 +422,7 @@ export function makeMini(hero, looks) {
   m.nodes.forEach((n, i) => { if (!i) return; nodes[i].position.copy(n.position); nodes[i].rotation.copy(n.rotation); nodes[n.parent].add(nodes[i]); });
   const bob = new THREE.Group();   // what floats
   rig.scale.setScalar(m.sc * SIZE); rig.visible = false; bob.add(still, rig); group.add(bob);
-  const [, h0, k0, h1, k1, s0, e0, s1, e1, neck, h2, k2, h3, k3] = nodes, limbs = { neck, fwd: m.fwd, back: h3 && !m.creature ? [{ hip: h2, knee: k2 }, { hip: h3, knee: k3 }] : null, legs: [{ hip: h0, knee: k0, s: -1 }, { hip: h1, knee: k1, s: 1 }], arms: [{ sh: s0, el: e0, s: m.sides[0] }, { sh: s1, el: e1, s: m.sides[1] }] };
+  const [, h0, k0, h1, k1, s0, e0, s1, e1, neck, h2, k2, h3, k3] = nodes, limbs = { neck, fwd: m.fwd, thrall: m.thrall, back: h3 && !m.creature ? [{ hip: h2, knee: k2 }, { hip: h3, knee: k3 }] : null, legs: [{ hip: h0, knee: k0, s: -1 }, { hip: h1, knee: k1, s: 1 }], arms: [{ sh: s0, el: e0, s: m.sides[0] }, { sh: s1, el: e1, s: m.sides[1] }] };
   const pose = (name, t) => {
     still.visible = !name; rig.visible = !!name; if (!name) return;
     const body = m.creature ? moveCreature(m.creature.limbs.map((l, i) => ({ ...l, node: nodes[i + 1] })), name, t) : applyPose(limbs, name, t); rig.position.set(0, body.y * m.sc * SIZE, body.z * m.sc * SIZE); rig.rotation.set(body.tilt, body.spin, body.sway);

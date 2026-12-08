@@ -16,6 +16,7 @@ import { getRefImage } from "./refimage.js";
 import { doorSeg } from "./reach.js";
 import { doorKind } from "./door-segment.js";
 import { makeMini } from "./blockfolk.js";
+import { makeDragon } from "./dragon.js";
 import { cleanHero } from "./blockfolk-data.js";
 import { SAYS, restOf, RESTS } from "./acts.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
@@ -1217,7 +1218,10 @@ function buildToken(id, t, i) {
   if (roots) g.add(rootRing(faint));
   else if (wind) g.add(entry.aura = windRing(faint));
   else if (aura) g.add(entry.aura = auraRing(aura, faint));
-  if (t.mini && !(glb && t.folk)) try { // an optional Blockfolk figure stands on the base instead of the floating picture
+  if (t.model === "illithid_dragon") {
+    const { group, height, pose, hover } = makeDragon(ghost, () => { dirty = true; });
+    Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
+  } else if (t.mini && !(glb && t.folk)) try { // an optional Blockfolk figure stands on the base instead of the floating picture
     const body = { vertexColors: true, side: THREE.DoubleSide, ...ghost };
     const looks = [new THREE.MeshLambertMaterial({ ...body, flatShading: true }), new THREE.MeshBasicMaterial({ vertexColors: true, ...ghost })];
     const { group, height, pose, hover } = makeMini({ ...cleanHero(t.mini), ...changed }, looks);
@@ -1259,7 +1263,7 @@ function syncTokens() {
     if (!here(t) && !S.isGM) return; // other floors: only the GM sees who is there
     if (!S.isGM && !own && (!seenByRules(t) || (S.map.exploredEnabled !== false && !isCurrentlyVisible(t.x, t.y)))) return;
     seen.add(id);
-    const sig = JSON.stringify([t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.folk, t.rot, S.glow?.[S.tokPc?.[id]], S.look?.[S.tokPc?.[id]]]);
+    const sig = JSON.stringify([t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.folk, t.model, t.rot, S.glow?.[S.tokPc?.[id]], S.look?.[S.tokPc?.[id]]]);
     let e = tokens.get(id);
     if (!e || e.sig !== sig) { const old = e?.group.position.clone(); if (e) { tokenRoot.remove(e.group); disposeTree(e.group); } e = buildToken(id, t, i); e.sig = sig; if (old) e.group.position.copy(old); dirty = true; }
     const base = (lvOf(t) - nowLv()) * floorGap();
@@ -1272,7 +1276,7 @@ function syncTokens() {
 }
 
 /* ---------------- minis move, and attacks flash ---------------- */
-const ACTS = { attack: 770, wave: 2200, cheer: 2000, dance: 3200, hurt: 500, cry: 3000, fart: 1400, bow: 1600, point: 1800, yes: 1400, no: 1400, laugh: 2200, shrug: 1600, facepalm: 2200, jump: 900, flex: 2200 }; // ms
+const ACTS = { attack: 770, wave: 2200, cheer: 2000, dance: 3200, hurt: 500, cry: 3000, fart: 1400, bow: 1600, point: 1800, yes: 1400, no: 1400, laugh: 2200, shrug: 1600, facepalm: 2200, jump: 900, flex: 2200, mind_blast: 2400 }; // ms
 const health = new Map(); // token id -> what its HP was, to flinch when it drops
 function flinch(id, t) {
   const sheet = S.pcLive?.[S.tokPc?.[id]], from = sheet?.hp_max ? "sheet" : "token", hp = sheet?.hp_max ? Number(sheet.hp_current ?? sheet.hp_max) + Number(sheet.temp_hp || 0) : t.hp;

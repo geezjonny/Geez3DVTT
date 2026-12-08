@@ -426,6 +426,10 @@ async function buildTokenMenu(menu, id, done, alive) {
     if (t.mini) row([...(restOf(S.acts?.[id], t) ? [["Stand up", { act: "stand" }]] : []), ...EMOTES.map(([text, act]) => [text, { act }])]);
     menu.append(d);
   }
+  if (S.isGM && t.model === "illithid_dragon") {
+    const mb = document.createElement("button"); mb.textContent = "🧠 Mind blast";
+    mb.addEventListener("click", () => { done(); sendAct(id, { act: "mind_blast" }); }); menu.append(mb);
+  }
   if (S.isGM) {   // Attack > weapon / cantrip / spell, then aim on the map (attack.js)
     const ab = document.createElement("button"); ab.textContent = "⚔ Attack…";
     ab.addEventListener("click", async (ev) => { const opts = await attackOptions(t, await pcIdFor(t)); showAttackMenu(ev, id, opts); }); menu.append(ab);
@@ -661,7 +665,7 @@ function miniMenu(e, id) {
   const use = (code) => {
     try {
       const hero = cleanHero(code);
-      put(`tokens/${id}/folk`, null);
+      put(`tokens/${id}/folk`, null); put(`tokens/${id}/model`, null);
       if (!hero.creature) return put(`tokens/${id}/mini`, hero);
       const { size, mini } = fitToToken(hero);
       put(`tokens/${id}/size`, size); put(`tokens/${id}/mini`, mini);
@@ -672,7 +676,7 @@ function miniMenu(e, id) {
       const text = prompt("Paste the link from the townsfolk creator (Copy link)"); if (!text) return;
       const recipe = text.split("#")[1];
       if (!new URLSearchParams(recipe).has("race")) return toast("That is not a townsfolk link.");
-      put(`tokens/${id}/mini`, null); put(`tokens/${id}/folk`, recipe);
+      put(`tokens/${id}/mini`, null); put(`tokens/${id}/model`, null); put(`tokens/${id}/folk`, recipe);
     }],
     ["Open the townsfolk creator", () => window.open("folk.html", "_blank")],
     ...(S.tokens[id]?.folk ? [["Remove townsfolk figure", () => put(`tokens/${id}/folk`, null)]] : []),
@@ -685,6 +689,8 @@ function miniMenu(e, id) {
     ["Open the hero creator", () => window.open("blockfolk.html", "_blank")],
     ["Open the monster creator", () => window.open("blockcreature.html", "_blank")],
     ["Squishy (glowing octopus)", () => use({ creature: "octopus" })],
+    ["Illithid dragon", () => patch({ [`tokens/${id}/model`]: "illithid_dragon", [`tokens/${id}/size`]: 3, [`tokens/${id}/mini`]: null, [`tokens/${id}/folk`]: null })],
+    ...(S.tokens[id]?.model ? [["Remove dragon (use picture)", () => put(`tokens/${id}/model`, null)]] : []),
     ...(S.tokens[id]?.mini ? [["Remove mini (use picture)", () => put(`tokens/${id}/mini`, null)]] : []),
   ]);
 }

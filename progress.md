@@ -2,6 +2,11 @@
 
 ## 2026-12-08
 
+- Thralls: Blockfolk has **Alternate: Normal / Thrall**. In the GM's Tokens window, a number in **Thralls** drops that many
+  random ones (visible to players, HP blank = 9, one Ctrl+Z removes them). Walls are not checked.
+- Illithid dragon (for Zersayth): token menu **3D mini > Illithid dragon** (sets size 3), and **Mind blast** for the GM
+  (`js/vtt/dragon.js`, model from `../models`).
+- 194 tests pass; dragon and thralls viewed in a demo scene. Left: try the drop, the menu and Mind blast on the real table.
 - The new look is now what `gm.html` and `index.html` show; `?classic` brings back the old one.
 - Walls, floors, doors, roofs, windows, raised floors, other storeys and 3D buildings are painted in code
   (`js/vtt/codetex.js`). Model files are used only for figures and props (`js/vtt/glbart.js`, about 23 MB to download).

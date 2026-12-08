@@ -10,6 +10,19 @@ export const artFor = (name, files) => {
   return file ? TOKEN_BASE + encodeURIComponent(file) : "";
 };
 
+// n free spots in rings around a 40px cell, nearest first
+// shortcut: walls are not checked, add that if thralls land inside them
+export const cellsAround = (c, n, taken) => {
+  const used = new Set(taken.map((t) => `${t.x},${t.y}`)), out = [];
+  for (let r = 0; out.length < n; r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        const x = c.x + dx * 40, y = c.y + dy * 40;
+        if (out.length < n && Math.max(Math.abs(dx), Math.abs(dy)) === r && x > 0 && y > 0 && !used.has(`${x},${y}`)) out.push({ x, y });
+      }
+  return out;
+};
+
 export const recentTokenRefs = (refs, available, limit = 5) => {
   const have = new Set(available.map((token) => `${token.kind}:${token.id}`));
   return [...new Set(refs)].filter((ref) => have.has(ref)).slice(0, limit);
