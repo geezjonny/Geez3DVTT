@@ -2,6 +2,13 @@
 
 ## 2026-12-09
 
+- **Fixed holes between floors:** walls on other floors now reach across the gap between levels. Checked in Classic on a
+  three-floor test table; not in Bricks or on a real map.
+- **One hero creator:** Blockfolk 2 is deleted. A hero code is the only saved data; Classic and Bricks just draw it
+  differently (`js/vtt/blockfolk-port.js` translates). Token > More > 3D mini… > **Edit in Blockfolk**, then **Send to
+  table**, works in both looks. `blockfolk.html?brick` previews the minifig. 190 tests pass.
+- Left in the brick renderer: no thrall look; axe, spear, hammer, torch and others show empty hands; no hood or crown.
+  Scars, tattoos, expressions and the bark arm can no longer be picked. Old `brick` fields on tokens are ignored.
 - **Monster stat blocks are GM only:** players no longer see **View stat block** in the token menu. Not tried in a browser.
 - **Area markers:** the new **Area** button beside Ping drags out a circle, cone, line or square that everyone sees for
   8 seconds (`js/vtt/measure.js`, sent on the ping channel). Checked in 3D on a test table; not in top-down or on a
