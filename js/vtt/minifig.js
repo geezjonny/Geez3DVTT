@@ -1,6 +1,6 @@
-// The Blockfolk 2 minifig: minifig_front_v10.stl cut into parts, plus hair, faces, armour and items built in code.
+// The brick minifig: minifig_front_v10.stl cut into parts, plus hair, faces, armour and items built in code.
 // The STL shapes are baked into minifig-data.js, so nothing is fetched; createMinifig() builds a figure at once, and dress(design) puts a
-// design from blockfolk2-data.js on it.
+// design from blockfolk-port.js on it.
 import * as THREE from "three";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { MESHES } from "./minifig-data.js";

@@ -1,18 +1,16 @@
-// A table token's Blockfolk hero as a Blockfolk 2 brick minifig.
+// The brick renderer for a Blockfolk hero: the same hero code, drawn as a minifig.
 import * as THREE from "three";
 import { createMinifig } from "./minifig.js";
-import { clean, fromBlockfolk } from "./blockfolk2-data.js";
+import { brickDesign } from "./blockfolk-port.js";
 
 const SCALE = 0.3; // minifig units -> table squares: a human stands about one square tall
 const HIP = 1.2;   // hip height in minifig units
 
-// `own`: a design made in Blockfolk 2 for this token, used instead of translating `code`.
 // `look`: what a character's active effects change on their figure (S.look).
 // shortcut: glows only recolour, and Bark Skin's tree guardian and blade glow are not shown, until someone misses them
 // Returns the same shape as makeMini: { group, height, pose, hover }.
-export function brickHero(code, look = {}, ghost = {}, own) {
-  const design = own ? clean(own) : fromBlockfolk({ ...code, ...look }).design;
-  if (own && look.face === "monocle") design.eyewear = "monocle";
+export function brickHero(code, look = {}, ghost = {}) {
+  const design = brickDesign({ ...code, ...look });
   if (look.hairGlow) design.hairC = look.hairGlow;
   if (look.eyeGlow) design.eyeC = look.eyeGlow;
   if (look.barkArm) design.bark = "left";

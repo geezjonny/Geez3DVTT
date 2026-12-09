@@ -72,7 +72,7 @@ textarea{width:100%;height:180px;font:13px ui-monospace,monospace;border-radius:
   </section>
   <aside class="panel">
     <h1>Blockfolk</h1>
-    <p class="lead">Faceted low-poly D&amp;D heroes. Pick a race and class, then tweak the details. Drag the mini to turn it.</p>
+    <p class="lead">Faceted low-poly D&amp;D heroes. Pick a race and class, then tweak the details. Drag the mini to turn it.<a id="look" href="?brick" hidden style="color:inherit"> Brick version</a></p>
     <div class="row"><input type="text" id="name" maxlength="40" aria-label="Character name" placeholder="Character name"><button class="btn pri" id="rand">Roll a hero</button><button class="btn" id="undo" disabled title="Ctrl+Z">Undo</button></div>
     <h2>Alternate</h2><div class="chips" id="c-alt"></div>
     <h2>Race</h2><div class="chips" id="c-race"></div>
@@ -130,9 +130,14 @@ import { EMOTES } from "./js/vtt/acts.js";
 import { creatorStore, say, onUndoKey, NO_ROOM, designFiles } from "./js/vtt/creator.js";
 const $=s=>document.querySelector(s);
 const store=creatorStore('blockfolk-party');
-let S=cleanHero({race:'Dwarf',cls:'Fighter',name:'Brannoc Ironvein',hairC:'#c94a2a',eye:'#3a6ab0'}),refs={};
-try{S=cleanHero(store.draft())}catch(e){} // carry on where the last visit stopped
-const past=store.history(S);
+const query=new URLSearchParams(location.search),token=query.get('token'); // opened from a token on the table
+// ?brick previews the same hero as the table's brick minifig; only projects that have that renderer offer it
+const brickHero=query.has('brick')?(await import('./js/vtt/brickhero.js').catch(()=>({}))).brickHero:null;
+if(brickHero){$('#look').textContent=' Faceted version';$('#look').href=location.pathname;$('#look').hidden=false}
+else fetch('./js/vtt/brickhero.js',{method:'HEAD'}).then(r=>$('#look').hidden=!r.ok).catch(()=>{});
+let S=cleanHero({race:'Dwarf',cls:'Fighter',name:'Brannoc Ironvein',hairC:'#c94a2a',eye:'#3a6ab0'}),refs={},mini=null;
+try{S=cleanHero(token?JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1))))):store.draft())}catch(e){} // carry on where the last visit stopped
+const past=(token?creatorStore('blockfolk-token'):store).history(S); // a token's edits leave your own draft alone
 
 const view=$('#view');
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -164,7 +169,9 @@ const blob=new THREE.Mesh(new THREE.PlaneGeometry(6.5,5),new THREE.MeshBasicMate
 
 function build(){
  if(model){root.remove(model);model.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
- ({model,refs}=buildHero(S));root.add(model);blob.scale.set(refs.blob,refs.blob,1)}
+ if(brickHero){mini=brickHero(S);model=mini.group;const k=14;model.scale.setScalar(k);refs={H:mini.height*k,blob:1}} // table squares -> this stage's units
+ else({model,refs}=buildHero(S));
+ root.add(model);blob.scale.set(refs.blob,refs.blob,1)}
 let zoom=1,yaw=-.35,spin=false,pose='idle',boost=0,drag=null;
 function frame(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
  const H=Math.max(refs.H||18,17.85*1.04);let d=H*2.35/zoom;if(cam.aspect<.9)d*=.9/cam.aspect;const ty=H*.5;cam.position.set(0,ty+d*.13,d);cam.lookAt(0,ty,0)}
@@ -172,6 +179,7 @@ const ro=new ResizeObserver(frame);ro.observe(view);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,clock=new THREE.Clock();
 function tick(){const t=reduce?0:clock.getElapsedTime();
  if(spin&&!reduce)yaw+=.006;if(boost>0){yaw+=boost;boost*=.92;if(boost<.002)boost=0}root.rotation.y=yaw;
+ if(mini){mini.pose(pose,t);renderer.render(scene,cam);requestAnimationFrame(tick);return}
  const {y,z,cw,tilt,sway,spin:turn}=applyPose(refs,pose,t);model.rotation.set(tilt,turn,sway);model.position.z=z*(refs.sc||1);
  model.position.y=y*(refs.sc||1);refs.head.rotation.y=Math.sin(t*.7)*.15;
  if(refs.cape){refs.cape.rotation.x=.08+cw+Math.sin(t*1.8)*.03;refs.capeSegs.forEach((s,i)=>s.rotation.x=.04+cw*.3+Math.sin(t*2.2+i)*.04)}
@@ -203,7 +211,7 @@ function renderUI(){
  COLORS.forEach(k=>$('#k-'+k).value=S[k]);
  document.querySelectorAll('[data-s]').forEach(r=>{const k=r.dataset.s,[lo,hi]=SLIDERS[k];r.min=lo;r.max=hi;r.step=.05;r.value=S[k]??1});
  $('#rand').textContent=S.alt==='thrall'?'Roll a thrall':'Roll a hero';
- $('#name').value=S.name;$('#nm').textContent=S.name||'Unnamed hero';{const i=Math.round((refs.body||17.85)/UPI);$('#sub').textContent=`${S.race} ${S.cls} · ${Math.floor(i/12)}′${i%12}″`}
+ $('#name').value=S.name;$('#nm').textContent=S.name||'Unnamed hero';{const i=Math.round((refs.body||17.85)/UPI);$('#sub').textContent=`${S.race} ${S.cls}`+(brickHero?'':` · ${Math.floor(i/12)}′${i%12}″`)}
 }
 function update(){build();renderUI();frame()}
 const commit=()=>{if(!past.commit(S))say(NO_ROOM);$('#undo').disabled=!past.length};
@@ -246,6 +254,10 @@ $('#gltf').onclick=()=>{ const fn=(S.name||'hero').replace(/[^\w-]+/g,'_');
  try{new GLTFExporter().parse(model,g=>{show();const s=JSON.stringify(g);openM('glTF model',`${Math.round(s.length/1024)} KB. Copy it into a new file named ${fn}.gltf, then open it in three.js or Blender.`,s,false)},e=>{show();openM('Export failed',String(e.message||e),'',false)},{binary:false})}
  catch(e){show();openM('Export failed',String(e.message||e),'',false)}};
 
+if(token&&window.opener){let waiting;const send=Object.assign(document.createElement('button'),{type:'button',className:'btn pri',textContent:'Send to table'});send.style.cssText='width:100%;margin-bottom:12px';
+ send.onclick=()=>{window.opener?.postMessage({type:'blockfolk',token,design:S},location.origin);clearTimeout(waiting);waiting=setTimeout(()=>say("The table did not answer. Open this again from the token's menu."),3000)};
+ $('.lead').after(send);addEventListener('message',e=>{if(e.origin===location.origin&&e.data?.type==='blockfolk-ok'){clearTimeout(waiting);say('Updated on the table')}})}
+if(brickHero){ruler.visible=false;$('#rul').hidden=true} // brick figures are not to scale
 update();renderPoses();renderParty();tick();
 </script>
 </body>

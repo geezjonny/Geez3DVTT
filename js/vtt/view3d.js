@@ -984,6 +984,8 @@ function maskFor(lv) {
 }
 function buildOtherFloor(lv, bottom) {
   const above = lv > nowLv(), mask = maskFor(lv), shell = new THREE.Group(), H = WALL_H;
+  // floors sit a little further apart than a wall is tall: walls reach across that seam, down from a floor above, up from one below
+  const seam = floorGap() - H, wall = (seg) => onSeg(seg, H / 2 + (above ? -seam : seam) / 2, floorGap() - 0.005, THICK);
   shell.position.y = (lv - nowLv()) * floorGap(); others.add(shell);
   const town = !!S.map.showBuildings, faded = (m, solid) => { if (above && !fp && !town && !solid) Object.assign(m, { transparent: true, opacity: 0.2, depthWrite: false }); return dimmed(m, solid || town || (above && fp) ? allSeen : mask); }; // floors overhead are see-through, except under a roof, in first person and Show buildings
   const roofed = ([x1, y1, x2, y2]) => above && Object.values(S.map.shells || {}).some((a) => { const x = (x1 + x2) / 2 * U, y = (y1 + y2) / 2 * U; return !a.open && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h; });
@@ -995,8 +997,9 @@ function buildOtherFloor(lv, bottom) {
   const p = plan(lv), rnd = random(lv * 13 + 5), flat = { shadows: false, into: shell };
   for (const solid of [false, true]) {
     const walls = p.walls.filter((w) => roofed(w.seg) === solid), doors = p.doors.filter((d) => roofed(d.seg) === solid), blocks = [];
-    if (glb) for (const name of new Set(walls.map((w) => w.mat || BARE_WALL))) instances(boxGeo(1, 1, 1), glb.skin(faded(new THREE.MeshLambertMaterial(), solid), "wall", name), walls.filter((w) => (w.mat || BARE_WALL) === name).map((w) => ({ m: onSeg(w.seg, H / 2, H, THICK) })), flat);
-    else for (const w of walls) blocks.push({ m: onSeg(w.seg, H / 2, H, THICK), c: new THREE.Color(WALL_COL[w.mat] ?? 0x6d6a76).multiplyScalar(0.85 + rnd() * 0.3) });
+    if (glb) for (const name of new Set(walls.map((w) => w.mat || BARE_WALL))) instances(boxGeo(1, 1, 1), glb.skin(faded(new THREE.MeshLambertMaterial(), solid), "wall", name), walls.filter((w) => (w.mat || BARE_WALL) === name).map((w) => ({ m: wall(w.seg) })), flat);
+    else for (const w of walls) blocks.push({ m: wall(w.seg), c: new THREE.Color(WALL_COL[w.mat] ?? 0x6d6a76).multiplyScalar(0.85 + rnd() * 0.3) });
+    for (const d of doors) blocks.push({ m: onSeg(d.seg, above ? -seam / 2 : H + seam / 2 - 0.005, seam, THICK), c: new THREE.Color(0x6d6a76) }); // the seam over or under a doorway
     for (const d of doors) if (d.window) blocks.push({ m: onSeg(d.seg, H * 0.18, H * 0.36, THICK), c: new THREE.Color(0x6d6a76) });
       else if (!isOpenDoor(d.o) && d.kind !== "secret") blocks.push({ m: onSeg(d.seg, H * 0.47, H * 0.94, 0.12), c: new THREE.Color({ iron: 0x4d5964, bars: 0x3a3f48, portcullis: 0x2b2f38, curtain: 0x6e2746 }[doorStyle(d)] ?? WALL_COL[doorStyle(d)] ?? 0x5a3a22) });
     instances(boxGeo(1, 1, 1), faded(new THREE.MeshLambertMaterial({ flatShading: true }), solid), blocks, flat);
@@ -1322,8 +1325,8 @@ function buildToken(id, t, i) {
   if (t.model === "illithid_dragon") {
     const { group, height, pose, hover } = brick ? brickDragon(ghost) : makeDragon(ghost);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
-  } else if (brickHero && (t.brick || (t.mini && !t.mini.creature))) try {
-    const { group, height, pose, hover } = brickHero(t.mini, changed, ghost, t.brick);
+  } else if (brickHero && t.mini && !t.mini.creature) try {
+    const { group, height, pose, hover } = brickHero(t.mini, changed, ghost);
     bake(group, ghost);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
   } catch (err) { console.warn("token mini", id, err.message); }
@@ -1370,7 +1373,7 @@ function syncTokens() {
     if (!here(t) && !S.isGM) return; // other floors: only the GM sees who is there
     if (!S.isGM && !own && (!seenByRules(t) || (S.map.exploredEnabled !== false && !isCurrentlyVisible(t.x, t.y)))) return;
     seen.add(id);
-    const sig = JSON.stringify([t.img, t.label, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.brick, t.model, t.rot, S.glow?.[S.tokPc?.[id]], S.look?.[S.tokPc?.[id]]]);
+    const sig = JSON.stringify([t.img, t.label, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.model, t.rot, S.glow?.[S.tokPc?.[id]], S.look?.[S.tokPc?.[id]]]);
     let e = tokens.get(id);
     if (!e || e.sig !== sig) { const old = e?.group.position.clone(); if (e) { tokenRoot.remove(e.group); disposeTree(e.group); } e = buildToken(id, t, i); e.sig = sig; if (old) e.group.position.copy(old); dirty = true; }
     const base = (lvOf(t) - nowLv()) * floorGap();
