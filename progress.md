@@ -2,6 +2,15 @@
 
 ## 2026-12-08
 
+- **No more model files.** Removed the five `.glb` files, their Blender scripts, the townsfolk creator (`folk.html`, `folk.js`,
+  `folkfigure.js`) and `?classic`. `js/vtt/glbart.js` (name kept) now only paints walls, floors, doors, window frames and roofs
+  in code; props are the code-built shapes. The code-built chest has no separate lid, so it opens without moving.
+  Old tokens with a `folk` figure show their picture. Removed the throwaway pages `destroy-test.html` and `squishy-test.html`.
+- **Illithid dragon is code-only.** `node tools/bake-dragon.cjs` turns `art/illithid_dragon.bbmodel` into `js/vtt/dragon-data.js`
+  (68 KB, 9 palette colours, flat-coloured faces, animations by bone name); `js/vtt/bakedmodel.js` builds it with vertex colours.
+  No fetch, no texture. Seen in `dragon-test.html` (not committed): flight and mind blast work. Not yet tried on the real table.
+  191 tests pass. Left: `bbmodel.js` is unused here (`models/send.py` still sends it); delete `firebase-store.mjs` and the
+  `minigame*` files if still wanted; a general bbmodel-to-code tool.
 - **Show buildings** (GM button in VTT Controls, saved as `map/showBuildings`): everyone sees every floor's walls and roofs;
   players see unexplored walls faintly. Upstairs furniture stays hidden. Checked on a test table
   (`?root=geez3d-buildtest`, still in the database), not on a real town map or a weak PC.

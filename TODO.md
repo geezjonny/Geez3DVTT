@@ -2,7 +2,7 @@
 
 Gaps checked against this code on 2026-11-26. Tick an item when it works and has been tried at the table.
 
-## New look (default since 2026-12-08, `?classic` for the old one)
+## New look (the only look since 2026-12-08: code-built, no model files)
 
 - [ ] Friday's maps checked in the new look
 - [ ] A phone and the weakest player PC

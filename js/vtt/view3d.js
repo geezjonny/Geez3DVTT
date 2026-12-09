@@ -128,9 +128,8 @@ const emberMaterial = (colour = "1.0, 0.25 + 0.45 * vLife, 0.05", spread = "0.18
   fragmentShader: `varying float vLife; void main() { gl_FragColor = vec4(${colour}, vLife); }`
 });
 
-// The painted look with model figures and props. ?classic brings back the old one, which also stays if this does not load.
-const glb = !new URLSearchParams(location.search).has("classic")
-  ? await import("./glbart.js").then((m) => m.loadArt(THREE, lit, fogged)).catch((err) => { console.error("GLB art did not load", err); return null; }) : null;
+// The painted look: walls, floors, doors and roofs drawn in code.
+const glb = (await import("./glbart.js")).loadArt(THREE, lit);
 
 /* ---------------- scene, renderer, camera ---------------- */
 const scene = new THREE.Scene(); scene.background = new THREE.Color(); scene.fog = new THREE.Fog(0x000000, 40, 120);
@@ -314,8 +313,6 @@ function kit(kind) {
     kits.set(kind, [[parts.filter((p) => !p.glow), solidMat], [parts.filter((p) => p.glow && !p.flame), glowMat], [parts.filter((p) => p.flame), glowMat, true]].filter(([list]) => list.length).map(([list, m, flame]) => {
       const geo = merged(list.map(shape)); geo.userData.shared = true; return [geo, m, flame];
     }));
-    const made = glb?.prop(kind, kits.get(kind));
-    if (made) kits.set(kind, made);
   }
   return kits.get(kind);
 }
@@ -326,7 +323,7 @@ const tints = new Map(); // a recoloured prop is one flat colour
 const tinted = (color) => { if (!tints.has(color)) tints.set(color, shared(lit(new THREE.MeshLambertMaterial({ color, flatShading: true })))); return tints.get(color); };
 let lids = []; // chest lids on screen
 const lidSwings = new Map(); // prop id -> how far open, kept across rebuilds so lids animate
-// shortcut: only the model chest has a separate lid; the code-built one (?classic) opens without moving
+// shortcut: the code-built chest has no separate lid, so it opens without moving
 function prop(p, pid) {
   const g = new THREE.Group(); g.position.set(p.x / U, p.elevation || 0, p.y / U); g.rotation.y = -(p.rot || 0) * Math.PI / 180; g.scale.set((p.flip ? -1 : 1) * (p.s || 1), p.s || 1, p.s || 1); g.userData.pick = { type: "prop", id: pid }; root.add(g);
   const model = kit(p.kind);
@@ -1237,18 +1234,14 @@ function buildToken(id, t, i) {
   else if (flames) g.add(entry.aura = flameRing(faint));
   else if (aura) g.add(entry.aura = auraRing(aura, faint));
   if (t.model === "illithid_dragon") {
-    const { group, height, pose, hover } = makeDragon(ghost, () => { dirty = true; });
+    const { group, height, pose, hover } = makeDragon(ghost);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
-  } else if (t.mini && !(glb && t.folk)) try { // an optional Blockfolk figure stands on the base instead of the floating picture
+  } else if (t.mini) try { // an optional Blockfolk figure stands on the base instead of the floating picture
     const body = { vertexColors: true, side: THREE.DoubleSide, ...ghost };
     const looks = [new THREE.MeshLambertMaterial({ ...body, flatShading: true }), new THREE.MeshBasicMaterial({ vertexColors: true, ...ghost })];
     const { group, height, pose, hover } = makeMini({ ...cleanHero(t.mini), ...changed }, looks);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
   } catch (err) { console.warn("token mini", id, err.message); } // a bad code keeps the picture
-  else if (glb && t.folk) { // a townsfolk figure picked from the token's menu
-    const { group, height } = glb.figure(t.folk, faint);
-    Object.assign(entry, { mini: group, miniHeight: height, pose: () => {} }); group.position.y = 0.09; g.add(group);
-  }
   const grow = Math.max(1, 1 / (Number(t.size) || 1)); // a small token keeps a readable name and HP bar
   const tag = (s, lift) => { s.scale.multiplyScalar(grow); s.userData.lift = lift * grow; s.raycast = () => {}; entry.tags.push(s); };
   const hp = hpOf(id, t);
@@ -1281,7 +1274,7 @@ function syncTokens() {
     if (!here(t) && !S.isGM) return; // other floors: only the GM sees who is there
     if (!S.isGM && !own && (!seenByRules(t) || (S.map.exploredEnabled !== false && !isCurrentlyVisible(t.x, t.y)))) return;
     seen.add(id);
-    const sig = JSON.stringify([t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.folk, t.model, t.rot, S.glow?.[S.tokPc?.[id]], S.look?.[S.tokPc?.[id]]]);
+    const sig = JSON.stringify([t.img, t.label, t.guard, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.model, t.rot, S.glow?.[S.tokPc?.[id]], S.look?.[S.tokPc?.[id]]]);
     let e = tokens.get(id);
     if (!e || e.sig !== sig) { const old = e?.group.position.clone(); if (e) { tokenRoot.remove(e.group); disposeTree(e.group); } e = buildToken(id, t, i); e.sig = sig; if (old) e.group.position.copy(old); dirty = true; }
     const base = (lvOf(t) - nowLv()) * floorGap();

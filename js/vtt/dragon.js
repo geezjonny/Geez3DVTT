@@ -1,39 +1,31 @@
 // The illithid dragon (art/illithid_dragon.bbmodel, made in models/) as a token figure: token.model = "illithid_dragon".
 import * as THREE from "three";
-import { loadBBModel } from "./bbmodel.js";
+import { bakedModel } from "./bakedmodel.js";
+import { DRAGON } from "./dragon-data.js";
 
-const URL3D = "art/illithid_dragon.bbmodel";
 const SCALE = 9 / 3173, FLOOR = 415; // model units: the wingspan covers nine token widths (27 squares when huge); its lowest point at rest
-let loading = null;
+let maker = null;
 
-// Same shape as makeMini: { group, height, pose, hover }. The model arrives a moment later; ready() asks for a redraw.
-export function makeDragon(ghost, ready) {
+// Same shape as makeMini: { group, height, pose, hover }. Built from baked data (tools/bake-dragon.cjs), so it is there at once.
+export function makeDragon(ghost) {
   const group = new THREE.Group();
-  let dragon = null, blast = null;
-  loading ||= loadBBModel(URL3D).catch((err) => { loading = null; throw err; });
-  loading.then((make) => {
-    dragon = make();
-    let look = null;
-    dragon.group.traverse((o) => {
-      if (!o.isMesh) return;
-      const map = o.material.map;
-      look ||= new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.25, side: THREE.DoubleSide, alphaTest: 0.1, flatShading: true, ...ghost });
-      map.userData.shared = o.geometry.userData.shared = true; // every copy uses them, so rebuilding a token keeps them
-      o.material = look; o.castShadow = !ghost.transparent;
-    });
-    // wings and tail spread over other tokens, so clicks go through them
-    for (const wing of ["wing_left", "wing_right", "tail"]) dragon.bones[wing]?.traverse((o) => { o.raycast = () => {}; });
-    dragon.group.scale.setScalar(SCALE);
-    dragon.group.rotation.y = Math.PI; // Blockbench faces -Z, the table's figures +Z
-    dragon.group.position.y = -FLOOR * SCALE + 0.1;
-    dragon.pose("flight", 0);
-    group.add(dragon.group);
-    ready();
-  }).catch((err) => console.warn("dragon model", err.message)); // the base and name still show
+  let blast = null;
+  // the old painted look added a quarter of its own colour as glow; vertex colours are brightened instead
+  maker ||= bakedModel(DRAGON, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true }), 1.25);
+  const dragon = maker();
+  const faint = ghost.transparent ? new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true, ...ghost }) : null;
+  dragon.group.traverse((o) => { if (o.isMesh) { if (faint) o.material = faint; o.castShadow = !faint; } });
+  // wings and tail spread over other tokens, so clicks go through them
+  for (const wing of ["wing_left", "wing_right", "tail"]) dragon.bones[wing]?.traverse((o) => { o.raycast = () => {}; });
+  dragon.group.scale.setScalar(SCALE);
+  dragon.group.rotation.y = Math.PI; // Blockbench faces -Z, the table's figures +Z
+  dragon.group.position.y = -FLOOR * SCALE + 0.1;
+  dragon.pose("flight", 0);
+  group.add(dragon.group);
   return {
     group, height: 1324 * SCALE + 0.1,
     pose: (name, t) => { blast = name === "mind_blast" ? t : null; },
-    hover: (t) => dragon?.pose(blast == null ? "flight" : "mind_blast", blast ?? t),
+    hover: (t) => dragon.pose(blast == null ? "flight" : "mind_blast", blast ?? t),
   };
 }
 

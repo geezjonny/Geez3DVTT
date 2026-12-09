@@ -668,31 +668,20 @@ function miniMenu(e, id) {
   const use = (code) => {
     try {
       const hero = cleanHero(code);
-      put(`tokens/${id}/folk`, null); put(`tokens/${id}/model`, null);
+      put(`tokens/${id}/model`, null);
       if (!hero.creature) return put(`tokens/${id}/mini`, hero);
       const { size, mini } = fitToToken(hero);
       put(`tokens/${id}/size`, size); put(`tokens/${id}/mini`, mini);
     } catch (err) { toast(err.message); }
   };
-  const townsfolk = !new URLSearchParams(location.search).has("classic") ? [ // the classic look does not draw these
-    ["Paste townsfolk link…", () => {
-      const text = prompt("Paste the link from the townsfolk creator (Copy link)"); if (!text) return;
-      const recipe = text.split("#")[1];
-      if (!new URLSearchParams(recipe).has("race")) return toast("That is not a townsfolk link.");
-      put(`tokens/${id}/mini`, null); put(`tokens/${id}/model`, null); put(`tokens/${id}/folk`, recipe);
-    }],
-    ["Open the townsfolk creator", () => window.open("folk.html", "_blank")],
-    ...(S.tokens[id]?.folk ? [["Remove townsfolk figure", () => put(`tokens/${id}/folk`, null)]] : []),
-  ] : [];
   showActionMenu(e, "3D mini", [
-    ...townsfolk,
     ...saved("blockfolk-party").map((h) => [`${h?.name || "Unnamed"} (${h?.race} ${h?.cls})`, () => use(h)]),
     ...saved("blockcreature-saved").map((m) => [`${m?.name || "Unnamed"} (monster)`, () => use(m)]),
     ["Paste mini code…", () => { const text = prompt("Paste a hero or monster code (Copy code in a creator)"); if (!text) return; let code; try { code = JSON.parse(text); } catch { return toast("That is not a mini code."); } use(code); }],
     ["Open the hero creator", () => window.open("blockfolk.html", "_blank")],
     ["Open the monster creator", () => window.open("blockcreature.html", "_blank")],
     ["Squishy (glowing octopus)", () => use({ creature: "octopus" })],
-    ["Illithid dragon", () => patch({ [`tokens/${id}/model`]: "illithid_dragon", [`tokens/${id}/size`]: 3, [`tokens/${id}/mini`]: null, [`tokens/${id}/folk`]: null })],
+    ["Illithid dragon", () => patch({ [`tokens/${id}/model`]: "illithid_dragon", [`tokens/${id}/size`]: 3, [`tokens/${id}/mini`]: null })],
     ...(S.tokens[id]?.model ? [["Remove dragon (use picture)", () => put(`tokens/${id}/model`, null)]] : []),
     ...(S.tokens[id]?.mini ? [["Remove mini (use picture)", () => put(`tokens/${id}/mini`, null)]] : []),
   ]);

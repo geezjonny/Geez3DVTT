@@ -1,7 +1,6 @@
 # Geez 3D VTT
 
-The table shows Blockfolk figures and model props over walls and floors painted in code. Add `?classic` to `gm.html` or
-`index.html` for the old look.
+The table shows Blockfolk figures and code-built props over walls, floors, doors and roofs painted in code. No model files.
 
 ## Reuse creator designs in a three.js game
 

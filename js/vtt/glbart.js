@@ -1,63 +1,10 @@
-// The new look for the real table (?classic for the old one): model files for figures and props; walls, floors and doors painted in code.
+// The painted look for the real table: walls, floors, doors, window frames and roofs, all drawn in code (codetex.js).
 // view3d.js still does everything; this only hands it geometry and materials. Everything here is shared, never disposed.
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { folkMaker } from "./folkfigure.js";
 import { paintSurface } from "./codetex.js";
 
-// where each lid turns, in the pack's own measure, and how far (from the pack's "Chest_Open" animation)
-const HINGES = { chest: { at: [0, 0.4286, -0.3143], open: -2.136 } };
-
-export async function loadArt(THREE, lit, fogged) {
-  const loader = new GLTFLoader();
-  const [set, props, folk] = await Promise.all(["bg3_set", "props_kit", "folk_parts"].map((n) => loader.loadAsync(`art/${n}.glb`)));
+export function loadArt(THREE, lit) {
   const share = (x) => { x.userData.shared = true; return x; };
-
-  const models = new Map(), ready = new Map(); // name -> [[geometry, material]]
-  const glowMat = share(fogged(new THREE.MeshBasicMaterial({ vertexColors: true })));
-  const surface = (m, glow) => {
-    if (!ready.has(m)) {
-      if (!glow) m.userData.solid = true;
-      ready.set(m, share(!glow ? lit(m) : m.emissive?.getHex() ? fogged(m) : glowMat));
-    }
-    return ready.get(m);
-  };
-  for (const gltf of [set, props]) for (const node of gltf.scene.children) {
-    if (gltf === props && ["table", "bench"].includes(node.name)) continue; // the pack's are long: shrunk to fit they stand knee high
-    const glow = node.name.endsWith("_glow"), parts = [];
-    node.updateMatrixWorld(true);
-    const inverse = new THREE.Matrix4().makeTranslation(-node.position.x, -node.position.y, -node.position.z);
-    node.traverse((o) => {
-      if (!o.isMesh) return;
-      const geo = share(o.geometry.clone().applyMatrix4(inverse.clone().multiply(o.matrixWorld)));
-      // the table's see-through "hidden" material reads vertex colours
-      if (!geo.attributes.color) geo.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
-      parts.push([geo, surface(o.material, glow)]);
-    });
-    models.set(node.name, parts);
-  }
-  const bounds = (geos) => geos.reduce((b, g) => { g.computeBoundingBox(); return b.union(g.boundingBox); }, new THREE.Box3());
-
-  // A pack prop takes the place of the table's own shape: same footprint, same spot (many sit back against a wall), same floor.
-  const fitted = new Map();
-  function prop(kind, old) { // old: the table's own [[geometry, material, flame]]
-    if (!models.has(kind)) return null;
-    if (!fitted.has(kind)) {
-      const mine = [...models.get(kind), ...(models.get(kind + "_glow") || []).map(([g, m]) => [g, m, true])];
-      const lid = models.get(kind + "_lid") || [];
-      const want = bounds(old.map(([g]) => g)), have = bounds([...models.get(kind), ...lid].map(([g]) => g));
-      const w = want.getSize(new THREE.Vector3()), h = have.getSize(new THREE.Vector3());
-      const turn = (w.x - w.z) * (h.x - h.z) < 0 && Math.max(h.x, h.z) > 1.3 * Math.min(h.x, h.z) ? Math.PI / 2 : 0; // long side the same way
-      const k = Math.min(1.3, Math.max(w.x, w.z) / Math.max(h.x, h.z), 1.25 * w.y / h.y);
-      const place = new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(k, k, k));
-      const moved = have.clone().applyMatrix4(place), a = want.getCenter(new THREE.Vector3()), b = moved.getCenter(new THREE.Vector3());
-      place.premultiply(new THREE.Matrix4().makeTranslation(a.x - b.x, want.min.y - moved.min.y, a.z - b.z));
-      for (const [g] of [...mine, ...lid]) g.applyMatrix4(place);
-      if (lid.length) mine.lid = { parts: lid, hinge: new THREE.Vector3(...HINGES[kind].at).applyMatrix4(place), axis: new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn), open: HINGES[kind].open };
-      fitted.set(kind, mine);
-    }
-    return fitted.get(kind);
-  }
 
   // Painted surfaces, each made the first time a map uses it.
   const painted = new Map();
@@ -157,26 +104,8 @@ export async function loadArt(THREE, lit, fogged) {
     });
   }
 
-  // figures stay readable in the dark
-  const lifted = (m) => share(lit(new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, color: m.color.clone().multiplyScalar(1.4), alphaTest: m.alphaTest, side: m.side, roughness: 0.8, emissive: m.map ? m.color.clone().multiplyScalar(0.45) : 0, emissiveMap: m.map })));
-  const ghosts = new Map();
-  const make = folkMaker(THREE, folk.scene, lifted);
-  const ghost = (m) => {
-    if (!ghosts.has(m)) { const c = share(m.clone()); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.transparent = true; c.opacity = 0.45; ghosts.set(m, c); }
-    return ghosts.get(m);
-  };
-  // A townsfolk figure someone picked for a token. recipe: the part of a creator link after "#".
-  // shortcut: folk_parts shapes are cached for the page, a few MB at most with this many choices
-  function figure(recipe, faint) {
-    const body = make(Object.fromEntries(new URLSearchParams(recipe)));
-    body.scale.multiplyScalar(1.1 / 1.8); body.position.y *= 1.1 / 1.8; // 1.8 m stands 1.1 squares tall
-    const group = new THREE.Group(); group.add(body); // the table turns the group; the body keeps its own height
-    group.traverse((o) => { if (!o.isMesh) return; share(o.geometry); if (faint) o.material = ghost(o.material); o.castShadow = !faint; o.receiveShadow = true; });
-    return { group, height: new THREE.Box3().setFromObject(group).max.y };
-  }
-
   return {
-    prop, floors, figure, wall, skin, roof, tile,
+    floors, wall, skin, roof, tile,
     get leaf() { return [[leafGeo, paint("door")]]; },
     get frame() { return [[frameGeo, paint("frame")]]; },
   };
