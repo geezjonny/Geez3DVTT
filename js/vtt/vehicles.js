@@ -57,7 +57,6 @@ export function shift(o, dx, dy) {
   for (const k of ["y", "y1", "y2", "sy"]) if (typeof o[k] === "number") out[k] = o[k] + dy;
   if (o.seg) out.seg = o.seg.map((v, i) => v + (i % 2 ? dy : dx));
   if (o.to && typeof o.to === "object" && typeof o.to.x === "number") out.to = { x: o.to.x + dx, y: o.to.y + dy };   // where a rolling stone goes
-  if (o.patrol) out.patrol = o.patrol.map(([x, y]) => [x + dx, y + dy]);
   return out;
 }
 
@@ -114,7 +113,6 @@ export function turnVehicle(state, id, deg, solid = () => true) {
   const at = (path, o) => {
     const set = (k, v) => { if (typeof v === "number" && round(v) !== o[k]) changes[`${path}/${k}`] = round(v); };
     for (const [kx, ky] of [["x", "y"], ["x1", "y1"], ["x2", "y2"], ["sx", "sy"]]) if (typeof o[kx] === "number" && typeof o[ky] === "number") { const p = spin({ x: o[kx], y: o[ky] }, c, by); set(kx, p.x); set(ky, p.y); }
-    if (o.patrol) changes[`${path}/patrol`] = o.patrol.map(([x, y]) => { const p = spin({ x, y }, c, by); return [round(p.x), round(p.y)]; });
     if (o.seg) changes[`${path}/seg`] = o.seg.map((v, i, s) => round(spin({ x: s[i - (i % 2)], y: s[i - (i % 2) + 1] }, c, by)[i % 2 ? "y" : "x"]));
   };
   for (const k of ids) changes[`map/vehicles/${k}/rot`] = ((deg % 360) + 360) % 360 || null;

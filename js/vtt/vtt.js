@@ -60,8 +60,6 @@ import { renderPanel, openLogic } from "./panel.js";
 import { initAttack, attackOptions, beginAttack, sheetOf } from "./attack.js";
 import { initJoin } from "./join.js";
 import { initLoot } from "./loot.js";
-import { initStealth } from "./stealth.js";
-import { FACE } from "./stealth-rules.js";
 import { initTable } from "./table.js";
 import { EFFECT_PRESETS, effectsOf, effectRemaining, makeEffect, damageAdjustment, editHp } from "./effects.js";
 import { initExplored } from "./explored-vtt.js";
@@ -224,7 +222,6 @@ function dropVehicle() {
 let propDrag = null;   // on the top-down layer; the tilted view drags props in its own handler below
 map.addEventListener("pointerdown", (e) => {
   if (S.pick?.zone === "link") { if (e.button === 0) connectTo(e, e.target.closest(".obj, .prop, .wall")?.dataset.id || wallAt(mapPoint(e))); return; }
-  if (S.pick?.zone === "patrol") { if (e.button === 0) patrolPoint(mapPoint(e)); return; }
   if (S.pick?.zone === "attach") { const hit = e.target.closest(".token, .prop"); if (e.button === 0) attachTo(hit && `${hit.classList.contains("token") ? "tokens" : "map/props"}/${hit.dataset.id}`, mapPoint(e)); return; }
   if (e.button !== 0 || (!S.isGM && S.paused)) return;   // only the left button draws, drags or uses; right-click is the menu
   const { objects, tokens } = S;
@@ -287,7 +284,7 @@ const release = (e) => {
 let tokMenu = null;
 const closeTokMenu = () => { tokMenu?.remove(); tokMenu = null; };
 document.addEventListener("pointerdown", (e) => { if (tokMenu && !tokMenu.contains(e.target)) closeTokMenu(); }, true);   // capture: map panning stops the event before it bubbles
-document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; closeTokMenu(); if (["link", "attach"].includes(S.pick?.zone)) { S.pick = null; map.classList.remove("picking"); } endPatrol(); });
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; closeTokMenu(); if (["link", "attach"].includes(S.pick?.zone)) { S.pick = null; map.classList.remove("picking"); } });
 const SHEET_URL = "sheets/companion.html";   // sheet.html?char=<pc id> also works
 let pcs = null;   // player characters from the main app (read only): [{ id, name }]
 function loadPcs() {   // the pending read is shared; a failed or empty read is not kept, so the next call reads again
@@ -374,21 +371,6 @@ async function buildTokenMenu(menu, id, done, alive) {
   if (S.isGM) {   // hold a torch: lights the area around the token and clears fog as it moves
     const lb = document.createElement("button"); lb.textContent = t.torch ? "Light: put out torch" : "Light: hold torch";
     lb.addEventListener("click", () => { done(); put(`tokens/${id}/torch`, t.torch ? null : true); }); menu.append(lb);
-  }
-  if (S.isGM && isPcToken(t)) {   // guards neither see nor hear a neutral character
-    const nb = document.createElement("button"); nb.textContent = t.neutral ? "Guards: stop ignoring" : "Neutral to guards";
-    nb.addEventListener("click", () => { done(); patch({ [`tokens/${id}/neutral`]: t.neutral ? null : true, ...(!t.neutral && t.spotted ? { [`tokens/${id}/spotted`]: null, [`tokens/${id}/frozen`]: null } : {}) }); }); menu.append(nb);
-  }
-  if (S.isGM && !t.pc) {   // the guard tag: used while stealth mode is on
-    const act = (text, changes) => { const b = document.createElement("button"); b.textContent = text; b.addEventListener("click", () => { done(); patch(Object.fromEntries(Object.entries(changes).map(([k, v]) => [`tokens/${id}/${k}`, v]))); }); menu.append(b); };
-    act(t.guard ? "Remove guard tag" : "Tag as guard", t.guard ? { guard: null, mood: null, ...(t.spotted ? { spotted: null, frozen: null } : {}) } : { guard: true });
-    const pr = document.createElement("button"); pr.textContent = "Draw patrol route"; pr.addEventListener("click", () => { done(); startPatrol(id); }); menu.append(pr);
-    if (t.guard) {
-      const route = Object.values(t.patrol || {});
-      for (const [text, turn] of [["Turn guard left", -45], ["Turn guard right", 45]]) act(text, { face: ((t.face ?? FACE) + turn + 360) % 360 });
-      if (route.length) act("Clear patrol", { patrol: null });
-      act(t.sweep ? "Stop sweeping" : "Sweep side to side", { sweep: t.sweep ? null : true });
-    }
   }
   if (S.isGM) {   // how big the token is on the table
     const row = document.createElement("label"); row.append("Size "); const pick = document.createElement("select");
@@ -484,7 +466,6 @@ async function abilityButtons(box, pcId, story) {
   try { show(await readAt(path)); } catch (err) { console.warn("Could not read abilities", err); }
 }
 map.addEventListener("contextmenu", (e) => {
-  if (S.pick?.zone === "patrol") { e.preventDefault(); return endPatrol(); }
   const tokEl = e.target.closest(".token");
   if (tokEl) { e.preventDefault(); return showTokenMenu(e, tokEl.dataset.id); }
   closeTokMenu();
@@ -522,24 +503,6 @@ function groundMenu(e, p) {
   const fl = floorAt(p);
   if (fl) { e.preventDefault(); showActionMenu(e, "Floor", [["Replace all like this...", () => openReplace({ category: "floor", from: S.map.floors[fl]?.mat || "" })], ["Delete", () => put(`map/floors/${fl}`, null)]], settingsFor("floor", fl).fields); }
 }
-// ---- guard patrol: click the spots a guard walks between; right-click, Enter or Esc finishes ----
-function startPatrol(id) {
-  const t = S.tokens[id]; if (!t) return;
-  setTool(null); S.pick = { zone: "patrol", id, route: [[t.x, t.y]] }; map.classList.add("picking");   // the route starts where the guard stands
-  patch({ [`tokens/${id}/guard`]: true, [`tokens/${id}/patrol`]: S.pick.route });
-  toast(`Click each spot ${t.label || "the guard"} walks to. Right-click when done.`);
-}
-function patrolPoint(p) {
-  if (!p || !S.tokens[S.pick.id]) return;
-  const c = cellOf(p); S.pick.route = [...S.pick.route, [c.x, c.y]];
-  put(`tokens/${S.pick.id}/patrol`, S.pick.route); toast(`Spot ${S.pick.route.length - 1} added. Right-click when done.`);
-}
-function endPatrol() {
-  if (S.pick?.zone !== "patrol") return;
-  const spots = S.pick.route.length - 1; S.pick = null; map.classList.remove("picking");
-  toast(!spots ? "No patrol spots added: the guard stays put." : S.stealth ? "Patrol set." : "Patrol set. Turn Stealth on and the guard walks it.");
-}
-document.addEventListener("keydown", (e) => { if (e.key === "Enter") endPatrol(); });
 // Token animations and attack effects everyone sees: acts/<token id> = the latest one.
 const sendAct = (id, what) => rawPut(`acts/${id}`, { ...what, n: Date.now() + Math.random() }).catch((err) => console.warn("animation not shared", err));   // not part of undo
 {
@@ -807,7 +770,6 @@ function useObject(id) {
   document.addEventListener("pointerup", (e) => {
     const d = down; down = null;
     if (!d || !S.v3d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5 || S.v3d.controlsBlocked()) return;
-    if (S.pick?.zone === "patrol") { if (d.button === 0) patrolPoint(S.v3d.groundAt(e.clientX, e.clientY)); else if (d.button === 2) endPatrol(); return; }
     if (d.button === 0 && S.pick?.zone === "attach") { const hit = S.v3d.pickAt(e.clientX, e.clientY); return attachTo(hit?.type === "token" ? `tokens/${hit.id}` : hit?.type === "prop" ? `map/props/${hit.id}` : null, S.v3d.groundAt(e.clientX, e.clientY)); }
     if (d.button === 0 && S.pick?.zone === "link") return connectTo(e, S.v3d.peekAt(e.clientX, e.clientY)?.id);   // objects, props and walls
     if (d.button === 0 && (S.tool || S.placing)) return;   // building: that click drew something
@@ -836,7 +798,6 @@ function useObject(id) {
 
 if (S.isGM) initLoot({ loadPcs });
 initSelect();
-initStealth({ myToken: () => (S.isGM ? null : myTokenId()), toast });
 
 // Who this player is: kept in the browser, so walking, floors and roll call follow that character.
 const setMe = (v) => { me = v; try { localStorage.setItem("vtt-me", JSON.stringify(v)); } catch { /* fine */ } const l = document.querySelector("#bar-me .lbl"); if (l) l.textContent = v ? v.name.slice(0, 8) : "Me"; dispatchEvent(new Event("vtt-me-changed")); };

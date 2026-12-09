@@ -2,6 +2,12 @@
 
 ## 2026-12-08
 
+- **Guard patrol routes and stealth mode removed.** Deleted `stealth.js`, `stealth-rules.js` and their test; gone from the token menu
+  (Draw/Clear patrol, Tag as guard, Neutral to guards, turn and sweep), the guard view cones, the Stealth button and badge, and the
+  sneak pace in `walk.js`. Kept: the Stealth skill roll, Chain Mail's Stealth disadvantage, Disable movement, and generic Turn.
+  Old `guard`, `sneak`, `neutral`, `spotted`, `mood` and `patrol` fields stay on saved tokens, unread. 186 tests pass; not tried in a browser.
+- `destroy-test.html` (tree felling and blasting) was deleted in the clean-up above; it is in git history at `d7312ef` if the Fell/Blast
+  action is ever built. Dungeon generator is wired and tested but not looked at on the table.
 - **No more model files.** Removed the five `.glb` files, their Blender scripts, the townsfolk creator (`folk.html`, `folk.js`,
   `folkfigure.js`) and `?classic`. `js/vtt/glbart.js` (name kept) now only paints walls, floors, doors, window frames and roofs
   in code; props are the code-built shapes. The code-built chest has no separate lid, so it opens without moving.

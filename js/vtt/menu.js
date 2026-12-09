@@ -1,5 +1,5 @@
 // Keeps right-click menus short: everyday buttons sit two to a row, the rest fold into "More" and "Settings".
-const EXTRA = /^(Replace all|(Add|Remove) (glow|fire|fairy)|(Enable|Disable) movement|Light: |Neutral to|Guards:|Tag as guard|Remove guard|Draw patrol|Turn guard|Clear patrol|Stop sweeping|Sweep |Picture|Export|Turn (right|left)|(Add|Remove) hull|Disconnect|3D mini|Snapshot)/;
+const EXTRA = /^(Replace all|(Add|Remove) (glow|fire|fairy)|(Enable|Disable) movement|Light: |Picture|Export|Turn (right|left)|(Add|Remove) hull|Disconnect|3D mini|Snapshot)/;
 export const isExtra = (label) => EXTRA.test(label);
 
 const fold = (menu, key, title) => {

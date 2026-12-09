@@ -18,7 +18,7 @@ test("a vehicle lands where it is put, with everything on it tagged", () => {
 const table = {
   map: { vehicles: { v1: { x: 0, y: 0, w: 160, h: 80, lv: 0 } }, walls: { own: { x1: 0, y1: 0, x2: 40, y2: 0, vehicle: "v1" }, dock: { x1: 0, y1: 40, x2: 40, y2: 40 } }, props: { crate: { x: 60, y: 20 } } },
   objects: { door: { kind: "door", x: 40, y: 20, sx: 40, sy: 20, seg: [20, 20, 60, 20], vehicle: "v1" }, other: { kind: "light", x: 600, y: 20 } },
-  tokens: { sailor: { x: 100, y: 60, patrol: [[100, 60]] }, swimmer: { x: 20, y: 60 }, below: { x: 100, y: 60, lv: -1 }, far: { x: 300, y: 60 } },
+  tokens: { sailor: { x: 100, y: 60 }, swimmer: { x: 20, y: 60 }, below: { x: 100, y: 60, lv: -1 }, far: { x: 300, y: 60 } },
 };
 const sea = (a, p) => p.x !== 20 || p.y !== 60;   // the picture is see-through where the swimmer is
 
@@ -29,7 +29,7 @@ test("dragging moves the vehicle and what stands on it, nothing else", () => {
     "map/walls/own/x1": 40, "map/walls/own/x2": 80, "map/walls/own/y1": 80, "map/walls/own/y2": 80,
     "objects/door/x": 80, "objects/door/y": 100, "objects/door/sx": 80, "objects/door/sy": 100, "objects/door/seg": [60, 100, 100, 100],
     "map/props/crate/x": 100, "map/props/crate/y": 100,
-    "tokens/sailor/x": 140, "tokens/sailor/y": 140, "tokens/sailor/patrol": [[140, 140]],
+    "tokens/sailor/x": 140, "tokens/sailor/y": 140,
   });
   assert.deepEqual(moveVehicle(table, size, "v1", 0, 0), {});
 });
