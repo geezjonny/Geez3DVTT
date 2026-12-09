@@ -131,8 +131,12 @@ const emberMaterial = (colour = "1.0, 0.25 + 0.45 * vLife, 0.05", spread = "0.18
 
 // The painted look: walls, floors, doors and roofs drawn in code.
 const glb = (await import("./glbart.js")).loadArt(THREE, lit);
-// gm-brick.html: floors, walls and doors built from bricks instead.
-const brick = document.documentElement.dataset.look === "brick" ? (await import("./brickart.js")).brickArt(THREE, { lit, glb }) : null;
+// The brick look: floors, walls, doors and figures built from bricks instead. The GM picks it for the whole table; the
+// browser remembers it so the next load starts right, and ?look=brick or ?look=classic overrides it. The brick code
+// only loads when it is on.
+const chosenLook = new URLSearchParams(location.search).get("look") || stored("look", "classic");
+document.documentElement.dataset.look = chosenLook;
+const brick = chosenLook === "brick" ? (await import("./brickart.js")).brickArt(THREE, { lit, glb }) : null;
 const brickCreature = brick && (await import("./brickmini.js")).brickCreature;
 const bakeFigure = brick && (await import("./bake.js")).bake; // one draw call per brick figure
 const bake = (group, ghost) => bakeFigure(group, ghost, ...(Q.blocks ? [0.03, 0.09] : [0.07, 0.12])); // rougher on the low setting
@@ -186,10 +190,32 @@ function init() {
   host = document.createElement("div"); host.id = "view3d"; host.hidden = true; document.body.append(host);
   const vignette = document.createElement("div"); vignette.className = "v3-vignette"; host.append(vignette);
   const opts = document.createElement("div"); opts.className = "v3-opts";
-  opts.innerHTML = `<label>Quality <select><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>${S.isGM ? '<label>Walls <input type="range" min="0.25" max="2.4" step="0.05"></label>' : ""}`;
+  opts.innerHTML = `<label>Quality <select><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>${S.isGM ? '<label>Look <select data-pick="look"><option value="classic">Classic</option><option value="brick">Bricks</option></select></label><label>Walls <input type="range" min="0.25" max="2.4" step="0.05"></label>' : ""}`;
   document.body.append(opts); // above the top-down input layer
   opts.addEventListener("pointerdown", (e) => e.stopPropagation());
   const q = opts.querySelector("select"), h = opts.querySelector("input"); q.value = choice;
+  const looks = opts.querySelector('[data-pick="look"]');
+  let saving = false;
+  const follow = (want) => { // everything is built differently, so the page starts over
+    keep("look", want);
+    if (stored("look", "") !== want) return; // a browser that won't remember it would reload for ever
+    const url = new URL(location.href); url.searchParams.delete("look");
+    history.replaceState(null, "", url); location.reload();
+  };
+  if (looks) {
+    looks.value = brick ? "brick" : "classic";
+    looks.addEventListener("change", async () => {
+      saving = true; // reload only once the table has it
+      await put("look", looks.value);
+      follow(looks.value);
+    });
+  }
+  watch("look", (v) => {
+    if (saving || new URLSearchParams(location.search).has("look")) return;
+    if (v == null && S.isGM) return put("look", brick ? "brick" : "classic"); // first time: share what this GM sees
+    const want = v === "brick" ? "brick" : "classic";
+    if (want !== (brick ? "brick" : "classic")) follow(want);
+  });
   q.addEventListener("change", () => { choice = q.value; keep("quality", choice); setLevel(choice === "auto" ? guessQuality() : choice); q.blur(); });
   h?.addEventListener("change", () => { put("wallHeight", Number(h.value)); h.blur(); });
   watch("wallHeight", (v) => { // one height for the whole table, set by the GM

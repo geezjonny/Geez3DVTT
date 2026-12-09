@@ -2,6 +2,9 @@
 
 ## 2026-12-09
 
+- **Bricks are now a mode, not a separate page:** GM's **Look** menu (next to Quality) picks Classic or Bricks, and
+  player pages follow. `?look=classic` or `?look=brick` overrides it in one browser. `gm-brick.html` just forwards.
+  Brick code only loads in brick mode.
 - **Brick table optimised** (20 figures, High): 1,222 → 91 draw calls, 611k → 59k triangles, CPU 7.3 → 2.2 ms a frame
   (`gm.html`: 94, 50k, 1.3 ms). Floor studs are painted in the shader; each figure is one skinned mesh with a lighter
   copy for far away (`js/vtt/bake.js`). Not timed: page load.
