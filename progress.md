@@ -2,6 +2,8 @@
 
 ## 2026-12-09
 
+- Later: **Face style > Feminine** (all six expressions); the full beard is now a moulded 3D piece; flame hair no longer
+  animates; the Cap hat is gone; **Roll a hero** now also rolls eyewear, scars, tattoos and facial hair.
 - **New `blockfolk2.html`: a brick-minifig character creator**, with `blockfolk.html`'s controls (race, class, undo, party,
   code/JSON/glb/PNG export). Needs `minifig_front_v10.stl` and the four `hair_*.stl` files; serve the folder over http.
 - Dark fantasy faces and palettes; face decals for facial hair, eyewear, scars and tattoos; chest armour decals; elf ears,
