@@ -2,6 +2,12 @@
 
 ## 2026-12-08
 
+- **Friday check.** 186 tests pass. In a browser on a throwaway table (`?root=claude-fridaycheck`): player and GM pages load with no
+  console errors; the GM token menu has no stealth, patrol or guard entries; `dragon-test.html` renders the dragon and its mind blast.
+  Not checked: walking a token, old tokens with `guard`/`patrol` fields, the blast flash and shake, a weak PC.
+- Dropped the `mount.html` ship builder (`mount.js` and its test); ships will be done another way. Blockcreature is shelved: it stays as
+  is, and `art/monster_heads.bbmodel` (one dragon head) is still its source. Committed `dragon-test.html`, the `battlemap/` edits
+  (`palace_grounds_00` deleted) and the usage comments in `tools/blockbench-parts.cjs`.
 - **Guard patrol routes and stealth mode removed.** Deleted `stealth.js`, `stealth-rules.js` and their test; gone from the token menu
   (Draw/Clear patrol, Tag as guard, Neutral to guards, turn and sweep), the guard view cones, the Stealth button and badge, and the
   sneak pace in `walk.js`. Kept: the Stealth skill roll, Chain Mail's Stealth disadvantage, Disable movement, and generic Turn.

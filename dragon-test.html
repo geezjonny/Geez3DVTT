@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Illithid dragon test</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+html,body{margin:0;height:100%;background:#15121c;overflow:hidden;font:14px system-ui,sans-serif;color:#eee}
+canvas{display:block}
+#bar{position:fixed;top:10px;left:10px;display:flex;gap:.5rem;align-items:center;background:#000a;padding:.4rem .7rem;border-radius:10px}
+button{font:inherit;padding:.25rem .7rem;border-radius:6px;border:1px solid #666;background:#2a2433;color:#fff;cursor:pointer}
+#stats{position:fixed;bottom:10px;left:10px;color:#bbb;background:#0008;padding:.2rem .6rem;border-radius:8px}
+</style>
+</head>
+<body>
+<div id="bar"><button id="blast">Mind blast</button><button id="spin">Turntable: on</button></div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { makeDragon, mindBlast } from "./js/vtt/dragon.js";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x15121c);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(28, 18, 36);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 6, 0); controls.autoRotate = true; controls.autoRotateSpeed = 1.2;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x333344, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(8, 16, 10); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(20, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2a2a35 }));
+scene.add(floor);
+scene.add(new THREE.GridHelper(40, 40, 0x444455, 0x2a2a35));
+
+// the same call the table makes: a group on its token base, hover(t) advances the flight or blast pose
+const dragon = makeDragon({});
+dragon.group.scale.setScalar(3); // a huge token is 3 squares
+scene.add(dragon.group);
+
+const $ = (id) => document.getElementById(id);
+let blastStep = null, blastStart = 0;
+$("blast").onclick = () => {
+  if (blastStep) return;
+  blastStart = performance.now(); dragon.pose("mind_blast", 0);
+  blastStep = mindBlast(scene, new THREE.Vector3(0, 0, 0), 3, matchMedia("(prefers-reduced-motion: reduce)").matches);
+};
+$("spin").onclick = () => { controls.autoRotate = !controls.autoRotate; $("spin").textContent = `Turntable: ${controls.autoRotate ? "on" : "off"}`; };
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const t = clock.getElapsedTime();
+  if (blastStep) {
+    dragon.pose("mind_blast", Math.min(1, (performance.now() - blastStart) / 1800));
+    if (!blastStep()) { blastStep = null; dragon.pose("flight", 0); }
+  }
+  dragon.hover(t);
+  controls.update();
+  renderer.render(scene, camera);
+});
+addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
-// node tools/blockbench-parts.cjs art/race_heads.bbmodel js/vtt/raceparts-data.js
-// node tools/blockbench-parts.cjs art/monster_heads.bbmodel js/vtt/monsterparts-data.js --monster
-// node tools/blockbench-parts.cjs art/sphinx.bbmodel js/vtt/sphinxparts-data.js --creature
+// node tools/blockbench-parts.cjs art/race_heads.bbmodel ../models/code/raceparts-data.js
+// node tools/blockbench-parts.cjs art/monster_heads.bbmodel ../models/code/monsterparts-data.js --monster
+// node tools/blockbench-parts.cjs art/sphinx.bbmodel ../models/code/sphinxparts-data.js --creature
 // --creature: one whole creature in game units, +z forward. Each part:<name> mesh's origin is its joint; ref: meshes are only for viewing.
 const fs = require("fs");
 const [, , src, out, mode] = process.argv;
