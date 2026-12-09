@@ -2,6 +2,7 @@
 
 ## 2026-12-09
 
+- **Monster stat blocks are GM only:** players no longer see **View stat block** in the token menu. Not tried in a browser.
 - **Area markers:** the new **Area** button beside Ping drags out a circle, cone, line or square that everyone sees for
   8 seconds (`js/vtt/measure.js`, sent on the ping channel). Checked in 3D on a test table; not in top-down or on a
   second player's screen.
