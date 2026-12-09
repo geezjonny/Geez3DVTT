@@ -16,7 +16,7 @@ import { getRefImage } from "./refimage.js";
 import { doorSeg } from "./reach.js";
 import { doorKind } from "./door-segment.js";
 import { makeMini } from "./blockfolk.js";
-import { makeDragon } from "./dragon.js";
+import { makeDragon, mindBlast } from "./dragon.js";
 import { cleanHero } from "./blockfolk-data.js";
 import { SAYS, restOf, RESTS } from "./acts.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
@@ -1305,6 +1305,11 @@ export function playAct(id, { act, fx, say } = {}) {
   if (Object.hasOwn(ACTS, act)) motion.set(id, { ...motion.get(id), act, since: performance.now() });
   const flashes = fx === "slash" || fx === "magic";
   if (act === "cry") tears(id);
+  if (act === "mind_blast") setTimeout(() => { // goes off as the tentacles flare
+    const e = tokens.get(id); if (!e) return;
+    const burst = mindBlast(fxRoot, e.group.position, e.group.scale.x, calm.matches), step = () => { if (!burst()) anims.delete(step); dirty = true; };
+    anims.add(step); quakeUntil = performance.now() + QUAKE_MS * 3; dirty = true; // a longer, harder shake than a hit
+  }, 700);
   if (act === "fart") setTimeout(() => stink(id), 400);
   if (flashes || act === "attack") setTimeout(() => { // lands with the swing
     const e = tokens.get(id); if (!e) return;

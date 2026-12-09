@@ -2,6 +2,8 @@
 
 ## 2026-12-08
 
+- Illithid dragon is 4.5 times bigger (27 squares across at Huge). Mind blast now has a purple screen flash, shock rings
+  and domes, and a harder shake (no flash or shake with reduced motion). Size seen on the real table; blast only in a demo.
 - Thralls: Blockfolk has **Alternate: Normal / Thrall**. In the GM's Tokens window, a number in **Thralls** drops that many
   random ones (visible to players, HP blank = 9, one Ctrl+Z removes them). Walls are not checked.
 - Illithid dragon (for Zersayth): token menu **3D mini > Illithid dragon** (sets size 3), and **Mind blast** for the GM
