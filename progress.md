@@ -2,6 +2,11 @@
 
 ## 2026-12-09
 
+- **Brick table optimised** (20 figures, High): 1,222 → 91 draw calls, 611k → 59k triangles, CPU 7.3 → 2.2 ms a frame
+  (`gm.html`: 94, 50k, 1.3 ms). Floor studs are painted in the shader; each figure is one skinned mesh with a lighter
+  copy for far away (`js/vtt/bake.js`). Not timed: page load.
+- **Token > More > 3D mini… > Edit in monster creator**, then **Send to table**.
+- **Zersayth** (the Illithid dragon) is brick-built on `gm-brick.html`, as big as the old model. Its wings don't flap.
 - **Brick monster creator: `blockcreature.html?brick`** (linked from the normal creator and the brick table). Same
   monster codes. Brick monsters now show heads, bulk, aura and whole-body poses.
 - Dragons (beast body, dragon head, legs or paws) have their own winged build after Lego's Medieval Dragon, with slanted
