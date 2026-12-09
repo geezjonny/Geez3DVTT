@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-12-09
+
+- **New `blockfolk2.html`: a brick-minifig character creator**, with `blockfolk.html`'s controls (race, class, undo, party,
+  code/JSON/glb/PNG export). Needs `minifig_front_v10.stl` and the four `hair_*.stl` files; serve the folder over http.
+- Dark fantasy faces and palettes; face decals for facial hair, eyewear, scars and tattoos; chest armour decals; elf ears,
+  horns, wings, tails; a code-built dragonborn head; flame hair; bark arm; sleeve colour separate from the shirt.
+- Races change leg length and body width, never the head's shape. Held items follow the hand in every pose. Helmet hides hair.
+- Checked by headless screenshots and clicks. Not checked: JSON file import, glb export, fit tools, helmet fit sliders,
+  hats on the dragon head, the bark arm while posing.
+- Left: nothing wired into the table yet (`blockfolk.html` still makes the token minis). Hair credit: LEGO Hair Collection
+  by mpallison64 (CC BY); source and licence of the long and bob hair and the body STL still to be confirmed.
+- Not committed: the folkkit files, `blockfolk2-old.html` (the earlier blockfolk2, which needs them), test pages, downloads.
+
 ## 2026-12-08
 
 - Deleted the two minigames: `minigame.html`, `minigame2.html`, `js/minigame*.js` and `minigame.css`, plus their Firebase data
