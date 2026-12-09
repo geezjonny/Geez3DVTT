@@ -1,5 +1,6 @@
 // GM map-building tools: the Build toolbar, its swatch windows, and drag/click handling for each tool.
 import { shellLevels } from "./shell.js";
+import { ROOF_STYLES } from "./roofs.js";
 import { readAt } from "../store.js";
 import { put, patch } from "./undo.js";
 import { SOURCES, KINDS, newObject } from "../puzzle/index.js";
@@ -24,7 +25,7 @@ import { put as rawPut } from "../store.js";
 const HINT = {
   token: "Click a cell to drop a token.", wall: "Drag to draw a wall (snaps to the grid).", floor: "Drag to paint a floor area.",
   fog: "Drag to fog a room (snaps to cells). Right-click fog to reveal it to players.", roof: "Drag to cover an area with a roof. Right-click a roof to lift it.", prop: "Click a cell to place it. Drag props to move them.",
-  shell: "Drag over a building to wrap it in a shell. Right-click it to change its look.",
+  shell: "Drag over a building to put a roof on it. Right-click it to pick the roof.",
   label: "Click a cell to place a map label.", "obj:door": "Click or drag from one point to another to place doors.", room: "Drag to build a room.",
 };
 export const WALL_MATS = ["stone", "ashlar", "marble", "brick", "fieldstone", "plaster", "timber", "wood", "palisade", "cave", "hedge", "earth", "cobble", "iron"];
@@ -207,7 +208,7 @@ function optionsHTML(k) {
   else h += ["default", ...(c.mats || [])].map((m) => `<option value="${m}">${m}</option>`).join("");
   return h;
 }
-const winHTML = (k) => { const c = KP[k]; return k === "shell" ? `<label>Style <select data-shell-style>${["tavern", "keep", "hut"].map(v => `<option value="${v}"${v === shell.style ? " selected" : ""}>${v}</option>`).join("")}</select></label><label><input type="checkbox" data-shell-open${shell.open ? " checked" : ""}> Open top</label>` : k === "room" ? roomHTML() : k === "clear" ? clearHTML() : k === "anim" ? animHTML() : k === "elevation" ? `<label class="elev-value">Height <input data-elev type="number" step="5" value="${curElev}"></label><div class="bt-recent elev-presets">${SEED.elevation.map((v) => chipHTML(k, v)).join("")}</div>` : `<div class="bt-recent"></div>${c.props ? `<div class="bt-recent bt-fixed">${SOURCES.map((v) => chipHTML(k, v)).join("")}</div>` : ""}<select data-more aria-label="More ${c.label}">${optionsHTML(k)}</select>`
+const winHTML = (k) => { const c = KP[k]; return k === "shell" ? `<label>Style <select data-shell-style>${ROOF_STYLES.map(([v, name]) => `<option value="${v}"${v === shell.style ? " selected" : ""}>${name}</option>`).join("")}</select></label><label><input type="checkbox" data-shell-open${shell.open ? " checked" : ""}> Open top</label>` : k === "room" ? roomHTML() : k === "clear" ? clearHTML() : k === "anim" ? animHTML() : k === "elevation" ? `<label class="elev-value">Height <input data-elev type="number" step="5" value="${curElev}"></label><div class="bt-recent elev-presets">${SEED.elevation.map((v) => chipHTML(k, v)).join("")}</div>` : `<div class="bt-recent"></div>${c.props ? `<div class="bt-recent bt-fixed">${SOURCES.map((v) => chipHTML(k, v)).join("")}</div>` : ""}<select data-more aria-label="More ${c.label}">${optionsHTML(k)}</select>`
   + (c.door ? `<button type="button" class="swatch bt-win" data-win title="Windows never open; sight passes">Window</button>` : "")
   + (c.key === "floor" ? `<div class="fog-modes"><button type="button" data-floor-mode="paint">Paint</button><button type="button" data-floor-mode="cut" title="Drag to cut away the map picture, showing the floor below">Cut picture</button><button type="button" data-floor-mode="restore" title="Drag over a cut to put the picture back">Restore</button></div><label class="bt-walls"><input type="checkbox" data-walls ${wallsAround ? "checked" : ""}> Draw walls around it</label>` : "")
   + (k === "fog" ? `<div class="fog-modes"><button type="button" data-fog-mode="reveal">Reveal</button><button type="button" data-fog-mode="cover">Cover</button><button type="button" data-fog-mode="clear">Clear</button></div><div class="fog-actions"><button type="button" data-fog-all="reveal">Clear all</button><button type="button" data-fog-all="cover">Cover all</button></div>` : "")
@@ -622,7 +623,7 @@ export function wallAt(p) { return Object.entries(S.map.walls || {}).find(([, a]
 export function floorAt(p) { return Object.entries(S.map.floors || {}).find(([, a]) => onLevel(a) && inRect(p, a))?.[0]; }
 export function settingsFor(type, id) {
   const F = (label, path, value, o = {}) => ({ label, path, value, ...o });
-  if (type === "shell") { const a = S.map.shells[id]; return { title: "Shell", fields: [F("Style", `map/shells/${id}/style`, a.style, { opts: ["tavern", "keep", "hut"].map(v => [v, v]) }), F("Open top", `map/shells/${id}/open`, !!a.open, { type: "check" })] }; }
+  if (type === "shell") { const a = S.map.shells[id]; return { title: "Shell", fields: [F("Style", `map/shells/${id}/style`, a.style, { opts: ROOF_STYLES }), F("Open top", `map/shells/${id}/open`, !!a.open, { type: "check" })] }; }
   if (type === "wall") return { title: "Wall", fields: [F("Material", `map/walls/${id}/mat`, S.map.walls[id].mat || "", { opts: matOpts(WALL_MATS) })] };
   if (type === "floor") return { title: "Floor", fields: [F("Material", `map/floors/${id}/mat`, S.map.floors[id].mat || "", { opts: matOpts(FLOOR_MATS) }), F("Height", `map/floors/${id}/elev`, S.map.floors[id].elev || 0, { type: "number" })] };
   if (type === "label") { const a = S.map.labels[id]; return { title: "Label", fields: [F("Text", `map/labels/${id}/text`, a.text || "", { type: "text" }), F("Size", `map/labels/${id}/size`, a.size || 1, { type: "number", min: .25, max: 10 }), F("Colour", `map/labels/${id}/color`, a.color || "#3d2632", { type: "color" }), F("Rotation", `map/labels/${id}/rot`, a.rot || 0, { type: "number" })] }; }

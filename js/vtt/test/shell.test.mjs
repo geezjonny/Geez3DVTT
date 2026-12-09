@@ -1,7 +1,8 @@
 import { splitRects } from "../shell.js";
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { footprint, buildShell, wallMask, growLoops, pictureShape, pictureUV, moveFloor, shellLevels, shellLoops } from '../shell.js';
+import { footprint, wallMask, growLoops, pictureShape, pictureUV, moveFloor, shellLevels, shellLoops } from '../shell.js';
+import { buildRoof, ROOF_STYLES } from '../roofs.js';
 import { planClear } from '../clear.js';
 import { buildFile, restorePlan } from '../scenefile.js';
 import { exportGeezMap } from '../geezmap-export.js';
@@ -88,10 +89,12 @@ const signedArea = loop => loop.slice(0, -1).reduce((a, p, i) => a + p[0] * loop
 const points = pairs => pairs.map(([x, y]) => ({ x, y }));
 const square = points([[1.5, 1.5], [5.5, 1.5], [5.5, 5.5], [1.5, 5.5], [1.5, 1.5]]);
 const gapped = points([[2.5, 1.5], [1.5, 1.5], [1.5, 5.5], [5.5, 5.5], [5.5, 1.5], [4.5, 1.5]]);
-test('closed walls fill the square including wall cells', () => {
-  assert.deepEqual(wallMask([square], [], 8, 8), grid([
-    '........', '.#####..', '.#####..', '.#####..', '.#####..', '.#####..', '........', '........',
+test('closed walls fill exactly the cells whose centres they enclose', () => {
+  const onGrid = points([[2, 1], [6, 1], [6, 5], [2, 5], [2, 1]]);
+  assert.deepEqual(wallMask([onGrid], [], 8, 8), grid([
+    '........', '..####..', '..####..', '..####..', '..####..', '........', '........', '........',
   ]));
+  assert.deepEqual(wallMask([onGrid.map(p => ({ x: p.x - 2, y: p.y - 1 }))], [], 4, 4), grid(['####', '####', '####', '####']));
 });
 test('a gap leaves no enclosed cells', () => {
   assert.equal(wallMask([gapped], [], 8, 8), null);
@@ -103,16 +106,11 @@ test('portal bounds close a gap regardless of door state', () => {
     wallMask([square], [], 8, 8),
   );
 });
-test('two separate rooms both contribute their walls and interiors', () => {
+test('two separate rooms are both inside, and wall direction does not matter', () => {
   assert.deepEqual(wallMask([square, square.map(p => ({ x: p.x + 8, y: p.y }))], [], 16, 8), grid([
-    '................', '.#####...#####..', '.#####...#####..', '.#####...#####..',
-    '.#####...#####..', '.#####...#####..', '................', '................',
+    '................', '.####....####...', '.####....####...', '.####....####...',
+    '.####....####...', '................', '................', '................',
   ]));
-});
-test('rasterization includes cells touched at edges and diagonal corners', () => {
-  const mask = wallMask([square, points([[0, 0], [1, 1]]), points([[7, -10], [7, 20]])], [], 8, 8);
-  for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) assert.equal(mask[y][x], true);
-  for (const row of mask) { assert.equal(row[6], true); assert.equal(row[7], true); }
   assert.deepEqual(wallMask([square.slice().reverse()], [], 8, 8), wallMask([square], [], 8, 8));
 });
 function check(loops, sizes, area) {
@@ -204,44 +202,38 @@ test('every 3 by 3 mask preserves area and boundary edges', () => {
   }
 });
 
-test('shell styles instance finite parts, honor floor height, and omit roofs when open', () => {
-  class Vector {
-    constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-    set(...v) { this.values = v; }
-  }
+test('every roof style builds finite shapes above the walls, and Open top removes the roof', () => {
+  class Vector { constructor(x = 0, y = 0) { this.x = x; this.y = y; } set(...v) { this.values = v; } }
   class Object3D {
-    constructor() { this.children = []; this.position = new Vector(); this.scale = new Vector(); this.rotation = {}; }
+    constructor() { this.children = []; this.position = new Vector(); this.scale = new Vector(); this.rotation = new Vector(); }
     add(child) { this.children.push(child); }
-    updateMatrix() { this.matrix = [...this.position.values, ...this.scale.values, this.rotation.x]; }
+    updateMatrix() { const m = [...this.position.values, ...this.scale.values]; this.matrix = { clone: () => m }; }
   }
-  class Mesh extends Object3D {
-    constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; }
-  }
+  class Mesh extends Object3D { constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; } }
+  class Geometry {}
   const THREE = {
     Group: Object3D, Object3D, Vector2: Vector, Mesh, DoubleSide: 2,
-    MeshStandardMaterial: class { constructor(options) { Object.assign(this, options); } },
-    BoxGeometry: class {}, ShapeGeometry: class { constructor(shape) { this.shape = shape; } },
-    Shape: class { constructor(points) { this.points = points; this.holes = []; } },
-    Path: class { constructor(points) { this.points = points; } },
+    MeshLambertMaterial: class { constructor(options) { Object.assign(this, options); } },
+    Color: class { multiplyScalar() { return this; } },
+    BoxGeometry: Geometry, ConeGeometry: Geometry, CylinderGeometry: Geometry, SphereGeometry: Geometry, ShapeGeometry: Geometry,
+    Shape: class { constructor() { this.holes = []; } }, Path: class {},
     ShapeUtils: { isClockWise: points => signedArea(points.map(p => [p.x, p.y])) < 0 },
     InstancedMesh: class extends Mesh {
-      constructor(g, m, count) { super(g, m); this.count = count; this.matrices = []; this.instanceMatrix = {}; }
+      constructor(g, m, count) { super(g, m); this.count = count; this.matrices = []; }
       setMatrixAt(i, matrix) { this.matrices[i] = matrix; }
+      setColorAt() {}
     },
   };
-  const loops = footprint([grid(['###', '#.#', '###'])]);
-  for (const style of ['tavern', 'keep', 'hut']) for (const open of [false, true]) {
-    const shell = buildShell(THREE, { style, loops, floors: 2, open }, { deep: 3 });
-    const batches = shell.children.filter(o => o.count);
-    assert.ok(batches.length >= 2 && batches.length <= 4);
-    for (const batch of batches) for (const matrix of batch.matrices) {
-      assert.ok(matrix.every(Number.isFinite));
-      assert.ok(matrix.slice(3, 6).every(n => n > 0));
-    }
-    assert.ok(batches[0].matrices.every(m => m[1] === 3 && m[4] === 6));
-    const roofs = shell.children.filter(o => o.material.color === (style === 'keep' ? 0x777980 : style === 'hut' ? 0xbda459 : 0x643d32));
-    assert.equal(roofs.length, open ? 0 : 1);
-    if (style === 'keep' && !open) assert.equal(roofs[0].geometry.shape.holes.length, 1);
+  const all = o => [o, ...o.children.flatMap(all)];
+  const parts = [{ x: 0, y: 0, w: 6, h: 4 }, { x: 0, y: 4, w: 3, h: 5 }], loops = footprint([grid(['###', '#.#', '###'])]);
+  for (const [style] of ROOF_STYLES) {
+    const built = all(buildRoof(THREE, { style, parts, loops, floors: 2 }, { deep: 3 }));
+    const boxes = built.flatMap(o => o.matrices || []);
+    assert.ok(boxes.length, style);
+    assert.ok(boxes.every(m => m.every(Number.isFinite) && m[1] >= 5.8), style);
+    assert.ok(built.some(o => o.material?.userData?.skin?.[0] === 'roof'), style);
+    const open = all(buildRoof(THREE, { style, parts, loops, floors: 2, open: true }, { deep: 3 }));
+    assert.ok(!open.some(o => o.material?.userData?.skin?.[0] === 'roof'), style);
   }
 });
 

@@ -2,6 +2,12 @@
 
 ## 2026-12-09
 
+- **Shells are now roofs only** (`js/vtt/roofs.js`, replaces `tavern.js`), sitting on the map's own walls so real doors
+  show. Right-click for Tavern, Castle (old "keep"), Chapel, Palace or Hut. Upper-floor walls are solid under a roof.
+  Checked in Classic and Bricks on a test table; not on a real map or in first person. Left: imported walls with small
+  gaps may give odd roof shapes; in Bricks the chapel cross floats a little.
+- Deleted `dragon-test.html`, `gm-brick.html` (old bookmarks now 404), the `.stl` originals and their bake scripts (in
+  git history, commit 567cfb6), and the stashed 2D view work.
 - **Minifig and hair STLs baked into `js/vtt/minifig-data.js`** (`tools/bake-stl.cjs`): 770 KB instead of 3.3 MB, nothing
   fetched. The `.stl` files stay as originals. Only the default hero checked by eye, not every hair or the brick table.
 - Deleted the uncommitted hair downloads (Thingiverse 1427220, 5100301, 6496645), the folkkit and fighter experiments,
