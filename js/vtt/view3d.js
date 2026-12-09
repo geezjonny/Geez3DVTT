@@ -18,7 +18,7 @@ import { doorKind } from "./door-segment.js";
 import { makeMini } from "./blockfolk.js";
 import { makeDragon, mindBlast } from "./dragon.js";
 import { cleanHero } from "./blockfolk-data.js";
-import { SAYS, restOf, RESTS } from "./acts.js";
+import { SAYS, restOf, RESTS, conditionPose } from "./acts.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
 import { propParts, modelName } from "./propmodels.js";
 import { SOURCES, statesOf, startOf } from "../puzzle/objects.js";
@@ -1290,11 +1290,13 @@ function moveMini(id, e, t, now) {
   if (m.act && (walking || now - m.since >= ACTS[m.act])) m.act = null;
   const record = S.acts?.[id], rest = restOf(record, t);
   if (!rest && RESTS.includes(record?.act)) { delete S.acts[id]; if (S.isGM) put(`acts/${id}`, null); } // moved off: up for good
-  const name = walking ? "walk" : m.act || rest, turn = !walking && t.face != null ? Math.PI / 2 - t.face * Math.PI / 180 : m.heading || 0;
-  if ((!name || name === rest) && e.posed === name && e.mini.rotation.y === turn) return false; // still, or resting
-  e.mini.rotation.y = turn; e.posed = name; e.pose(name, walking ? now / 1000 : (now - (m.since || 0)) / 1000);
+  const c = conditionPose(conditionsOf(t)), acting = !c?.hold && (walking || m.act), held = !!c && !acting; // a condition's pose
+  const name = held ? c.pose : walking ? "walk" : m.act || rest, loops = held && !c.still && Q.flicker && !calm.matches, turn = !walking && t.face != null ? Math.PI / 2 - t.face * Math.PI / 180 : m.heading || 0;
+  if (!loops && (held || !name || name === rest) && e.posed === name && e.mini.rotation.y === turn) return false; // still, or resting
+  e.frozen = held && !name; // turned to stone, or paralyzed
+  e.mini.rotation.y = turn; e.posed = name; e.pose(name, held ? (loops ? now / 1000 : 0.8) : walking ? now / 1000 : (now - (m.since || 0)) / 1000);
   if (e.zzz) { e.group.remove(e.zzz); e.zzz.material.map.dispose(); e.zzz.material.dispose(); e.zzz = null; }
-  if (name === "sleep") { e.zzz = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTexture(128, 128, emoji("💤")), transparent: true, depthWrite: false, fog: false })); e.zzz.position.set(0.2, 0.7, 0); e.zzz.scale.setScalar(0.4); e.zzz.raycast = () => {}; e.group.add(e.zzz); }
+  if (name === "sleep" && !held) { e.zzz = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTexture(128, 128, emoji("💤")), transparent: true, depthWrite: false, fog: false })); e.zzz.position.set(0.2, 0.7, 0); e.zzz.scale.setScalar(0.4); e.zzz.raycast = () => {}; e.group.add(e.zzz); }
   return true;
 }
 // A one-off on a token this screen can see: an animation for its mini and/or a light effect where it stands.
@@ -1590,7 +1592,7 @@ function loop(now) {
     e.group.visible = !(fp?.id === id);
     if (e.mini && moveMini(id, e, t, now)) moving = true;
     if (e.aura && Q.flicker && !calm.matches) { e.aura.rotation.y = now / 900; e.aura.children.forEach((w, i) => { if (i > 2) w.scale.y = 0.8 + 0.35 * Math.sin(now / 170 + i * 2); }); hovering = true; }
-    if (e.hover) { const floats = Q.flicker && e.posed !== "sit" && e.posed !== "sleep"; e.hover(floats ? now / 1000 : 0); hovering ||= floats; }
+    if (e.hover) { const floats = Q.flicker && !e.frozen && e.posed !== "sit" && e.posed !== "sleep"; e.hover(floats ? now / 1000 : 0); hovering ||= floats; }
   }
   if (fp) { const t = S.tokens[fp.id]; if (!t) setFirstPerson(null); else { camera.position.lerp(new THREE.Vector3(t.x / U, 0.85, t.y / U), 0.35); camera.rotation.set(fp.pitch, fp.yaw, 0, "YXZ"); moving = true; } }
   const own = !S.isGM && !fp && tokens.get(walkingId)?.group.position;

@@ -19,3 +19,13 @@ export const RESTS = ["sit", "sleep"];
 export const SAYS = ["❤️", "❓", "❗", "😂", "💤"];
 // Is a token still resting? Its record holds the square it sat down on.
 export const restOf = (record, token) => (RESTS.includes(record?.act) && record.x === token.x && record.y === token.y ? record.act : null);
+
+// What a ticked condition makes a mini do, the one that wins first. The rest only show their ring.
+// hold: it beats walking and emotes. still: the pose does not move.
+const down = (pose) => ({ pose, hold: true, still: true }), loop = (pose) => ({ pose });
+const BY_CONDITION = {
+  petrified: down(null), paralyzed: down(null), unconscious: down("sleep"), prone: down("sleep"),
+  incapacitated: { pose: "sit", still: true }, stunned: loop("no"), frightened: loop("cry"), restrained: loop("flex"),
+  grappled: loop("flex"), blinded: { pose: "facepalm", still: true }, deafened: loop("shrug"), charmed: loop("yes"),
+};
+export const conditionPose = (conditions) => BY_CONDITION[Object.keys(BY_CONDITION).find((c) => conditions.includes(c))] || null;

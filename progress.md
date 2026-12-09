@@ -2,6 +2,9 @@
 
 ## 2026-12-08
 
+- Conditions pose the figure while ticked (`conditionPose` in `js/vtt/acts.js`): prone/unconscious lie, paralyzed/petrified
+  freeze, and incapacitated, stunned, frightened, restrained, grappled, blinded, deafened and charmed each have a pose.
+  195 tests pass; the poses were not watched one by one.
 - Illithid dragon is 4.5 times bigger (27 squares across at Huge). Mind blast now has a purple screen flash, shock rings
   and domes, and a harder shake (no flash or shake with reduced motion). Size seen on the real table; blast only in a demo.
 - Thralls: Blockfolk has **Alternate: Normal / Thrall**. In the GM's Tokens window, a number in **Thralls** drops that many
