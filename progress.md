@@ -2,6 +2,12 @@
 
 ## 2026-12-08
 
+- Deleted the two minigames: `minigame.html`, `minigame2.html`, `js/minigame*.js` and `minigame.css`, plus their Firebase data
+  (`geez3d/minigame` and `geez3d/minigame2`, about 5 KB). In git history if wanted. 184 tests pass.
+- **Slip, fixed:** while checking ships I opened the table with `?root=claude-...`. Only roots starting `geez3d` give a separate
+  table, so that was the real table, and two Black Pearl imports landed in it. Restoring the saved scene "Before new scene 12/1"
+  put it back (93 walls, no vehicles, atmosphere untouched). Tokens, HP and doors went back to that scene's state. Use `?root=geez3d-name` for tests.
+- Shell tool left as is (code-ready, tests pass, not seen on screen). Idea only: auto-roof on the top floor from connected walls.
 - **Friday check.** 186 tests pass. In a browser on a throwaway table (`?root=claude-fridaycheck`): player and GM pages load with no
   console errors; the GM token menu has no stealth, patrol or guard entries; `dragon-test.html` renders the dragon and its mind blast.
   Not checked: walking a token, old tokens with `guard`/`patrol` fields, the blast flash and shake, a weak PC.
