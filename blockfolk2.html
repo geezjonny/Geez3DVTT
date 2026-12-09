@@ -93,7 +93,8 @@ summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:
     <div class="sec">
       <h2>Skin</h2><div class="sws" id="c-skin"></div>
       <h2>Eyes</h2><div class="sws" id="c-eyeC"></div>
-      <h2>Face</h2><div class="chips" id="c-face"></div>
+      <h2>Face style</h2><div class="chips" id="c-faceStyle"></div>
+      <h2>Expression</h2><div class="chips" id="c-face"></div>
       <h2>Hair</h2><div class="chips" id="c-hair"></div>
       <h2>Hair colour</h2><div class="sws" id="c-hairC"></div>
       <h2>Facial hair</h2><div class="chips" id="c-beard"></div>
@@ -148,6 +149,7 @@ const OPTS = [
   { k:"armor", t:"Armour", sel:[["none","None"],["leather","Leather"],["chain","Chainmail"],["plate","Plate"],["tabard","Knight tabard"]] },
   { k:"legs",  t:"Legs", sw:pick("Leather","Shadow","Steel","Midnight","Forest","Crimson","Bone") },
   { k:"skin",  t:"Skin", sw:[["Fair","#e8bd9a"],["Tan","#c68e5f"],["Brown","#8d5a3b"],["Dark","#4f3225"],["Orc","#6b7f3a"],["Goblin","#8a9a3b"],["Tiefling","#a13a32"],["Drow","#5b5470"],["Deep gnome","#8b8f94"],["Dragonborn","#9c6b30"],["Undead","#a9b5a0"],["Classic","#ffd000"]] },
+  { k:"faceStyle", t:"Face style", sel:[["rugged","Rugged"],["fem","Feminine"]] },
   { k:"face",  t:"Expression", sel:[["happy","Stoic"],["smile","Fanged grin"],["surprised","Haunted"],["wink","Scarred"],["angry","Snarl"],["sleepy","Weary"]] },
   { k:"eyeC",  t:"Eye colour", sw:[["Amber","#f59e0b"],["Blood","#dc2626"],["Frost","#7dd3fc"],["Fel","#84cc16"],["Arcane","#a855f7"],["Hazel","#8a5a24"],["Pale","#cbd5e1"]] },
   { k:"hair",  t:"Hair", sel:[["none","Bald"],["long","Long"],["quiff","Quiff"],["hp","Bob"],["fire","Flame"],["bald","Bald cap"]] },
@@ -164,14 +166,14 @@ const OPTS = [
   { k:"horns", t:"Horns", sel:[["none","None"],["tiefling","Tiefling"],["ram","Ram"],["demon","Demon"]] },
   { k:"wings", t:"Wings", sel:[["none","None"],["bat","Bat"],["feather","Raven"]] },
   { k:"tail",  t:"Tail", sel:[["none","None"],["tiefling","Tiefling"],["dragon","Dragon"]] },
-  { k:"hat",   t:"Hat", sel:[["none","None"],["cap","Cap"],["wizard","Wizard hat"],["helmet","Helmet"]] },
+  { k:"hat",   t:"Hat", sel:[["none","None"],["wizard","Wizard hat"],["helmet","Helmet"]] },
   { k:"hatC",  t:"Hat colour", sw:pick("Midnight","Crimson","Forest","Royal","Leather","Shadow","Bone") },
   { k:"hand",  t:"Right hand", sel:[["none","Empty"],["mug","Coffee mug"],["sword","Sword"],["wand","Wand"]] },
   { k:"off",   t:"Left hand", sel:[["none","Empty"],["shield","Shield"]] },
   { k:"cape",  t:"Cape", sel:[["off","None"],["on","Cape"]] },
   { k:"pose",  t:"Pose", sel:[["idle","Idle"],["wave","Wave"],["cheer","Cheer"],["walk","Walk"]] },
 ];
-const DEF = { face:"happy", eyeC:"#f59e0b", torso:COLS.Crimson, legs:COLS.Leather, skin:"#e8bd9a", hair:"quiff", hairC:"#4a2c17", hat:"none", hatC:COLS.Midnight, hand:"wand", off:"shield", cape:"off", pose:"idle", ears:"none", horns:"none", wings:"none", tail:"none", armor:"none", headType:"minifig", beard:"none", eyewear:"none", scar:"none", tattoo:"none", sleeve:"shirt", armC:COLS.Bone, bark:"none" };
+const DEF = { face:"happy", eyeC:"#f59e0b", torso:COLS.Crimson, legs:COLS.Leather, skin:"#e8bd9a", hair:"quiff", hairC:"#4a2c17", hat:"none", hatC:COLS.Midnight, hand:"wand", off:"shield", cape:"off", pose:"idle", ears:"none", horns:"none", wings:"none", tail:"none", armor:"none", headType:"minifig", beard:"none", eyewear:"none", scar:"none", tattoo:"none", sleeve:"shirt", armC:COLS.Bone, bark:"none", faceStyle:"rugged" };
 // A race or class is a starting point: it sets these options, and every one can still be changed.
 const plain = { headType:"minifig", beard:"none", ears:"none", horns:"none", wings:"none", tail:"none", height:1, build:1, legLen:1 };
 const RACES = { // height = overall size, legLen = leg length, build = body width; the head is never stretched
@@ -184,11 +186,11 @@ const CLASSES = {
   Fighter:{ torso:COLS.Crimson, armor:"plate", hat:"none", hand:"sword", off:"shield", cape:"on" },
   Wizard:{ torso:COLS.Midnight, armor:"none", hat:"wizard", hatC:COLS.Midnight, hand:"wand", off:"none", cape:"off" },
   Rogue:{ torso:COLS.Shadow, armor:"leather", hat:"none", hand:"sword", off:"none", cape:"off" },
-  Ranger:{ torso:COLS.Forest, armor:"leather", hat:"cap", hatC:COLS.Forest, hand:"none", off:"none", cape:"on" },
+  Ranger:{ torso:COLS.Forest, armor:"leather", hat:"none", hand:"none", off:"none", cape:"on" },
   Cleric:{ torso:COLS.Bone, armor:"chain", hat:"none", hand:"none", off:"shield", cape:"off" },
   Paladin:{ torso:COLS.Midnight, armor:"tabard", hat:"helmet", hatC:COLS.Crimson, hand:"sword", off:"shield", cape:"on" },
   Barbarian:{ torso:COLS.Leather, armor:"leather", hat:"none", hand:"sword", off:"none", cape:"off" },
-  Bard:{ torso:COLS.Royal, armor:"none", hat:"cap", hatC:COLS.Royal, hand:"mug", off:"none", cape:"off" },
+  Bard:{ torso:COLS.Royal, armor:"none", hat:"none", hand:"mug", off:"none", cape:"off" },
   Warlock:{ torso:COLS.Shadow, armor:"none", hat:"none", hand:"wand", off:"none", cape:"on" },
 };
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -340,7 +342,7 @@ const decal = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .55, 48, 1, tr
   new THREE.MeshStandardMaterial({ map:faceTex, transparent:true, depthWrite:false, premultipliedAlpha:true, polygonOffset:true, polygonOffsetFactor:-2, roughness:.6 }));
 decal.position.y = .025; decal.scale.z = .955; head.add(decal); // y puts the eye line a little above the middle of the head
 const shade = (h, t) => "#" + [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16); return Math.round(t < 0 ? v * (1 + t) : v + (255 - v) * t).toString(16).padStart(2, "0"); }).join("");
-function drawFace(type, iris) { // grim and inked: hooded glowing eyes, heavy brows, hollow cheeks
+function drawFace(type, iris, fem) { // grim and inked: glowing slit eyes. fem: arched brows, lashes, full lips, softer shadows
   fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, FW, FH); fx.lineCap = fx.lineJoin = "round";
   const path = (f, fill) => { fx.fillStyle = fill; fx.beginPath(); f(); fx.closePath(); fx.fill(); };
   const line = (w, f, c = INK) => { fx.strokeStyle = c; fx.lineWidth = w; fx.beginPath(); f(); fx.stroke(); };
@@ -348,10 +350,11 @@ function drawFace(type, iris) { // grim and inked: hooded glowing eyes, heavy br
   const angry = type === "angry", wide = type === "surprised", weary = type === "sleepy";
   for (const s of [-1, 1]) { // s = which side; drawn mirrored, +x is toward the nose
     const x = CX + s * EX;
-    soft(x, EY + 5, 150, weary || wide ? 125 : 100, weary || wide ? .75 : .55); // sunken sockets
-    soft(CX + s * 270, MY - 40, 60, 130, .35); // hollow cheeks
+    soft(x, EY + 5, 150, weary || wide ? 125 : 100, (weary || wide ? .75 : .55) * (fem ? .45 : 1)); // sunken sockets
+    if (!fem) soft(CX + s * 270, MY - 40, 60, 130, .35); // hollow cheeks
     fx.save(); fx.translate(x, EY); fx.scale(-s, 1);
-    const h = wide ? 52 : weary ? 17 : angry ? 28 : 33, tilt = angry ? 22 : weary ? -6 : 8; // tilt drops the inner corner
+    const h = (wide ? 52 : weary ? 17 : angry ? 28 : 33) + (fem ? 9 : 0), tilt = angry ? 22 : weary ? -6 : fem ? 13 : 8; // tilt drops the inner corner
+    if (fem) path(() => { fx.moveTo(-108, -tilt - 30); fx.quadraticCurveTo(-5, -h - 62, 75, tilt - 8); fx.quadraticCurveTo(-5, -h + 5, -80, -tilt); }, "rgba(85,30,75,.45)"); // eyeshadow
     const eye = () => { fx.moveTo(-80, -tilt); fx.quadraticCurveTo(-5, -h - 20, 75, tilt); fx.quadraticCurveTo(5, h + 12, -80, -tilt); };
     path(eye, "#d8d0c0");
     fx.save(); fx.clip();
@@ -361,20 +364,30 @@ function drawFace(type, iris) { // grim and inked: hooded glowing eyes, heavy br
     path(() => fx.arc(-12, -11, 6, 0, 7), "#fff");
     fx.restore();
     line(15, () => { fx.moveTo(-92, -tilt - 4); fx.quadraticCurveTo(-5, -h - 24, 75, tilt); }); // heavy upper lid
+    if (fem) for (const [ax, ay, bx, by, w] of [[-84, -6, -122, -30, 13], [-66, -22, -92, -56, 9], [-38, -34, -52, -66, 8]]) line(w, () => { fx.moveTo(ax, ay - tilt); fx.quadraticCurveTo((ax + bx) / 2 - 6, (ay + by) / 2 - tilt + 6, bx, by - tilt); }); // winged liner and lashes
     line(6, () => { fx.moveTo(75, tilt); fx.quadraticCurveTo(5, h + 12, -80, -tilt); });
     if (weary) line(6, () => { fx.moveTo(-55, 48); fx.quadraticCurveTo(0, 72, 50, 48); });
     const out = angry ? -125 : wide ? -135 : -100, inn = angry ? -38 : wide ? -150 : weary ? -85 : -62; // brow ends
-    path(() => { fx.moveTo(-105, out + 18); fx.quadraticCurveTo(-45, out - 25, 85, inn - 8); fx.lineTo(78, inn + 22); fx.quadraticCurveTo(-30, out + 12, -105, out + 18); }, INK);
+    if (fem) line(11, () => { fx.moveTo(-100, out - 5); fx.quadraticCurveTo(-45, Math.min(out, inn) - 48, 72, inn - 12); }); // thin, high arch
+    else path(() => { fx.moveTo(-105, out + 18); fx.quadraticCurveTo(-45, out - 25, 85, inn - 8); fx.lineTo(78, inn + 22); fx.quadraticCurveTo(-30, out + 12, -105, out + 18); }, INK);
     fx.restore();
   }
   if (angry) for (const s of [-1, 1]) line(7, () => { fx.moveTo(CX + s * 22, EY - 95); fx.lineTo(CX + s * 34, EY - 40); }); // furrow
-  line(8, () => { fx.moveTo(CX + 12, EY + 25); fx.lineTo(CX + 28, MY - 75); fx.lineTo(CX - 8, MY - 65); }, "rgba(30,10,10,.55)"); // nose
+  if (fem) line(7, () => { fx.moveTo(CX + 15, MY - 92); fx.quadraticCurveTo(CX + 18, MY - 68, CX - 6, MY - 68); }, "rgba(30,10,10,.45)"); // small nose
+  else line(8, () => { fx.moveTo(CX + 12, EY + 25); fx.lineTo(CX + 28, MY - 75); fx.lineTo(CX - 8, MY - 65); }, "rgba(30,10,10,.55)"); // nose
   const fang = (x, y, d) => path(() => { fx.moveTo(x - 13, y); fx.lineTo(x + 13, y); fx.lineTo(x, y + d); }, "#eee6d2");
-  if (type === "smile") { path(() => { fx.moveTo(CX - 115, MY - 28); fx.quadraticCurveTo(CX, MY + 5, CX + 125, MY - 45); fx.quadraticCurveTo(CX + 15, MY + 75, CX - 115, MY - 28); }, INK); fang(CX - 55, MY - 14, 36); fang(CX + 60, MY - 20, 36); }
+  if (fem) { // full lips: w = half width, lift raises the corners, gap opens the mouth
+    const w = wide ? 42 : 70, gap = type === "smile" ? 30 : angry ? 24 : wide ? 44 : 0, lift = type === "smile" ? 20 : angry ? -14 : weary ? -6 : 7, c = MY - lift;
+    if (gap) { path(() => { fx.moveTo(CX - w, c); fx.quadraticCurveTo(CX, MY - gap * .5, CX + w, c); fx.quadraticCurveTo(CX, MY + gap * 1.6, CX - w, c); }, INK); if (!wide) { fang(CX - 32, MY - gap * .2, 24); fang(CX + 32, MY - gap * .2, 24); } }
+    path(() => { fx.moveTo(CX - w, c); fx.quadraticCurveTo(CX - w * .45, MY - 34 - gap * .4, CX, MY - 17 - gap * .3); fx.quadraticCurveTo(CX + w * .45, MY - 34 - gap * .4, CX + w, c); fx.quadraticCurveTo(CX, MY + 4 - gap * .6, CX - w, c); }, "#7c2138"); // upper lip
+    path(() => { fx.moveTo(CX - w, c); fx.quadraticCurveTo(CX, MY + 4 + gap * 1.3, CX + w, c); fx.quadraticCurveTo(CX, MY + 54 + gap * 1.5, CX - w, c); }, "#a8344f"); // lower lip
+    line(7, () => { fx.moveTo(CX - 20, MY + 19 + gap * 1.2); fx.quadraticCurveTo(CX, MY + 23 + gap * 1.2, CX + 14, MY + 19 + gap * 1.2); }, "rgba(255,210,215,.55)"); // shine
+  }
+  else if (type === "smile") { path(() => { fx.moveTo(CX - 115, MY - 28); fx.quadraticCurveTo(CX, MY + 5, CX + 125, MY - 45); fx.quadraticCurveTo(CX + 15, MY + 75, CX - 115, MY - 28); }, INK); fang(CX - 55, MY - 14, 36); fang(CX + 60, MY - 20, 36); }
   else if (angry) { path(() => { fx.moveTo(CX - 105, MY + 20); fx.quadraticCurveTo(CX, MY - 55, CX + 105, MY + 20); fx.quadraticCurveTo(CX, MY + 15, CX - 105, MY + 20); }, INK); fang(CX - 42, MY - 12, 28); fang(CX + 42, MY - 12, 28); }
   else if (wide) path(() => fx.ellipse(CX, MY + 5, 32, 44, 0, 0, 7), INK);
   else line(13, () => { fx.moveTo(CX - 75, MY + 8); fx.quadraticCurveTo(CX, MY - 14, CX + 75, MY + (weary ? 14 : 4)); });
-  line(7, () => { fx.moveTo(CX - 30, MY + 48); fx.lineTo(CX + 30, MY + 48); }, "rgba(30,10,10,.45)"); // under the lip
+  if (!fem) line(7, () => { fx.moveTo(CX - 30, MY + 48); fx.lineTo(CX + 30, MY + 48); }, "rgba(30,10,10,.45)"); // under the lip
   if (type === "wink") { // an old claw scar through one eye
     line(14, () => { fx.moveTo(CX + 110, EY - 170); fx.quadraticCurveTo(CX + 200, EY, CX + 215, EY + 150); }, "#8e2f2c");
     for (const [dx, dy] of [[135, -115], [197, 15], [212, 100]]) line(6, () => { fx.moveTo(CX + dx - 22, EY + dy + 8); fx.lineTo(CX + dx + 22, EY + dy - 8); }, "#8e2f2c");
@@ -409,11 +422,7 @@ function drawExtras({ tattoo, scar, beard, eyewear, hairC }) {
   if (beard === "mustache") moustache();
   if (beard === "goatee") { moustache(); fill(hairC, () => { x.moveTo(CX - 112, MY - 14); x.quadraticCurveTo(CX - 120, FH, CX - 45, FH); x.lineTo(CX + 45, FH); x.quadraticCurveTo(CX + 120, FH, CX + 112, MY - 14); x.quadraticCurveTo(CX + 70, MY + 25, CX, MY + 32); x.quadraticCurveTo(CX - 70, MY + 25, CX - 112, MY - 14); }); }
   if (beard === "chops") for (const side of [-1, 1]) fill(hairC, path([[CX + side * 360, 150], [CX + side * 285, 190], [CX + side * 295, 340], [CX + side * 140, 440], [CX + side * 190, 500], [CX + side * 400, 440]]));
-  if (beard === "full") {
-    fill(hairC, () => { x.moveTo(CX - 370, 190); x.lineTo(CX - 295, 235); x.quadraticCurveTo(CX - 240, 400, CX - 90, 385); x.quadraticCurveTo(CX, 365, CX + 90, 385); x.quadraticCurveTo(CX + 240, 400, CX + 295, 235); x.lineTo(CX + 370, 190); x.lineTo(CX + 385, 420); x.quadraticCurveTo(CX + 250, FH + 30, CX, FH); x.quadraticCurveTo(CX - 250, FH + 30, CX - 385, 420); x.closePath(); x.ellipse(CX, MY + 4, 78, 24, 0, 0, 7); }, "evenodd");
-    for (let i = 0; i < 60; i++) { const px = CX + (noise(i) - .5) * 520, py = 400 + noise(i + 7) * 110; if (Math.abs(px - CX) > 100 || py > MY + 45) stroke(4, "rgba(0,0,0,.3)", path([[px, py], [px + (px - CX) * .05, py + 28]])); }
-    moustache();
-  }
+  if (beard === "full") moustache(); // the beard itself is a moulded piece, fullBeard
 
   const lens = (cx, square) => () => (square ? x.roundRect(cx - 105, EY - 68, 210, 140, 24) : x.arc(cx, EY + 5, 100, 0, 7));
   if (eyewear === "monocle") { fill("rgba(190,225,255,.22)", lens(CX + EX)); stroke(17, "#d4a017", lens(CX + EX)); stroke(7, "#d4a017", () => { x.moveTo(CX + EX + 75, EY + 72); x.quadraticCurveTo(CX + EX + 150, EY + 190, CX + EX + 110, FH); }); stroke(10, "rgba(255,255,255,.7)", () => x.arc(CX + EX, EY + 5, 72, 3.7, 4.5)); }
@@ -545,6 +554,19 @@ const fireHair = (g) => {
   for (const s of [1, -1]) flame([[s * .5, .3, .15], [s * .68, -.02, .1], [s * .55, -.34, .22], [s * .74, -.52, .2]], .15); // side locks
 };
 
+// full beard: a moulded piece that hugs the jaw from the sideburns and hangs over the chest
+const beardMat = plastic(0x4a2c17, .45); beardMat.side = THREE.DoubleSide;
+const fullBeard = (() => {
+  const g = new THREE.PlaneGeometry(1, 1, 48, 14), q = g.attributes.position;
+  for (let i = 0; i < q.count; i++) {
+    const turn = q.getX(i) * 3, v = .5 - q.getY(i), a = Math.abs(turn) / 1.5; // turn = angle round the head, v = 0 top .. 1 bottom
+    const top = -.215 + .33 * a * a, bottom = -.6 + .5 * a ** 1.6 + .035 * Math.abs(Math.sin(turn * 8)); // dips under the lips; ragged lower edge
+    const r = .437 + .07 * Math.sin(Math.PI * v) * (1 - .85 * a * a) + .012 * Math.abs(Math.sin(turn * 11)) * Math.min(1, v * 4); // swells in the middle, grooved into locks
+    q.setXYZ(i, Math.sin(turn) * r, top + (bottom - top) * v, Math.cos(turn) * r * .97);
+  }
+  g.computeVertexNormals(); return mesh(g, beardMat, head);
+})();
+
 // head wear: each piece is a small group, only the chosen one is visible
 const dome = (r, sy = .8) => { const g = new THREE.SphereGeometry(r, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, sy, 1); return g; };
 // Most hair is STL, thinned to 15-20k triangles each. long: the 95225 piece, hp: the 62711 piece. The rest: "LEGO Hair Collection" by mpallison64 (CC BY, thingiverse.com/thing:6496645).
@@ -567,7 +589,6 @@ const HAIR = {
   ...Object.fromEntries(Object.keys(HAIR_FILES).map((k) => [k, (g) => hairGeo[k] && mesh(hairGeo[k], HAIR_FILES[k].skin ? M.skin : M.hair, g)])),
 };
 const HAT = {
-  cap:(g) => { mesh(dome(.6, .7), M.hat, g, 0, .38, 0); mesh(cyl(.5, .5, .06, 28), M.hat, g, 0, .4, .5).scale.set(1, 1, .7); },
   wizard:(g) => { mesh(cyl(.9, .9, .06, 32), M.hat, g, 0, .4, 0); mesh(new THREE.ConeGeometry(.55, 1.3, 24), M.hat, g, 0, 1.05, 0).rotation.z = .12; mesh(cyl(.57, .57, .12, 24), M.gold, g, 0, .5, 0); },
   helmet:(g) => { // open-faced: the rim stays above the brows, guards cover the back, sides and nose
     const steel = M.metal.clone(); steel.side = THREE.DoubleSide;
@@ -644,7 +665,7 @@ function proportion() {
 const $ = (id) => document.getElementById(id);
 function apply() {
   M.torso.color.set(S.torso); M.legs.color.set(S.legs); M.skin.color.set(S.skin); M.hair.color.set(S.hairC); M.hat.color.set(S.hatC); M.cape.color.set(S.torso);
-  drawFace(S.face, S.eyeC); drawExtras(S); drawArmor(S.armor);
+  drawFace(S.face, S.eyeC, S.faceStyle === "fem"); drawExtras(S); drawArmor(S.armor);
   M.arms.color.set(S.sleeve === "bare" ? S.skin : S.sleeve === "own" ? S.armC : S.torso);
   for (const [a, side] of [[R, "right"], [L, "left"]]) { const wood = S.bark === side || S.bark === "both"; a.sleeve.material = wood ? barkMat : M.arms; a.grip.material = wood ? barkMat : M.skin; a.twigs.visible = wood; }
   for (const [n, g] of Object.entries(worn)) g.visible = n === S.hat || (n === S.hair && S.hat !== "helmet"); // no hair under a helmet
@@ -655,6 +676,7 @@ function apply() {
   const draconic = S.headType === "dragon";
   dragonHead.visible = draconic; stlHead.visible = decal.visible = !draconic;
   ears.visible = !draconic && S.ears === "elf";
+  fullBeard.visible = !draconic && S.beard === "full"; beardMat.color.set(S.hairC);
   if (draconic) for (const n in HAIR) worn[n].visible = false; // no hair on scales
   belly.color.set(S.skin).lerp(tooth.color, .45); dragonEye.color.set(S.eyeC); dragonEye.emissive.set(S.eyeC).multiplyScalar(.5);
   for (const [k, set] of Object.entries({ horns, wings, tail:tails })) for (const [n, g] of Object.entries(set)) g.visible = n === S[k];
@@ -774,8 +796,13 @@ const undo = () => { const before = past.undo(S); if (before) { S = clean(before
 $("undo").onclick = undo; onUndoKey(undo); addEventListener("pagehide", commit);
 $("rand").onclick = () => {
   const r = (a) => a[Math.floor(Math.random() * a.length)], race = r(Object.keys(RACES)), cls = r(Object.keys(CLASSES));
-  const any = Object.fromEntries(OPTS.filter((o) => ["face", "eyeC", "hair", "hairC", "legs"].includes(o.k)).map((o) => [o.k, r(o.sw || o.sel)[o.sw ? 1 : 0]]));
-  S = clean({ ...S, ...any, ...plain, ...CLASSES[cls], ...RACES[race], race, cls }); change();
+  const any = Object.fromEntries(OPTS.filter((o) => ["faceStyle", "face", "eyeC", "hair", "hairC", "legs"].includes(o.k)).map((o) => [o.k, r(o.sw || o.sel)[o.sw ? 1 : 0]]));
+  // accessories turn up now and then, so not every hero wears all of them
+  const extra = (k, odds) => (Math.random() < odds ? r(OPTS.find((o) => o.k === k).sel.slice(1))[0] : "none"); // slice(1) skips "none"
+  const extras = { eyewear:extra("eyewear", .25), scar:extra("scar", .25), tattoo:extra("tattoo", .2) };
+  const beard = any.faceStyle === "rugged" ? extra("beard", .4) : "none";
+  if (beard !== "none") extras.beard = beard; // otherwise a race's own beard stays
+  S = clean({ ...S, ...any, ...plain, ...CLASSES[cls], ...RACES[race], ...extras, race, cls }); change();
 };
 
 function renderParty() {
@@ -839,7 +866,6 @@ renderer.setAnimationLoop(() => {
   L.p.rotation.x = ax[0]; R.p.rotation.x = ax[1];
   legs[0].rotation.x = lg[0]; legs[1].rotation.x = lg[1];
   fig.position.y = bob * S.height;
-  worn.fire.scale.y = 1 + Math.sin(t * 9) * .025 + Math.sin(t * 5.3) * .02; // flicker
   controls.update();
   renderer.render(scene, camera);
 });
