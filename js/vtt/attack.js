@@ -70,7 +70,7 @@ function point(e) { const m = map(), p = m.createSVGPoint(); p.x = e.clientX; p.
 const dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) / 40;   // cells, diagonals count as 1
 
 // The shape an attack covers when aimed at cell c from the attacker's cell a: used for both the ghost and picking targets.
-function shapeOf(opt, a, c) {
+export function shapeOf(opt, a, c) {
   const ar = opt.area, dx = c.x - a.x, dy = c.y - a.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, px = -uy, py = ux;
   if (!ar) return { kind: "cell", c };
   const size = ar.size * 40;

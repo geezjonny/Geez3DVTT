@@ -43,7 +43,7 @@ export function initView() {
     }
     const hnd = e.target.closest?.(".rhandle");
     if (hnd) { sizing = { mode: hnd.dataset.mode, before: { ...mapSize() } }; svg.setPointerCapture(e.pointerId); e.stopPropagation(); e.preventDefault(); return; }
-    const idle = e.button === 0 && !S.tool && !S.placing && !S.puzzleMode && !S.pick && !resizing && !svg.matches(".aiming") && !e.target.closest?.(S.isGM ? ".token, .obj, .prop" : ".token, .obj") && !document.querySelector("#bar-ruler.on, #bar-ping.on") && !movableAt(toMap(e));
+    const idle = e.button === 0 && !S.tool && !S.placing && !S.puzzleMode && !S.pick && !resizing && !svg.matches(".aiming") && !e.target.closest?.(S.isGM ? ".token, .obj, .prop" : ".token, .obj") && !document.querySelector("#bar-ruler.on, #bar-ping.on, #bar-area.on") && !movableAt(toMap(e));
     if (e.button === 1 || (space && e.button === 0) || idle) { panning = { x: e.clientX, y: e.clientY }; svg.setPointerCapture(e.pointerId); svg.classList.add("panning"); e.stopPropagation(); e.preventDefault(); }
   }, true);
   svg.addEventListener("pointermove", (e) => {
@@ -66,8 +66,8 @@ export function initView() {
   document.addEventListener("keyup", (e) => { if (e.code === "Space") { space = false; svg.classList.remove("pannable"); } });
   let busy = false;
   const off = (...ids) => { busy = true; ids.forEach((i) => { const b = document.getElementById("bar-" + i); if (b?.classList.contains("on")) b.click(); }); busy = false; };
-  const sel = addBarButton({ quick: true, id: "select", icon: "👆", label: "Select", title: "Select: click things to select them (3D: opens their menu)", toggle: true, onClick: (e, b) => { S.select3d = b.classList.contains("on"); if (S.select3d) off("ruler", "ping"); S.v3d?.clearSelection(); } });
-  setTimeout(() => ["ruler", "ping"].forEach((i) => document.getElementById("bar-" + i)?.addEventListener("click", () => { if (S.select3d && !busy) sel.click(); })), 0);
+  const sel = addBarButton({ quick: true, id: "select", icon: "👆", label: "Select", title: "Select: click things to select them (3D: opens their menu)", toggle: true, onClick: (e, b) => { S.select3d = b.classList.contains("on"); if (S.select3d) off("ruler", "ping", "area"); S.v3d?.clearSelection(); } });
+  setTimeout(() => ["ruler", "ping", "area"].forEach((i) => document.getElementById("bar-" + i)?.addEventListener("click", () => { if (S.select3d && !busy) sel.click(); })), 0);
   addBarButton({ quick: true, id: "fit", icon: "⤢", label: "Fit", title: "Show the whole map", onClick: () => S.v3d?.fit() });
   addBarButton({ quick: true, id: "grid", icon: "▦", label: "Grid", title: "Show the grid; in the top-down view drag the map edge to resize it", gmOnly: true, toggle: true, onClick: (e, b) => {
     const on = b.classList.contains("on");

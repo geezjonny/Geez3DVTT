@@ -1582,6 +1582,13 @@ export function ruler(a, b) {
   }
   dirty = true;
 }
+export function area(pts) { // a filled outline on the floor, in map pixels; returns its own remover
+  const g = new THREE.Group(), v = pts.map(([x, y]) => new THREE.Vector2(x / U, y / U)); g.position.y = 0.08;
+  const fill = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(v)).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd56a, transparent: true, opacity: 0.28, depthTest: false, side: THREE.DoubleSide }));
+  const edge = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(v.map((p) => new THREE.Vector3(p.x, 0, p.y))), new THREE.LineBasicMaterial({ color: 0xffd56a, depthTest: false }));
+  fill.renderOrder = edge.renderOrder = 10; g.add(fill, edge); fxRoot.add(g); dirty = true;
+  return () => { fxRoot.remove(g); disposeTree(g); dirty = true; };
+}
 export function ping(p) {
   if (!isOpen()) return;
   const g = new THREE.Group(); g.position.set(p.x / U, 0.06, p.y / U);

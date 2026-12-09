@@ -2,6 +2,9 @@
 
 ## 2026-12-09
 
+- **Area markers:** the new **Area** button beside Ping drags out a circle, cone, line or square that everyone sees for
+  8 seconds (`js/vtt/measure.js`, sent on the ping channel). Checked in 3D on a test table; not in top-down or on a
+  second player's screen.
 - **Chests hold items and coins:** GM right-clicks a chest > **Contents…**; players open it and use **Look inside** to take
   things into their sheet (`js/vtt/chest.js`). Tried on a test table with Kairon, whose sheet was then put back.
 - **Traps hit things:** catapult, cannon, ballista and rolling stone fire straight ahead (or at a spot picked in Logic), and
