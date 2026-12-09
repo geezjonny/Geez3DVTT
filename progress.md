@@ -2,6 +2,16 @@
 
 ## 2026-12-09
 
+- **Brick table: `gm-brick.html`** (`gm.html` and the players' page look as before): studded 3×3 floors, walls laid on the
+  studs, brick doors, stepped roofs and chimneys. **New `brick.html`** is a standalone brick map editor.
+- Monsters become brick builds with smooth tentacles and tails; heroes become Blockfolk 2 minifigs (shared builder in
+  `js/vtt/minifig.js`). Added mace, bow, lute, spellbook and cap.
+- **Token > More > 3D mini… > Edit in Blockfolk 2**, then **Send to table**. Saved on the token as `brick`, so other pages
+  keep the old figure. Blockfolk 2 can also bring over Blockfolk heroes.
+- Mouse-wheel zoom now zooms toward the pointer (all table pages).
+- Left: players still see the old look; brick water doesn't move; brick monsters don't animate; the big dragon is the old
+  model; Bark Skin's tree form and glowing blades don't show on minifigs. Not checked by eye: walk and attack on minifigs,
+  the moved cap, clicking doors on the brick table.
 - Added a code-built **Ponytail** hair. Next, from a look over blockfolk2: class weapons, hoods, more code-built hair,
   more poses; later, rebuild the two downloaded hairs in code and use these figures as table tokens.
 - Later: **Face style > Feminine** (all six expressions); the full beard is now a moulded 3D piece; flame hair no longer
