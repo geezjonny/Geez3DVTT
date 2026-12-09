@@ -1427,6 +1427,19 @@ export function playAct(id, { act, fx, say } = {}) {
   }, act === "attack" ? 420 : 0);
   dirty = true;
 }
+// A trap's shot: a ball flies (or rolls) from the trap to where it lands, then bursts.
+export function playShot({ kind, x, y, to, lv }) {
+  if (!isOpen() || lv !== nowLv()) return;
+  const arc = kind === "catapult" ? 2.2 : 0, h = kind === "stone" ? 0.35 : 0.6, from = { x: x / U, z: y / U }, end = { x: to.x / U, z: to.y / U };
+  const color = { fire_cannon: "#2a2a2e", ballista: "#c9a46a", stone: "#8a8a86" }[kind] || "#7a6a55";
+  showFx((g) => { g.fillStyle = color; g.beginPath(); g.arc(64, 64, 40, 0, 7); g.fill(); }, 700, (k, s, material) => {
+    s.position.set(from.x + (end.x - from.x) * k, h + arc * Math.sin(Math.PI * k), from.z + (end.z - from.z) * k); s.scale.setScalar(kind === "stone" ? 1 : 0.45); material.opacity = 1; dirty = true;
+  });
+  setTimeout(() => {
+    showFx((g) => glowSpot(g, 64, 64, 62, "rgba(255,225,150,0.95)", "rgba(255,110,30,0.5)"), 500, (k, s, material) => { s.position.set(end.x, 0.6, end.z); s.scale.setScalar(1 + k * (kind === "ballista" ? 0.8 : 2.6)); material.opacity = 1 - k; dirty = true; });
+    quakeUntil = performance.now() + QUAKE_MS; dirty = true;
+  }, 700);
+}
 const QUAKE_MS = 260, calm = matchMedia("(prefers-reduced-motion: reduce)"); // no shake for people who turn motion off
 let quakeUntil = 0;
 // A short-lived picture in the scene; `frame` moves it as k runs from 0 to 1.

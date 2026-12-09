@@ -77,13 +77,40 @@ export function derive(o, tokens, blockers) {
   return o.state;
 }
 
+// Traps that hurt: damage dice, damage type, and how many cells ahead they hit when no target has been picked.
+export const SHOTS = {
+  catapult:    { damage: "3d10", type: "bludgeoning", reach: 4 },
+  fire_cannon: { damage: "4d10", type: "fire", reach: 4 },
+  ballista:    { damage: "3d10", type: "piercing", reach: 6 },
+  stone:       { damage: "4d10", type: "bludgeoning", reach: 4 },
+};
+export function aimOf(o) {
+  if (o.to) return o.to;
+  const r = ((o.rot || 0) * Math.PI) / 180, d = SHOTS[o.kind].reach * 40;   // rot 0 faces down the map, as the model does
+  const cell = (v) => Math.floor(v / 40) * 40 + 20;
+  return { x: cell(o.x - Math.sin(r) * d), y: cell(o.y + Math.cos(r) * d) };
+}
+// Who a shot hits: catapults and cannons the 3x3 around the target, a stone everyone on its path, a ballista the first in line.
+// shortcut: walls do not stop a shot, add the blockers `sees` uses if that matters at the table.
+export function hitBy(o, tokens = {}) {
+  const to = aimOf(o), dx = to.x - o.x, dy = to.y - o.y, len2 = dx * dx + dy * dy || 1;
+  const there = Object.entries(tokens).filter(([, t]) => (t.lv ?? 0) === (o.lv ?? 0) && !t.hidden);
+  const half = (t) => 20 * Math.max(1, Number(t.size) || 1);
+  if (o.kind === "catapult" || o.kind === "fire_cannon") return there.filter(([, t]) => Math.max(Math.abs(t.x - to.x), Math.abs(t.y - to.y)) < 40 + half(t)).map(([id]) => id);
+  const along = (t) => Math.max(0, Math.min(1, ((t.x - o.x) * dx + (t.y - o.y) * dy) / len2));
+  const line = there.filter(([, t]) => Math.hypot(t.x - o.x - dx * along(t), t.y - o.y - dy * along(t)) < half(t));
+  if (o.kind === "stone") return line.map(([id]) => id);
+  return line.filter(([, t]) => along(t) > 0).sort(([, a], [, b]) => along(a) - along(b)).slice(0, 1).map(([id]) => id);   // not whoever stands on the ballista
+}
+
 // What an event output does when it fires. Returns { changes, text }.
 export function onFired(id, o) {
   const text = { spawn: `${o.label} summons enemies!`, stone: `${o.label} rolls!`, catapult: `${o.label} fires!`, fire_cannon: `${o.label} fires!`, ballista: `${o.label} fires!`, initiative: "Initiative begins!" }[o.kind] || `${o.label} fires`;
   const changes = {};
   if (o.kind === "spawn") changes[`tokens/${id}-${Date.now().toString(36)}`] = { x: o.x, y: o.y, hp: o.hp || 5, max: o.hp || 5 };
   if (o.kind === "stone" && o.to) { changes[`objects/${id}/x`] = o.to.x; changes[`objects/${id}/y`] = o.to.y; }
-  changes["events/last"] = { text, t: Date.now() };
+  if (o.hidden) changes[`objects/${id}/hidden`] = false;   // once it goes off, everyone sees it
+  changes["events/last"] = { text, t: Date.now(), ...(SHOTS[o.kind] ? { shot: { kind: o.kind, x: o.x, y: o.y, to: aimOf(o), lv: o.lv ?? 0 } } : {}) };
   return { changes, text };
 }
 

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LOOT_TIERS, generateLoot, addToBag, addCoins } from "../lootroll.js";
+import { LOOT_TIERS, generateLoot, addToBag, addCoins, takeFromChest } from "../lootroll.js";
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../../../data/${f}`, import.meta.url), "utf8"));
 const reference = [...read("equipment.json"), ...read("magic_items.json")];
@@ -24,4 +24,19 @@ test("giving adds to what is carried and leaves the original alone", () => {
   assert.equal(out.a.qty, 3); assert.equal(out.b.name, "Torch"); assert.equal(out.b.qty, 3); assert.equal(bag.a.qty, 1);
   assert.deepEqual(addCoins({ gp: 5, sp: 1 }, { gp: 10, pp: 2 }), { gp: 15, sp: 1, pp: 2 });
   assert.deepEqual(addCoins(null, { cp: 4 }), { cp: 4 });
+});
+
+test("taking from a chest moves it once, and puts it back if the sheet does not save", async () => {
+  const data = { "c/inventory/a": { name: "Rope", qty: 2 }, "c/coin_purse": { gp: 5 }, "characters/pcs/p/coin_purse": { gp: 1 } };
+  const txn = async (path, fn) => { const next = fn(data[path] ?? null); if (next === undefined) return false; data[path] = next; return true; };
+  const store = { txn, txnAt: async (path, fn) => { await txn(path, fn); return { committed: true }; } };
+  assert.equal(await takeFromChest(store, "c", "p", { key: "a" }), "You took Rope.");
+  assert.equal(data["c/inventory/a"], null);
+  assert.deepEqual(Object.values(data["characters/pcs/p/inventory"]).map((i) => [i.name, i.qty]), [["Rope", 2]]);
+  assert.equal(await takeFromChest(store, "c", "p", { key: "a" }), "Someone else took that.");
+  const broken = { txn, txnAt: async () => { throw new Error("offline"); } };
+  assert.match(await takeFromChest(broken, "c", "p", null), /still in the chest/);
+  assert.deepEqual(data["c/coin_purse"], { gp: 5 });
+  await takeFromChest(store, "c", "p", null);
+  assert.deepEqual(data["characters/pcs/p/coin_purse"], { gp: 6 });
 });

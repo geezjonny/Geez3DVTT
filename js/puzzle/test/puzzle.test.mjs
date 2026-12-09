@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { derive, actionsOf, conditionsOf, onFired, newObject, evaluate, resetAll, behaviorsFor } from "../index.js";
+import { derive, actionsOf, conditionsOf, onFired, newObject, evaluate, resetAll, behaviorsFor, aimOf, hitBy } from "../index.js";
 
 const plate = (x = 100, y = 100, extra = {}) => newObject("plate", x, y, 1, extra);
 
@@ -107,4 +107,24 @@ test("setting off a hidden trap reveals it once, only from its own floor", () =>
   assert.equal(evaluate({ objects: { p }, tokens: on })["objects/p/hidden"], false);
   assert.equal(evaluate({ objects: { p: { ...p, state: "down" } }, tokens: on })["objects/p/hidden"], undefined);   // re-hidden by the GM
   assert.deepEqual(evaluate({ objects: { p }, tokens: { A: { x: 100, y: 100, lv: 1 } } }), {});
+});
+
+test("a trap hits what it aims at: straight ahead unless a target is picked", () => {
+  const at = (x, y, extra) => ({ x, y, ...extra });
+  const cannon = newObject("fire_cannon", 100, 100);
+  assert.deepEqual(aimOf(cannon), { x: 100, y: 260 });                       // four cells down the map
+  assert.deepEqual(aimOf({ ...cannon, rot: 90 }), { x: -60, y: 100 });       // turned to face left
+  const tokens = { on: at(100, 260), beside: at(140, 300), far: at(180, 260), upstairs: at(100, 260, { lv: 1 }), unseen: at(100, 260, { hidden: true }) };
+  assert.deepEqual(hitBy(cannon, tokens), ["on", "beside"]);
+  const line = { own: at(100, 100), second: at(100, 260), first: at(100, 180), aside: at(180, 180) };
+  assert.deepEqual(hitBy(newObject("ballista", 100, 100), line), ["first"]);
+  assert.deepEqual(hitBy({ ...newObject("stone", 100, 100), to: { x: 100, y: 300 } }, line), ["own", "second", "first"]);
+});
+
+test("firing reveals a trap and Reset hides it again", () => {
+  const trap = newObject("catapult", 0, 0);
+  assert.equal(onFired("c", trap).changes["objects/c/hidden"], false);
+  assert.equal(onFired("c", trap).changes["events/last"].shot.kind, "catapult");
+  assert.equal(resetAll({ c: { ...trap, hidden: false }, s: newObject("switch", 0, 0) })["objects/c/hidden"], true);
+  assert.equal("objects/s/hidden" in resetAll({ s: newObject("switch", 0, 0) }), false);
 });

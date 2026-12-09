@@ -22,8 +22,9 @@ function loadSrd() {
 
 const COINS = [["pp", "◈"], ["gp", "◉"], ["ep", "◈"], ["sp", "◎"], ["cp", "○"]];
 const wins = {};   // token id -> { w, off }
-/** Open the inventory window for a token. pcId = the PC's sheet id (sheet-backed list), else the token keeps its own. */
-export function openInventory({ tokenId, name, pcId, isGM, x = 140, y = 100 }) {
+/** Open the inventory window for a token. pcId = the PC's sheet id (sheet-backed list), else the token keeps its own.
+ *  `at` puts the list somewhere else on the table (a chest); `take(item)` and `take(null)` (the coins) add Take buttons. */
+export function openInventory({ tokenId, name, pcId, isGM, at = `tokens/${tokenId}`, take, x = 140, y = 100 }) {
   let rec = wins[tokenId];
   if (!rec) {
     const w = floatWindow({ id: "inv-" + tokenId, title: "Inventory", x, y });
@@ -33,11 +34,11 @@ export function openInventory({ tokenId, name, pcId, isGM, x = 140, y = 100 }) {
   }
   const { w } = rec;
   w.el.querySelector(".fwin-title").textContent = `${name || "Token"} · Inventory`;
-  const path = pcId ? `characters/pcs/${pcId}/inventory` : `tokens/${tokenId}/inventory`;
+  const path = pcId ? `characters/pcs/${pcId}/inventory` : `${at}/inventory`;
   const run = (fn) => (pcId ? txnAt(path, fn) : txn(path, fn));
   const keyOf = () => "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const asObj = (cur) => Object.fromEntries(entries(cur));   // the sheet may hold an array; keys stay as they are
-  const coinPath = pcId ? `characters/pcs/${pcId}/coin_purse` : `tokens/${tokenId}/coin_purse`;
+  const coinPath = pcId ? `characters/pcs/${pcId}/coin_purse` : `${at}/coin_purse`;
   const runCoin = (k, fn) => (pcId ? txnAt(`${coinPath}/${k}`, fn) : txn(`${coinPath}/${k}`, fn));
   let data = null, coins = null;
 
@@ -50,11 +51,12 @@ export function openInventory({ tokenId, name, pcId, isGM, x = 140, y = 100 }) {
       const desc = it.desc || s?.desc || "", cat = it.category || s?.category || "", rar = s?.rarity || "";
       return `<div class="inv-item${rar ? " r-" + rar.toLowerCase().replace(/[^a-z]+/g, "-") : ""}" data-k="${esc(key)}" title="${esc(desc)}">
         <span class="inv-name">${esc(it.name)}</span>${cat || rar ? `<span class="inv-cat">${esc(rar || cat)}</span>` : ""}
-        ${isGM ? `<span class="inv-q"><button data-a="dec" title="One less">−</button><b>×${qty}</b><button data-a="inc" title="One more">+</button></span><button data-a="del" title="Remove">✕</button>` : qty > 1 ? `<b class="inv-q">×${qty}</b>` : ""}
+        ${isGM ? `<span class="inv-q"><button data-a="dec" title="One less">−</button><b>×${qty}</b><button data-a="inc" title="One more">+</button></span><button data-a="del" title="Remove">✕</button>` : qty > 1 ? `<b class="inv-q">×${qty}</b>` : ""}${take ? `<button data-a="take">Take</button>` : ""}
         ${it.notes ? `<div class="inv-note">${esc(it.notes)}</div>` : ""}</div>`;
     }).join("");
     const coinRow = `<div class="inv-coins">${COINS.map(([k, i]) => `<div class="coin ${k}">${isGM ? `<button data-c="${k}" data-d="-1" title="Spend ${k} (Shift: 10)">−</button>` : ""}${i} ${Number(coins?.[k] || 0)}${k}${isGM ? `<button data-c="${k}" data-d="1" title="Add ${k} (Shift: 10)">+</button>` : ""}</div>`).join("")}</div>`;
-    w.body.innerHTML = coinRow + `<div class="inv-list">${rows || '<div class="inv-empty">Nothing carried.</div>'}</div>` + (isGM
+    const takeCoins = take && COINS.some(([k]) => Number(coins?.[k]) > 0) ? `<button data-a="coins">Take coins</button>` : "";
+    w.body.innerHTML = coinRow + takeCoins + `<div class="inv-list">${rows || `<div class="inv-empty">${take || at.startsWith("map/") ? "Empty." : "Nothing carried."}</div>`}</div>` + (isGM
       ? `<div class="inv-add"><input id="inv-name" list="inv-names" placeholder="Add item: SRD name or anything" autocomplete="off" maxlength="80">
          <input id="inv-qty" type="number" min="1" value="1" title="Quantity" style="width:3.4rem"><button data-a="add">Add</button>
          <textarea id="inv-desc" rows="2" maxlength="700" placeholder="Description (optional): shows as a tooltip"></textarea>
@@ -86,7 +88,9 @@ export function openInventory({ tokenId, name, pcId, isGM, x = 140, y = 100 }) {
     }
     const b = e.target.closest("[data-a]"); if (!b) return;
     if (b.dataset.a === "add") return add();
+    if (b.dataset.a === "coins") return take(null);
     const key = b.closest(".inv-item")?.dataset.k; if (!key) return;
+    if (b.dataset.a === "take") { const it = Object.fromEntries(entries(data))[key]; return it && take({ key, ...it }); }
     const d = { inc: 1, dec: -1, del: -Infinity }[b.dataset.a];
     try {
       await run((cur) => {
