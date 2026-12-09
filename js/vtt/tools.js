@@ -394,7 +394,7 @@ export function initTools() {
   document.addEventListener("keydown", (e) => { if (e.key.toLowerCase() === "r" && (S.placing || S.tool === "prop")) { palRot = (palRot + 90) % 360; const r=kw.prop?.body.querySelector('[data-pal="rot"]'); if(r)r.value=palRot; return; } if (e.key === "Escape" && (S.tool || S.placing)) setTool(null); });
   document.addEventListener("toolchange", renderToolbar);
   // capture phase: bar buttons stop the click from bubbling
-  document.addEventListener("click", (e) => { if (e.target.closest?.("#bar-select, #bar-ruler, #bar-ping")) stopBuilding(); }, true);
+  document.addEventListener("click", (e) => { if (e.target.closest?.("#bar-select, #bar-ruler, #bar-ping, #bar-area")) stopBuilding(); }, true);
 }
 
 // ---- placing ----------------------------------------------------------------

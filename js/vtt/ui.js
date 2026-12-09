@@ -83,6 +83,7 @@ export const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 const ICONS = {
   select: '<path d="m5 3 14 9-7 1-3 7Z"/>',
   ruler: '<path d="m3 16 13-13 5 5L8 21Zm10-10 3 3m-6 0 2 2m-5 1 3 3"/>',
+  area: '<path d="M4 12 20 4v16Z"/>',
   ping: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>',
   dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><path stroke-linecap="round" stroke-width="3" d="M8 8h0m8 0h0m-4 4h0m-4 4h0m8 0h0"/>',
   rollcall: '<path d="M3 10v4h4l9 5V5l-9 5Zm16-1a4 4 0 0 1 0 6M7 14v5h3v-4"/>',

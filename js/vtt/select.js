@@ -22,7 +22,7 @@ export function initSelect() {
   const svg = $("#map");
   let sel = null, down = null, drag = null, raf = 0, drawn = "";
   const at = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
-  const busy = () => (S.v3d && !S.v3d.isTopDown()) || S.tool || S.placing || S.puzzleMode || S.pick || svg.matches(".aiming") || document.querySelector("#bar-ruler.on, #bar-ping.on");
+  const busy = () => (S.v3d && !S.v3d.isTopDown()) || S.tool || S.placing || S.puzzleMode || S.pick || svg.matches(".aiming") || document.querySelector("#bar-ruler.on, #bar-ping.on, #bar-area.on");
   const pictureAt = (p) => Object.entries(S.map.images || {}).reverse().find(([, a]) => (a.lv ?? 0) === lvNow() && p.x >= a.x && p.x <= a.x + a.w && p.y >= a.y && p.y <= a.y + a.h)?.[0];
   function under(e) {
     const hit = e.target.closest?.(".token, .prop");
