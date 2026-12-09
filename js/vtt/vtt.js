@@ -39,6 +39,7 @@ import { initRollCall } from "./rollcall.js";
 import { initAtmosphere } from "./atmosphere.js";
 import { openTokenPicker } from "./tokenpics.js";
 import { cleanHero } from "./blockfolk-data.js";
+import { clean as cleanBrick, fromBlockfolk } from "./blockfolk2-data.js";
 import { fitToToken } from "./blockcreature-data.js";
 import { companionAct, EMOTES, SAYS, restOf } from "./acts.js";
 import { openInventory } from "./inventory.js";
@@ -408,7 +409,7 @@ async function buildTokenMenu(menu, id, done, alive) {
     const d = document.createElement("details"); d.innerHTML = "<summary>Emote</summary>";
     const row = (list) => { const box = document.createElement("div"); box.className = "emotes"; for (const [text, what] of list) { const b = document.createElement("button"); b.textContent = text; b.addEventListener("click", () => { done(); const now = S.tokens[id]; if (!now) return; const sitting = restOf(S.acts?.[id], now) ? S.acts[id] : {}; sendAct(id, what.act ? { ...what, x: now.x, y: now.y } : { ...sitting, ...what }); }); box.append(b); } d.append(box); };
     row(SAYS.map((say) => [say, { say }]));
-    if (t.mini) row([...(restOf(S.acts?.[id], t) ? [["Stand up", { act: "stand" }]] : []), ...EMOTES.map(([text, act]) => [text, { act }])]);
+    if (t.mini || t.brick) row([...(restOf(S.acts?.[id], t) ? [["Stand up", { act: "stand" }]] : []), ...EMOTES.map(([text, act]) => [text, { act }])]);
     menu.append(d);
   }
   if (S.isGM && t.model === "illithid_dragon") {
@@ -625,28 +626,42 @@ function showActionMenu(e, title, items, fields = [], extra) {
   menu.style.left = e.clientX + "px"; menu.style.top = e.clientY + "px"; document.body.appendChild(menu);
   const r = menu.getBoundingClientRect(); menu.style.left = Math.max(4, Math.min(innerWidth - r.width - 4, e.clientX)) + "px"; menu.style.top = Math.max(4, Math.min(innerHeight - r.height - 4, e.clientY)) + "px";
 }
+// The brick table (gm-brick.html) edits a token's minifig in blockfolk2.html, which posts the design back here.
+// It is kept in `brick`, beside `mini`, so the other pages keep their figure.
+const brickLook = () => document.documentElement.dataset.look === "brick";
+function editBrick(id) {
+  const t = S.tokens[id], hero = t.brick ? cleanBrick(t.brick) : t.mini && !t.mini.creature ? fromBlockfolk(t.mini).design : cleanBrick({});
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify({ ...hero, name: hero.name || String(t.label || "").slice(0, 40) }))));
+  window.open(`blockfolk2.html?token=${encodeURIComponent(id)}#${code}`, "_blank");
+}
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || e.data?.type !== "blockfolk2" || !brickLook() || !S.isGM || !Object.hasOwn(S.tokens, e.data.token)) return;
+  patch({ [`tokens/${e.data.token}/brick`]: cleanBrick(e.data.design), [`tokens/${e.data.token}/model`]: null });
+  e.source?.postMessage({ type: "blockfolk2-ok" }, location.origin);
+});
 // Optional 3D figure for a token (blockfolk.html), from this browser's saved party or a pasted code. The picture stays.
 function miniMenu(e, id) {
   const saved = (key) => { try { const list = JSON.parse(localStorage.getItem(key)); return Array.isArray(list) ? list : []; } catch { return []; } };
   const use = (code) => {
     try {
       const hero = cleanHero(code);
-      put(`tokens/${id}/model`, null);
+      put(`tokens/${id}/model`, null); put(`tokens/${id}/brick`, null);
       if (!hero.creature) return put(`tokens/${id}/mini`, hero);
       const { size, mini } = fitToToken(hero);
       put(`tokens/${id}/size`, size); put(`tokens/${id}/mini`, mini);
     } catch (err) { toast(err.message); }
   };
   showActionMenu(e, "3D mini", [
+    ...(brickLook() ? [["Edit in Blockfolk 2", () => editBrick(id)]] : []),
     ...saved("blockfolk-party").map((h) => [`${h?.name || "Unnamed"} (${h?.race} ${h?.cls})`, () => use(h)]),
     ...saved("blockcreature-saved").map((m) => [`${m?.name || "Unnamed"} (monster)`, () => use(m)]),
     ["Paste mini code…", () => { const text = prompt("Paste a hero or monster code (Copy code in a creator)"); if (!text) return; let code; try { code = JSON.parse(text); } catch { return toast("That is not a mini code."); } use(code); }],
     ["Open the hero creator", () => window.open("blockfolk.html", "_blank")],
     ["Open the monster creator", () => window.open("blockcreature.html", "_blank")],
     ["Squishy (glowing octopus)", () => use({ creature: "octopus" })],
-    ["Illithid dragon", () => patch({ [`tokens/${id}/model`]: "illithid_dragon", [`tokens/${id}/size`]: 3, [`tokens/${id}/mini`]: null })],
+    ["Illithid dragon", () => patch({ [`tokens/${id}/model`]: "illithid_dragon", [`tokens/${id}/size`]: 3, [`tokens/${id}/mini`]: null, [`tokens/${id}/brick`]: null })],
     ...(S.tokens[id]?.model ? [["Remove dragon (use picture)", () => put(`tokens/${id}/model`, null)]] : []),
-    ...(S.tokens[id]?.mini ? [["Remove mini (use picture)", () => put(`tokens/${id}/mini`, null)]] : []),
+    ...(S.tokens[id]?.mini || S.tokens[id]?.brick ? [["Remove mini (use picture)", () => patch({ [`tokens/${id}/mini`]: null, [`tokens/${id}/brick`]: null })]] : []),
   ]);
 }
 // Settings rows: each change is written straight to the database.

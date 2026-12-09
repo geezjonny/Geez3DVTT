@@ -35,7 +35,7 @@ function sizePreview(e) {
 }
 
 export function initView() {
-  svg.addEventListener("wheel", (e) => { e.preventDefault(); S.v3d?.zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+  svg.addEventListener("wheel", (e) => { e.preventDefault(); S.v3d?.zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
   svg.addEventListener("pointerdown", (e) => {   // capture phase: handles and pan win over map tools
     if (e.pointerType === "touch") {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });

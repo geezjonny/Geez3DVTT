@@ -5,13 +5,13 @@
 export function buildTavern(THREE, { parts, w, d, floors = 2, open = false }, { deep = 3.1 } = {}) {
   parts = parts?.length ? parts : [{ x: 0, y: 0, w, h: d }];
   const hw = deep - 0.14, t = 0.3, group = new THREE.Group(), dummy = new THREE.Object3D();
-  const COL = { plaster: 0xe2d5af, wood: 0x4a3018, stone: 0x77747a, glass: 0xffc566, roof: 0x7a4430, dark: 0x1a120c, sign: 0x8a5a2a };
+  const COL = { plaster: 0xe2d5af, wood: 0x4a3018, stone: 0x77747a, glass: 0xffc566, roof: 0x7a4430, dark: 0x1a120c, batten: 0x1a120c, chimney: 0x77747a, sign: 0x8a5a2a };
   let seed = 5, target = {}; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const box = (kind, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, jitter = 0) => {   // jitter keeps plaster and roof from looking printed
     dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz); dummy.scale.set(sx, sy, sz); dummy.updateMatrix();
     (target[kind] ||= []).push({ m: dummy.matrix.clone(), c: new THREE.Color(COL[kind]).multiplyScalar(1 + (rnd() - 0.5) * jitter) });
   };
-  const SKINS = { plaster: ["wall", "plaster"], wood: ["wall", "wood"], stone: ["wall", "stone"], roof: ["roof", "tile"] };
+  const SKINS = { plaster: ["wall", "plaster"], wood: ["wall", "wood"], stone: ["wall", "stone"], chimney: ["wall", "stone"], roof: ["roof", "tile"] };
   const wearing = (kind, material) => { if (SKINS[kind]) material.userData = { ...material.userData, skin: SKINS[kind] }; return material; };   // the painted look reads this
   const geo = new THREE.BoxGeometry(1, 1, 1);
   function build(src, into) {
@@ -19,7 +19,7 @@ export function buildTavern(THREE, { parts, w, d, floors = 2, open = false }, { 
       if (!list.length) continue;
       const mesh = new THREE.InstancedMesh(geo, wearing(kind, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, ...(kind === "glass" ? { emissive: 0xaa6a20 } : {}) })), list.length);
       list.forEach((it, i) => { mesh.setMatrixAt(i, it.m); mesh.setColorAt(i, it.c); });
-      mesh.castShadow = mesh.receiveShadow = true; into.add(mesh);
+      mesh.name = kind; mesh.castShadow = mesh.receiveShadow = true; into.add(mesh);
     }
   }
   const has = new Set(); for (const p of parts) for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) has.add(`${x},${y}`);
@@ -90,14 +90,14 @@ export function buildTavern(THREE, { parts, w, d, floors = 2, open = false }, { 
     target = {}; const holder = new THREE.Group();
     for (const side of [-1, 1]) {
       box("roof", 0, topY + rise / 2 - 0.02, side * run / 2, L + 2 * ov, 0.18, slope + 0.1, side * tilt, 0, 0, 0.2);
-      for (let q = 0.12; q < 0.97; q += 0.14) box("dark", 0, topY + rise * q + 0.1, side * run * (1 - q), L + 2 * ov - 0.1, 0.05, 0.1, side * tilt);
+      for (let q = 0.12; q < 0.97; q += 0.14) box("batten", 0, topY + rise * q + 0.1, side * run * (1 - q), L + 2 * ov - 0.1, 0.05, 0.1, side * tilt);
     }
     box("wood", 0, topY + rise + 0.05, 0, L + 2 * ov, 0.2, 0.2);
     for (const e of [-1, 1]) {
       const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-S / 2, 0), new THREE.Vector2(S / 2, 0), new THREE.Vector2(0, rise)])), wearing("plaster", new THREE.MeshLambertMaterial({ color: COL.plaster, side: THREE.DoubleSide, flatShading: true })));
       m.rotation.y = Math.PI / 2; m.position.set(e * (L / 2 - 0.02), topY, 0); holder.add(m); box("wood", e * (L / 2 - 0.02), topY + rise / 2, 0, 0.14, rise, 0.14);
     }
-    if (pi === 0) { box("stone", -L * 0.3, topY + rise * 0.6, S * 0.1, 0.8, rise + 1.6, 0.8, 0, 0, 0, 0.1); box("stone", -L * 0.3, topY + rise * 1.4 + 0.9, S * 0.1, 1.0, 0.18, 1.0); }   // chimney
+    if (pi === 0) { box("chimney", -L * 0.3, topY + rise * 0.6, S * 0.1, 0.8, rise + 1.6, 0.8, 0, 0, 0, 0.1); box("chimney", -L * 0.3, topY + rise * 1.4 + 0.9, S * 0.1, 1.0, 0.18, 1.0); }   // chimney
     build(target, holder);
     holder.position.set(p.x + p.w / 2, 0, p.y + p.h / 2); holder.rotation.y = p.h > p.w ? Math.PI / 2 : 0; group.add(holder);
   });
