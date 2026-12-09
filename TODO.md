@@ -48,7 +48,7 @@ Gaps checked against this code on 2026-11-26. Tick an item when it works and has
 
 ## Decide
 - [ ] Must a player also stand next to a lever or button, or is a clear line enough?
-- [ ] Hide **View stat block** from players? They can read monster stats today.
+- [x] **View stat block** is GM only (2026-12-09).
 - [ ] Should every lever pull fire a trap? Today the first fires and the second re-arms.
 - [ ] Should only player tokens reveal hidden traps? Today monsters do too.
 

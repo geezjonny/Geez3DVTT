@@ -443,7 +443,7 @@ async function buildTokenMenu(menu, id, done, alive) {
     const ab = document.createElement("button"); ab.textContent = "⚔ Attack…";
     ab.addEventListener("click", async (ev) => { const opts = await attackOptions(t, await pcIdFor(t)); showAttackMenu(ev, id, opts); }); menu.append(ab);
   }
-  if (t.npc) { const nb = document.createElement("button"); nb.textContent = "View stat block"; nb.addEventListener("click", () => openNpcWindow(id)); menu.append(nb); }
+  if (S.isGM && t.npc) { const nb =document.createElement("button"); nb.textContent = "View stat block"; nb.addEventListener("click", () => openNpcWindow(id)); menu.append(nb); }
   const invBtn = (pcId) => { const b = document.createElement("button"); b.textContent = "Inventory"; b.addEventListener("click", (ev) => { openInventory({ tokenId: id, name, pcId, isGM: S.isGM, x: ev.clientX + 12, y: ev.clientY + 12 }); done(); }); menu.append(b); };
   if (t.npc) { if (S.isGM) invBtn(null); return; }
   const pc = t.pc ? { id: t.pc } : (await loadPcs()).find((c) => c.name.toLowerCase() === String(name).toLowerCase());
