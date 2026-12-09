@@ -26,8 +26,8 @@ import { SOURCES, statesOf, startOf } from "../puzzle/objects.js";
 import { animate, animKey, animPixels, moves } from "./anim.js";
 import { vehicleImage, vehicleSolid } from "./mapimg.js";
 import { vehicleAt, pivotOf, turnOf, decks } from "./vehicles.js";
-import { buildShell, shellLoops, shellLevels, shellMask, splitRects } from "./shell.js";
-import { buildTavern } from "./tavern.js";
+import { shellLoops, shellLevels, shellMask, splitRects } from "./shell.js";
+import { buildRoof } from "./roofs.js";
 import { buildHull } from "./hullmodel.js";
 import { floorTile, TILE } from "./floor-textures.js";
 import { BLOCKS, SCATTER, layFloor, scatterFloor } from "./floor-blocks.js";
@@ -959,7 +959,7 @@ function plan(lv) {
   return { doors, walls, gone };
 }
 
-/* ---------------- the other floors: cheap shells, no lights, no shadows ---------------- */
+/* ---------------- the other floors: cheap copies, no lights, no shadows ---------------- */
 const masks = new Map(); // floor -> what has been seen there
 const allSeen = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); allSeen.needsUpdate = true;
 // First person: the floor above seen from underneath. Only its shape is used, so players don't get its picture early;
@@ -985,18 +985,22 @@ function maskFor(lv) {
 function buildOtherFloor(lv, bottom) {
   const above = lv > nowLv(), mask = maskFor(lv), shell = new THREE.Group(), H = WALL_H;
   shell.position.y = (lv - nowLv()) * floorGap(); others.add(shell);
-  const town = !!S.map.showBuildings, faded = (m) => { if (above && !fp && !town) Object.assign(m, { transparent: true, opacity: 0.2, depthWrite: false }); return dimmed(m, town || (above && fp) ? allSeen : mask); }; // floors overhead are see-through, except in first person and Show buildings
+  const town = !!S.map.showBuildings, faded = (m, solid) => { if (above && !fp && !town && !solid) Object.assign(m, { transparent: true, opacity: 0.2, depthWrite: false }); return dimmed(m, solid || town || (above && fp) ? allSeen : mask); }; // floors overhead are see-through, except under a roof, in first person and Show buildings
+  const roofed = ([x1, y1, x2, y2]) => above && Object.values(S.map.shells || {}).some((a) => { const x = (x1 + x2) / 2 * U, y = (y1 + y2) / 2 * U; return !a.open && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h; });
   if (above && fp) ceiling(shell, lv);
   if (!above) ground(shell, moving(dimmed(new THREE.MeshLambertMaterial({ map: floorTexture(floorCanvas(lv, Math.min(Q.other, renderer.capabilities.maxTextureSize), bottom)), alphaTest: bottom ? 0 : 0.5 }), mask), lv));
   if (bottom && !above) slab(shell);
   if (!above) buildVehicles(shell, lv, (look) => dimmed(new THREE.MeshLambertMaterial(look), mask));
   if (!above) buildShips(shell, lv, (look) => dimmed(new THREE.MeshLambertMaterial(look), mask), false);
-  const p = plan(lv), blocks = [], rnd = random(lv * 13 + 5), flat = { shadows: false, into: shell };
-  if (glb) for (const name of new Set(p.walls.map((w) => w.mat || BARE_WALL))) instances(boxGeo(1, 1, 1), glb.skin(faded(new THREE.MeshLambertMaterial()), "wall", name), p.walls.filter((w) => (w.mat || BARE_WALL) === name).map((w) => ({ m: onSeg(w.seg, H / 2, H, THICK) })), flat);
-  else for (const w of p.walls) blocks.push({ m: onSeg(w.seg, H / 2, H, THICK), c: new THREE.Color(WALL_COL[w.mat] ?? 0x6d6a76).multiplyScalar(0.85 + rnd() * 0.3) });
-  for (const d of p.doors) if (d.window) blocks.push({ m: onSeg(d.seg, H * 0.18, H * 0.36, THICK), c: new THREE.Color(0x6d6a76) });
-    else if (!isOpenDoor(d.o) && d.kind !== "secret") blocks.push({ m: onSeg(d.seg, H * 0.47, H * 0.94, 0.12), c: new THREE.Color({ iron: 0x4d5964, bars: 0x3a3f48, portcullis: 0x2b2f38, curtain: 0x6e2746 }[doorStyle(d)] ?? WALL_COL[doorStyle(d)] ?? 0x5a3a22) });
-  instances(boxGeo(1, 1, 1), faded(new THREE.MeshLambertMaterial({ flatShading: true })), blocks, flat);
+  const p = plan(lv), rnd = random(lv * 13 + 5), flat = { shadows: false, into: shell };
+  for (const solid of [false, true]) {
+    const walls = p.walls.filter((w) => roofed(w.seg) === solid), doors = p.doors.filter((d) => roofed(d.seg) === solid), blocks = [];
+    if (glb) for (const name of new Set(walls.map((w) => w.mat || BARE_WALL))) instances(boxGeo(1, 1, 1), glb.skin(faded(new THREE.MeshLambertMaterial(), solid), "wall", name), walls.filter((w) => (w.mat || BARE_WALL) === name).map((w) => ({ m: onSeg(w.seg, H / 2, H, THICK) })), flat);
+    else for (const w of walls) blocks.push({ m: onSeg(w.seg, H / 2, H, THICK), c: new THREE.Color(WALL_COL[w.mat] ?? 0x6d6a76).multiplyScalar(0.85 + rnd() * 0.3) });
+    for (const d of doors) if (d.window) blocks.push({ m: onSeg(d.seg, H * 0.18, H * 0.36, THICK), c: new THREE.Color(0x6d6a76) });
+      else if (!isOpenDoor(d.o) && d.kind !== "secret") blocks.push({ m: onSeg(d.seg, H * 0.47, H * 0.94, 0.12), c: new THREE.Color({ iron: 0x4d5964, bars: 0x3a3f48, portcullis: 0x2b2f38, curtain: 0x6e2746 }[doorStyle(d)] ?? WALL_COL[doorStyle(d)] ?? 0x5a3a22) });
+    instances(boxGeo(1, 1, 1), faded(new THREE.MeshLambertMaterial({ flatShading: true }), solid), blocks, flat);
+  }
   if (above) return;
   root = shell;
   if (occupied().includes(lv)) for (const [id, prp] of Object.entries(S.map.props || {})) if (lvOf(prp) === lv && canExist(prp)) buildProp({ ...prp, id }, id);
@@ -1061,14 +1065,14 @@ function buildStatic() {
   const shells = new Set();
   for (const [id, a] of Object.entries(S.map.shells || {})) {
     shells.add(id);
-    const map = { ...S.map, objects: S.objects }, tavern = a.style === "tavern", loops = tavern ? null : shellLoops(map, a), { lv0, floors } = shellLevels(map, a);
-    const parts = tavern ? (() => { const { mask, cols, rows } = shellMask(map, a), cut = splitRects(mask); return cut.length ? cut : [{ x: 0, y: 0, w: cols, h: rows }]; })() : null;   // a tavern is built from rectangles: the main block and its wings
+    const map = { ...S.map, objects: S.objects }, flat = a.style === "keep", loops = flat ? shellLoops(map, a) : null, { lv0, floors } = shellLevels(map, a);
+    const parts = !flat ? (() => { const { mask, cols, rows } = shellMask(map, a), cut = splitRects(mask); return cut.length ? cut : [{ x: 0, y: 0, w: cols, h: rows }]; })() : null;   // a pitched roof is built from rectangles: the main block and its wings
     const sig = JSON.stringify([a, loops, parts, floors, floorGap(), S.isGM]);
     let cached = shellCache.get(id);
     if (cached?.sig !== sig) {
       if (cached) disposeTree(cached.group);
-      const group = tavern ? buildTavern(THREE, { parts, floors, open: a.open }, { deep: floorGap() }) : buildShell(THREE, { ...a, loops, floors }, { deep: floorGap() });
-      if (tavern) group.position.set(a.x / U, 0, a.y / U);
+      const group = buildRoof(THREE, { ...a, parts: parts || [], loops: loops || [], floors }, { deep: floorGap() });
+      if (!flat) group.position.set(a.x / U, 0, a.y / U);
       const tops = [], strips = [], stacks = [];   // roofs, their shingle strips and chimneys, for the brick look
       group.traverse(o => {
         if (!o.material) return;

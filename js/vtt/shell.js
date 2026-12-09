@@ -79,36 +79,35 @@ export function moveFloor(list, from, to) {
   return next;
 }
 
+// Which cells the walls and doors close in: flood from outside, stepping between cell centres, and stop at any line crossed.
+// A wall on a grid line therefore bounds the cells exactly, so the roof sits on it.
 export function wallMask(polylines, portals, cols, rows) {
-  const walls = Array.from({ length: rows }, () => Array(cols).fill(false));
+  const blocked = new Set(), NUDGE = .501;   // a hair off centre, so no wall runs exactly through one
   const segment = (a, b) => {
-    for (let y = Math.max(0, Math.ceil(Math.min(a.y, b.y)) - 1); y <= Math.min(rows - 1, Math.floor(Math.max(a.y, b.y))); y++) {
-      for (let x = Math.max(0, Math.ceil(Math.min(a.x, b.x)) - 1); x <= Math.min(cols - 1, Math.floor(Math.max(a.x, b.x))); x++) {
-        let enter = 0, leave = 1;
-        for (const [start, delta, low] of [[a.x, b.x - a.x, x], [a.y, b.y - a.y, y]]) {
-          if (delta === 0) { if (start < low || start > low + 1) leave = -1; }
-          else {
-            const t0 = (low - start) / delta, t1 = (low + 1 - start) / delta;
-            enter = Math.max(enter, Math.min(t0, t1)); leave = Math.min(leave, Math.max(t0, t1));
-          }
-        }
-        if (enter <= leave) walls[y][x] = true;
+    for (const [along, across, count, tag] of [['x', 'y', rows, 'x'], ['y', 'x', cols, 'y']]) {
+      for (let line = 0; line < count; line++) {
+        const c = line + NUDGE;
+        if ((a[across] > c) === (b[across] > c)) continue;
+        const at = a[along] + (c - a[across]) / (b[across] - a[across]) * (b[along] - a[along]);
+        blocked.add(`${tag}${Math.floor(at - NUDGE)},${line}`);   // the step from that cell to the next one
       }
     }
   };
   for (const line of polylines) for (let i = 1; i < line.length; i++) segment(line[i - 1], line[i]);
   for (const portal of portals) segment(...portal.bounds);
   const outside = Array.from({ length: rows }, () => Array(cols).fill(false)), queue = [];
-  const visit = (x, y) => {
-    if (x < 0 || y < 0 || x >= cols || y >= rows || walls[y][x] || outside[y][x]) return;
+  const visit = (x, y, step) => {
+    if (x < 0 || y < 0 || x >= cols || y >= rows || outside[y][x] || blocked.has(step)) return;
     outside[y][x] = true; queue.push([x, y]);
   };
-  for (let x = 0; x < cols; x++) { visit(x, 0); visit(x, rows - 1); }
-  for (let y = 0; y < rows; y++) { visit(0, y); visit(cols - 1, y); }
+  for (let x = 0; x < cols; x++) { visit(x, 0, `y-1,${x}`); visit(x, rows - 1, `y${rows - 1},${x}`); }
+  for (let y = 0; y < rows; y++) { visit(0, y, `x-1,${y}`); visit(cols - 1, y, `x${cols - 1},${y}`); }
   for (let i = 0; i < queue.length; i++) {
-    const [x, y] = queue[i]; visit(x - 1, y); visit(x + 1, y); visit(x, y - 1); visit(x, y + 1);
+    const [x, y] = queue[i];
+    visit(x - 1, y, `x${x - 1},${y}`); visit(x + 1, y, `x${x},${y}`);
+    visit(x, y - 1, `y${y - 1},${x}`); visit(x, y + 1, `y${y},${x}`);
   }
-  if (!walls.some((row, y) => row.some((wall, x) => !wall && !outside[y][x]))) return null;
+  if (outside.every(row => row.every(Boolean))) return null;
   // shortcut: enclosed courtyards count as inside, add courtyard exclusions when needed.
   return outside.map(row => row.map(reached => !reached));
 }
@@ -193,76 +192,3 @@ export function pictureShape(loops, { x, y }) {
 }
 
 export const pictureUV = (x, y, { x: left = 0, y: top = 0, w, h }) => [(x - left) / w, 1 - (y - top) / h];
-
-export function buildShell(THREE, { style, loops, floors, open }, { deep }) {
-  const group = new THREE.Group();
-  if (!loops.length || floors < 1) return group;
-  const height = floors * deep, parts = { wall: [], trim: [], window: [], roof: [] };
-  const box = (kind, x, y, z, w, h, d, tilt = 0) => parts[kind].push([x, y, z, w, h, d, tilt]);
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  for (const loop of loops) for (const [x, z] of loop) {
-    x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
-  }
-  for (const loop of loops) for (let i = 0; i < loop.length - 1; i++) {
-    const [ax, az] = loop[i], [bx, bz] = loop[i + 1], horizontal = az === bz;
-    const length = Math.abs(bx - ax) + Math.abs(bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2;
-    box('wall', cx, height / 2, cz, horizontal ? length : .16, height, horizontal ? .16 : length);
-    for (let f = 0; f < floors; f++) {
-      for (let n = .5; n < length; n += 2) {
-        const x = ax + (bx - ax) * n / length, z = az + (bz - az) * n / length;
-        box('window', x, f * deep + deep * .6, z, horizontal ? .22 : .21, .32, horizontal ? .21 : .22);
-      }
-      if (style === 'tavern') {
-        box('trim', cx, f * deep + .1, cz, horizontal ? length : .22, .17, horizontal ? .22 : length);
-        for (let n = 0; n < length; n += 2) box('trim', ax + (bx - ax) * n / length, f * deep + deep / 2, az + (bz - az) * n / length, .22, deep, .22);
-      }
-    }
-    if (style === 'keep') {
-      for (let n = .35; n < length; n += 1) box('trim', ax + (bx - ax) * n / length, height + .3, az + (bz - az) * n / length, .6, .6, .6);
-      for (let row = 0; row < height / .6; row++) for (let n = 0; n <= length; n++) {
-        const start = Math.max(0, n - (row % 2) * .5), end = Math.min(length, n + 1 - (row % 2) * .5);
-        if (end > start) box('trim', ax + (bx - ax) * (start + end) / (2 * length), row * .6 + .28, az + (bz - az) * (start + end) / (2 * length), horizontal ? end - start - .04 : .19, Math.min(.55, height - row * .6), horizontal ? .19 : end - start - .04);
-      }
-    }
-  }
-  const colors = { wall: style === 'keep' ? 0x696b72 : style === 'hut' ? 0x9e7852 : 0xe2d5af, trim: style === 'keep' ? 0x92959a : 0x493124, window: 0x172436, roof: style === 'keep' ? 0x777980 : style === 'hut' ? 0xbda459 : 0x643d32 };
-  const skins = { wall: ['wall', style === 'keep' ? 'ashlar' : style === 'hut' ? 'wood' : 'plaster'], trim: ['wall', style === 'keep' ? 'stone' : 'wood'], roof: ['roof', style === 'keep' ? 'stone' : style === 'hut' ? 'thatch' : 'tile'] };
-  const material = kind => {
-    const made = new THREE.MeshStandardMaterial({ color: colors[kind], roughness: 1, side: THREE.DoubleSide });
-    if (skins[kind]) made.userData = { ...made.userData, skin: skins[kind] };   // the painted look reads this
-    return made;
-  };
-  if (!open && style === 'keep') {
-    const shapes = THREE.ShapeUtils.isClockWise;
-    const outer = loops.filter(l => !shapes(l.map(p => new THREE.Vector2(...p))));
-    const holes = loops.filter(l => shapes(l.map(p => new THREE.Vector2(...p))));
-    for (const loop of outer) {
-      const shape = new THREE.Shape(loop.map(([x, z]) => new THREE.Vector2(x, -z)));
-      for (const hole of holes) {
-        let inside = false;
-        const [x, z] = hole[0];
-        for (let i = 0, j = loop.length - 2; i < loop.length - 1; j = i++) {
-          const a = loop[i], b = loop[j];
-          if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
-        }
-        if (inside) shape.holes.push(new THREE.Path(hole.map(([a, b]) => new THREE.Vector2(a, -b))));
-      }
-      const roof = new THREE.Mesh(new THREE.ShapeGeometry(shape), material('roof'));
-      roof.rotation.x = -Math.PI / 2; roof.position.y = height; group.add(roof);
-    }
-  } else if (!open) {
-    // shortcut: pitched roofs span the bounding box, use polygon roofs when courtyard roofs matter.
-    const half = (z1 - z0) / 2 + .3, rise = style === 'hut' ? Math.min(1.2, half * .55) : Math.min(3, half * .7);
-    for (const sign of [-1, 1]) {
-      const tilt = sign * Math.atan2(rise, half);
-      box('roof', (x0 + x1) / 2, height + rise / 2, (z0 + z1) / 2 + sign * half / 2, x1 - x0 + .6, .18, Math.hypot(half, rise), tilt);
-      if (style === 'hut') for (let n = .2; n < half; n += .45) box('roof', (x0 + x1) / 2, height + rise * (1 - n / half) + .13, (z0 + z1) / 2 + sign * n, x1 - x0 + .65, .1, .12, tilt);
-    }
-  }
-  for (const [kind, items] of Object.entries(parts)) if (items.length) {
-    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material(kind), items.length), dummy = new THREE.Object3D();
-    items.forEach(([x, y, z, w, h, d, tilt], i) => { dummy.position.set(x, y, z); dummy.scale.set(w, h, d); dummy.rotation.x = tilt; dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); });
-    mesh.instanceMatrix.needsUpdate = true; group.add(mesh);
-  }
-  return group;
-}
