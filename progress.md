@@ -2,6 +2,11 @@
 
 ## 2026-12-09
 
+- **Spell areas that stay:** Area > **Stays**, then drag; remove with its ✕ in the Area bar (`map/areas`).
+- **Auras:** token menu > Settings > **Aura**, 5 to 30 ft, follows the token (`tokens/<id>/ring`).
+- **Movement count:** during combat a badge shows the active creature's feet used against its speed (`js/vtt/movecount.js`).
+  Players still cannot move in combat. Tried on a GM test table; not on the player page, in Bricks or with a real sheet.
+  192 tests pass.
 - **Fixed holes between floors:** walls on other floors now reach across the gap between levels. Checked in Classic on a
   three-floor test table; not in Bricks or on a real map.
 - **One hero creator:** Blockfolk 2 is deleted. A hero code is the only saved data; Classic and Bricks just draw it

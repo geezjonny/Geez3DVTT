@@ -33,6 +33,7 @@ import { initInitiative, addToInitiative, removeFromInitiative, inInitiative, st
 import { initScenes } from "./scenes.js";
 import { initImages, imageAt, imageFields, removeImage } from "./images.js";
 import { initMeasure } from "./measure.js";
+import { initMoveCount } from "./movecount.js";
 import { initDice } from "./dice.js";
 import { initHandouts } from "./handouts.js";
 import { initRollCall } from "./rollcall.js";
@@ -101,7 +102,7 @@ const townButton = addBarButton({ id: "buildings", label: "Show buildings", titl
 watch("map/showBuildings", (v) => { S.map.showBuildings = !!v; townButton.classList.toggle("on", !!v); townButton.setAttribute("aria-pressed", !!v); S.refresh3d?.(); });
 document.addEventListener("vttpicture", () => drawMap());   // a ship picture arrived: redraw
 
-initTools(); initView(); initInitiative(); initScenes(); initImages(); initRefImage(); initMapImage(); initReplace(); initMeasure(); initDice(); initHandouts(); initRollCall(); initAtmosphere(); initAttack(); initCmd(); initTable(); initExplored();
+initTools(); initView(); initInitiative(); initScenes(); initImages(); initRefImage(); initMapImage(); initReplace(); initMeasure(); initMoveCount(); initDice(); initHandouts(); initRollCall(); initAtmosphere(); initAttack(); initCmd(); initTable(); initExplored();
 S.exploredRedraw = () => { drawMap(); drawTokens(); };
 {   // floor switcher on the VTT toolbar: players see the floor name, the GM gets up/down and can rename it
   const box = document.createElement("div"); box.id = "floorsw";
@@ -399,6 +400,11 @@ async function buildTokenMenu(menu, id, done, alive) {
     const row = document.createElement("label"); row.append("Size "); const pick = document.createElement("select");
     for (const [value, text] of [[0.5, "Tiny"], [0.75, "Small"], [1, "Medium"], [2, "Large"], [3, "Huge"], [4, "Gargantuan"]]) pick.add(new Option(text, value, false, value === (Number(t.size) || 1)));
     pick.addEventListener("change", () => put(`tokens/${id}/size`, pick.value === "1" ? null : Number(pick.value))); row.append(pick); menu.append(row);
+  }
+  if (S.isGM || (canMove(id) && !S.paused)) {   // an aura around the token, such as Spirit Guardians (15 ft)
+    const row = document.createElement("label"); row.append("Aura "); const pick = document.createElement("select");
+    for (const ft of [0, 5, 10, 15, 20, 30]) pick.add(new Option(ft ? `${ft} ft` : "None", ft, false, ft === (Number(t.ring) || 0)));
+    pick.addEventListener("change", () => put(`tokens/${id}/ring`, Number(pick.value) || null)); row.append(pick); menu.append(row);
   }
   if (S.isGM) { const pb = document.createElement("button"); pb.textContent = "Picture…"; pb.addEventListener("click", () => { done(); openTokenPicker(id); }); menu.append(pb); }
   if (S.isGM) { const mb = document.createElement("button"); mb.textContent = "3D mini…"; mb.addEventListener("click", (ev) => { done(); miniMenu(ev, id); }); menu.append(mb); }
@@ -758,7 +764,8 @@ if (!S.isGM) {   // players can look through their character's eyes: drag to loo
     drag.moved = true;
     if (drag.vehicle) return slideVehicle(g);
     drag.cell = cellOf(g);
-    if (drag.piece) S.v3d.dragPiece(drag.piece, drag.id, drag.cell, drag.from); else S.v3d.dragToken(drag.id, drag.cell);
+    if (drag.piece) S.v3d.dragPiece(drag.piece, drag.id, drag.cell, drag.from);
+    else { S.v3d.dragToken(drag.id, drag.cell); document.dispatchEvent(new CustomEvent("vtt-tokendrag", { detail: { id: drag.id, cell: drag.cell } })); }
   });
   const end = (e) => {
     if (!drag) return; const d = drag; drag = null;
