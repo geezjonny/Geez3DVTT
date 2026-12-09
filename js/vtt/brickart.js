@@ -1,4 +1,4 @@
-// The brick look from brick.html for the table (gm-brick.html): studded baseplates, tiled floors, walls of real bricks
+// The brick look from brick.html for the table: studded baseplates, tiled floors, walls of real bricks
 // sitting on a row of studs, and brick door frames. Units are the table's: 1 = one 5 ft square = 3×3 studs.
 const S = 3, whole = (v) => Math.abs(v - Math.round(v)) < 0.2;
 

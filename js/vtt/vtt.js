@@ -626,7 +626,7 @@ function showActionMenu(e, title, items, fields = [], extra) {
   menu.style.left = e.clientX + "px"; menu.style.top = e.clientY + "px"; document.body.appendChild(menu);
   const r = menu.getBoundingClientRect(); menu.style.left = Math.max(4, Math.min(innerWidth - r.width - 4, e.clientX)) + "px"; menu.style.top = Math.max(4, Math.min(innerHeight - r.height - 4, e.clientY)) + "px";
 }
-// The brick table (gm-brick.html) edits a token's minifig in blockfolk2.html, which posts the design back here.
+// The brick look edits a token's minifig in blockfolk2.html, which posts the design back here.
 // It is kept in `brick`, beside `mini`, so the other pages keep their figure.
 const brickLook = () => document.documentElement.dataset.look === "brick";
 function editBrick(id) {
