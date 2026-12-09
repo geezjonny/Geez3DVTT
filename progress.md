@@ -2,6 +2,9 @@
 
 ## 2026-12-09
 
+- Deleted `brick.html`, the standalone brick map editor. Nothing linked to it.
+- Looked at folding Blockfolk 2 into Blockfolk as a brick mode; **keeping both for now** (brick mode would lose
+  Blockfolk 2's own choices).
 - **Shells are now roofs only** (`js/vtt/roofs.js`, replaces `tavern.js`), sitting on the map's own walls so real doors
   show. Right-click for Tavern, Castle (old "keep"), Chapel, Palace or Hut. Upper-floor walls are solid under a roof.
   Checked in Classic and Bricks on a test table; not on a real map or in first person. Left: imported walls with small
