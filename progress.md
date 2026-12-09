@@ -2,6 +2,10 @@
 
 ## 2026-12-09
 
+- **Minifig and hair STLs baked into `js/vtt/minifig-data.js`** (`tools/bake-stl.cjs`): 770 KB instead of 3.3 MB, nothing
+  fetched. The `.stl` files stay as originals. Only the default hero checked by eye, not every hair or the brick table.
+- Deleted the uncommitted hair downloads (Thingiverse 1427220, 5100301, 6496645), the folkkit and fighter experiments,
+  `blockfolk2-old.html` and old test pages. Removed `game-night.cmd`. `bake-dragon.cjs` can now bake any one-texture model.
 - **Bricks are now a mode, not a separate page:** GM's **Look** menu (next to Quality) picks Classic or Bricks, and
   player pages follow. `?look=classic` or `?look=brick` overrides it in one browser. `gm-brick.html` just forwards.
   Brick code only loads in brick mode.

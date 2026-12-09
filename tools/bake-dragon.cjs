@@ -1,9 +1,11 @@
-// node tools/bake-dragon.cjs   (art/illithid_dragon.bbmodel -> js/vtt/dragon-data.js)
+// node tools/bake-dragon.cjs [art/model.bbmodel EXPORT_NAME js/vtt/out-data.js]
+// With no arguments: art/illithid_dragon.bbmodel -> DRAGON in js/vtt/dragon-data.js. Any one-texture model bakes the same way.
 // Turns the dragon into plain data: no texture, no fetch. Every face keeps the average colour of the picture under it
 // (the model's texture is a handful of colour swatches), so the table draws it with vertex colours.
 // Cubes stay cubes (from/to/origin/rotation + one colour per side); meshes become triangles. Animations are keyed by bone name.
 const fs = require("fs"), zlib = require("zlib"), path = require("path");
-const root = path.join(__dirname, ".."), model = JSON.parse(fs.readFileSync(path.join(root, "art/illithid_dragon.bbmodel"), "utf8"));
+const root = path.join(__dirname, ".."), [src = "art/illithid_dragon.bbmodel", NAME = "DRAGON", dest = "js/vtt/dragon-data.js"] = process.argv.slice(2);
+const model = JSON.parse(fs.readFileSync(path.join(root, src), "utf8"));
 if (model.textures.length !== 1) throw new Error("needs exactly one texture");
 
 // minimal PNG reader: 8-bit RGB or RGBA, not interlaced (what Blockbench saves)
@@ -98,11 +100,11 @@ for (const a of model.animations) {
   animations[a.name] = { len: a.length, loop: a.loop === "loop", tracks };
 }
 
-const out = `// Generated from art/illithid_dragon.bbmodel by tools/bake-dragon.cjs. Do not edit.
+const out = `// Generated from ${src} by tools/bake-dragon.cjs. Do not edit.
 // palette: the colours the faces use. bones: n name, o joint, r rotation, e parts, k child bones.
 // A cube part has from/to/at/rot and c: a palette index per side (east, west, up, down, south, north; -1 not drawn).
 // A mesh part has v (x,y,z per vertex) and t (a,b,c,palette index per triangle). Animation keys are [time, smooth, x, y, z].
-export const DRAGON = ${JSON.stringify({ palette, bones, animations })};
+export const ${NAME} = ${JSON.stringify({ palette, bones, animations })};
 `;
-fs.writeFileSync(path.join(root, "js/vtt/dragon-data.js"), out);
-console.log(`dragon-data.js: ${(out.length / 1024).toFixed(1)} KB, ${palette.length} colours, ${names.length} bones`);
+fs.writeFileSync(path.join(root, dest), out);
+console.log(`${dest}: ${(out.length / 1024).toFixed(1)} KB, ${palette.length} colours, ${names.length} bones`);
