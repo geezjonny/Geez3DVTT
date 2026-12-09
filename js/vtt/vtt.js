@@ -2,7 +2,7 @@
 import { watch, watchAt, read, readAt, txnAt, put as rawPut, patch as rawPatch } from "../store.js";
 import { put, patch } from "./undo.js";
 import { play } from "./fx/fx.js";
-import { KINDS, SOURCES, behaviorsFor, statesOf, evaluate, onFired, newObject, demo, demoMap } from "../puzzle/index.js";
+import { KINDS, SOURCES, SHOTS, hitBy, behaviorsFor, statesOf, evaluate, onFired, newObject, demo, demoMap } from "../puzzle/index.js";
 import { $, S, cellOf, mapSize, tokenName } from "./state.js";
 import { initWalk } from "./walk.js";
 // Players walk their own token smoothly with WASD / arrow keys: see walk.js.
@@ -58,7 +58,8 @@ import { propParts } from "./propmodels.js";
 import { canReach } from "./reach.js";
 import { initTools, setTool, makeShip, duplicate, snapFor, toolDown, toolMove, toolUp, roofAt, shellAt, fogAt, wallAt, floorAt, settingsFor } from "./tools.js";
 import { renderPanel, openLogic } from "./panel.js";
-import { initAttack, attackOptions, beginAttack, sheetOf } from "./attack.js";
+import { initAttack, attackOptions, beginAttack, sheetOf, parseDice } from "./attack.js";
+import { openChest } from "./chest.js";
 import { initJoin } from "./join.js";
 import { initLoot } from "./loot.js";
 import { initTable } from "./table.js";
@@ -130,7 +131,7 @@ watch("objects", (v) => {
   if (before) for (const [id, o] of Object.entries(S.objects)) if (o.kind === "door" && before[id] && before[id] !== o.state && (S.isGM || visibleToPlayer(o, Object.values(S.map.fog || {}), false, S.currentVisible, S.map.exploredEnabled !== false))) play(o.state === "open" ? "door-open" : "door-close");
   prevStates = Object.fromEntries(Object.entries(S.objects).map(([id, o]) => [id, o.state]));
   if (S.isGM && before) for (const [id, o] of Object.entries(S.objects))   // an event output just fired
-    if (KINDS[o.kind]?.role === "event" && o.state === "fired" && before[id] === "armed") { rawPatch(onFired(id, o).changes); if (o.kind === "initiative") startInitiative(); }
+    if (KINDS[o.kind]?.role === "event" && o.state === "fired" && before[id] === "armed") { rawPatch(onFired(id, o).changes); if (o.kind === "initiative") startInitiative(); if (SHOTS[o.kind]) trapHits(id, o); }
   drawWalls(); drawObjects(); renderPanel(); afterChange(); document.dispatchEvent(new Event("vttobjectschanged"));
 });
 watch("tokens", (v) => { S.tokens = v || {}; followOwnFloor(); drawTokens(); drawTray(); afterChange(); document.dispatchEvent(new Event("tokenschanged")); trackPcs(); carry(); });
@@ -168,7 +169,29 @@ function liveMenu(pcId) {
   if (c?.hp_max && tid && S.tokPc[tid] === pcId) tokMenu.children[1].textContent = `HP: ${c.hp_current ?? c.hp_max} / ${c.hp_max}${c.temp_hp ? ` (+${c.temp_hp} temp)` : ""}`;
 }
 watch("groups", (v) => { S.groups = v || {}; renderPanel(); afterChange(); });
-watch("events/last", (e) => { if (S.isGM && e && e.t > loadedAt) { const t = $("#toast"); t.textContent = e.text; t.style.display = "block"; setTimeout(() => (t.style.display = "none"), 3500); } });
+let lastEvent = null;   // what is there on opening is old news
+watch("events/last", (e) => {
+  const fresh = lastEvent != null && e && e.t !== lastEvent; lastEvent = e?.t ?? 0;
+  if (fresh && e.shot) S.v3d?.playShot(e.shot);
+  if (S.isGM && e && e.t > loadedAt) { const t = $("#toast"); t.textContent = e.text; t.style.display = "block"; setTimeout(() => (t.style.display = "none"), 3500); }
+});
+// A trap that went off: roll its damage and let the GM apply it to whoever was caught, in full or halved for a save.
+function trapHits(id, o) {
+  const hit = hitBy(o, S.tokens), shot = SHOTS[o.kind]; if (!hit.length) return;
+  const { dice, mod } = parseDice(o.damage || shot.damage), total = dice.reduce((n, sides) => n + 1 + Math.floor(Math.random() * sides), mod);
+  const w = floatWindow({ id: "traphit-" + id, title: `${o.label} hits`, x: 260, y: 140 });
+  const head = document.createElement("div"); head.textContent = `${total} ${shot.type} (${o.damage || shot.damage})`;
+  w.body.replaceChildren(head, ...hit.map((tid) => {
+    const row = document.createElement("div"), name = document.createElement("b"); name.textContent = tokenName(tid) + " "; row.append(name);
+    for (const [text, amount] of [["Full", total], ["Half", Math.floor(total / 2)], ["Miss", 0]]) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = text;
+      b.addEventListener("click", () => { applyTokenDamage(tid, amount, shot.type); row.replaceChildren(name, amount ? `took ${amount}` : "missed"); });
+      row.append(b, " ");
+    }
+    return row;
+  }));
+  w.show();
+}
 // Only the GM client runs the rules, so two clients never race.
 function afterChange() {
   if (!S.isGM) return;
@@ -770,15 +793,24 @@ function interactMenu(e, id) {   // players: right-click a lever, dial or door
   const o = S.objects[id]; if (!usable(o) || o.hidden) return;
   e.preventDefault(); showActionMenu(e, KINDS[o.kind].label, [["Interact", () => useObject(id)]]);
 }
-// Chests open like doors: anyone whose character can reach one.
-const chestItem = (id, a) => (a.kind === "chest" ? [[a.open ? "Close" : "Open", () => useChest(id)]] : []);
+// Chests open like doors: anyone whose character can reach one. The GM fills it; players take from an open one.
+const chestItem = (id, a) => (a.kind === "chest" ? [[a.open ? "Close" : "Open", () => useChest(id)], ...(S.isGM || a.open ? [[S.isGM ? "Contents…" : "Look inside", () => lookInside(id)]] : [])] : []);
+const reaches = (a) => { const mine = S.tokens[myTokenId()]; return !!mine && canReach(mine, a); };
+function lookInside(id) {
+  const a = S.map.props?.[id]; if (!a) return;
+  if (!S.isGM && !reaches(a)) return toast("You can't reach that from here.");
+  openChest({ id, isGM: S.isGM, pcId: () => pcIdFor(S.tokens[myTokenId()]), blocked: () => {
+    const now = S.map.props?.[id];
+    return S.paused ? "The game is paused." : !now?.open || now.hidden ? "The chest is closed." : reaches(now) ? "" : "You can't reach that from here.";
+  } });
+}
 function chestMenu(e, id) {
   const a = S.map.props?.[id]; if (a?.kind !== "chest" || a.hidden) return;
   e.preventDefault(); showActionMenu(e, "Chest", chestItem(id, a));
 }
 function useChest(id) {
   const a = S.map.props?.[id]; if (a?.kind !== "chest" || (!S.isGM && (S.paused || a.hidden))) return;
-  if (!S.isGM) { const mine = S.tokens[myTokenId()]; if (!mine || !canReach(mine, a)) return toast("You can't reach that from here."); }
+  if (!S.isGM && !reaches(a)) return toast("You can't reach that from here.");
   play("click"); return put(`map/props/${id}/open`, a.open ? null : true);
 }
 function useObject(id) {

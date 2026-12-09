@@ -48,3 +48,23 @@ export function addCoins(current, coins) {
   for (const [k, n] of Object.entries(coins)) purse[k] = (Number(purse[k]) || 0) + n;
   return purse;
 }
+
+// Moves one item (or, with no item, the coins) from a chest at `at` to a character. It leaves the chest first, in a
+// transaction, so two players cannot both get it; if the sheet does not save, it goes back. Returns what to tell the player.
+export async function takeFromChest({ txn, txnAt }, at, pc, item) {
+  const path = item ? `${at}/inventory/${item.key}` : `${at}/coin_purse`;
+  let got = null;
+  const done = await txn(path, (now) => { got = now; return now && null; });
+  if (!done || !got) return "Someone else took that.";
+  try {
+    const saved = item
+      ? await txnAt(`characters/pcs/${pc}/inventory`, (bag) => addToBag(bag, [{ ...got, qty: Number(got.qty ?? 1) || 1 }]))
+      : await txnAt(`characters/pcs/${pc}/coin_purse`, (purse) => addCoins(purse, got));
+    if (saved?.committed === false) throw new Error("the sheet changed");
+    return item ? `You took ${got.name}.` : "You took the coins.";
+  } catch (err) {
+    console.warn("Chest item not saved", err);
+    await txn(path, (now) => (item ? now || got : addCoins(now, got)));
+    return `Not saved (${err.message}). It is still in the chest.`;
+  }
+}

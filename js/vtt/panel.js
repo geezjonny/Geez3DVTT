@@ -1,5 +1,5 @@
 // GM puzzle panel: palette, inspector, chips, group list, and chip dragging.
-import { KINDS, statesOf, actionsOf, conditionsOf, resetAll, newObject } from "../puzzle/index.js";
+import { KINDS, SHOTS, statesOf, actionsOf, conditionsOf, resetAll, newObject } from "../puzzle/index.js";
 import { put, patch } from "./undo.js";
 import { $, S, emptyDraft, cellName, label } from "./state.js";
 import { drawObjects } from "./draw.js";
@@ -64,7 +64,7 @@ function inspector() {
   if (o.kind === "door") h += f(`<select data-p="dir"><option value="h" ${o.dir !== "v" ? "selected" : ""}>horizontal</option><option value="v" ${o.dir === "v" ? "selected" : ""}>vertical</option></select>`);
   if (o.kind === "plate" || o.kind === "tripwire") h += f(`<label><input data-p="latch" type="checkbox" ${o.latch ? "checked" : ""}> stays down</label>`);
   if (o.kind === "sight") h += f(`sees <select data-p="sees"><option value="player" ${o.sees !== "npc" ? "selected" : ""}>players</option><option value="npc" ${o.sees === "npc" ? "selected" : ""}>NPCs / enemies</option></select>`) + f(`range <input data-p="range" type="number" min="1" max="30" value="${o.range || 6}" style="width:3.5rem"> cells`) + f(`<label><input data-p="latch" type="checkbox" ${o.latch ? "checked" : ""}> stays triggered</label>`);
-  if (o.kind === "stone") h += f(`<button data-pickprop="${lastSel}">rolls to ${o.to ? cellName(o.to) : "… (click map)"}</button>`);
+  if (SHOTS[o.kind]) h += f(`<button data-pickprop="${lastSel}">${o.kind === "stone" ? "rolls to" : "aims at"} ${o.to ? cellName(o.to) : "… (straight ahead; click to pick)"}</button>`) + f(`damage <input data-p="damage" value="${(o.damage || SHOTS[o.kind].damage).replace(/"/g, "&quot;")}" style="width:5rem">`);
   if (o.kind === "spawn") h += f(`enemy HP <input data-p="hp" type="number" min="1" value="${o.hp || 5}" style="width:3.5rem">`);
   return h + f(`<button data-delobj="${lastSel}" class="danger">Delete object</button>`);
 }

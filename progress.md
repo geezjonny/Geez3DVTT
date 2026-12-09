@@ -2,6 +2,12 @@
 
 ## 2026-12-09
 
+- **Chests hold items and coins:** GM right-clicks a chest > **Contents…**; players open it and use **Look inside** to take
+  things into their sheet (`js/vtt/chest.js`). Tried on a test table with Kairon, whose sheet was then put back.
+- **Traps hit things:** catapult, cannon, ballista and rolling stone fire straight ahead (or at a spot picked in Logic), and
+  the GM gets Full / Half / Miss for each creature caught. Firing reveals a trap; **Reset** hides it again.
+- Left: shot animation and target picker not seen on screen; cannon, ballista and stone only covered by tests; shots pass
+  through walls. 230 tests pass.
 - Deleted `brick.html`, the standalone brick map editor. Nothing linked to it.
 - Looked at folding Blockfolk 2 into Blockfolk as a brick mode; **keeping both for now** (brick mode would lose
   Blockfolk 2's own choices).

@@ -8,7 +8,7 @@
 //         { id, action: "move", to:{x,y} } level-based for objects (back to start when unmet), once for tokens
 //         { id, action: "fire" }           edge-based, latches "fired" until a GM reset (event kinds)
 
-import { statesOf, startOf, derive, inCell, isSensor } from "./objects.js";
+import { statesOf, startOf, derive, inCell, isSensor, HIDDEN_AT_START } from "./objects.js";
 
 // Returns { "objects/door1/state": "open", ... } paths relative to /test. Empty when nothing changes.
 export function evaluate({ objects = {}, groups = {}, tokens = {}, blockers = [], props = {}, walls = {} }) {
@@ -73,12 +73,13 @@ export function evaluate({ objects = {}, groups = {}, tokens = {}, blockers = []
   return changes;
 }
 
-// Put everything back to its start state and start position.
+// Put everything back to its start state and start position, and hide the traps again.
 export function resetAll(objects = {}, groups = {}) {
   const c = {};
   for (const [id, o] of Object.entries(objects)) {
     c[`objects/${id}/state`] = o.start ?? startOf(o);
     if (o.links) c[`objects/${id}/was`] = o.start ?? startOf(o);
+    if (HIDDEN_AT_START.includes(o.kind)) c[`objects/${id}/hidden`] = true;
     if (o.sx != null) { c[`objects/${id}/x`] = o.sx; c[`objects/${id}/y`] = o.sy; }
   }
   for (const id of Object.keys(groups)) c[`groups/${id}/met`] = false;

@@ -6,12 +6,10 @@ Gaps checked against this code on 2026-11-26. Tick an item when it works and has
 
 - [ ] Friday's maps checked in the new look
 - [ ] A phone and the weakest player PC
-- [ ] Chest contents: items and coins players can take (chests already open)
 - Later: more props, monsters, walking and emotes, beast races, halfling and goliath proportions
 
 ## Missing from GeezVTT
-- [ ] **Chest contents:** GM adds SRD or custom items and coins; players right-click > Interact and take them into the bag
-      they see in `companion.html`.
+- [ ] **Chest contents** (built 2026-12-09, try at the table): right-click a chest > Contents / Look inside.
 - [ ] **Loot generator** for chests (four tiers).
 - [ ] **Other containers:** crates, barrels, wardrobes and the like.
 - [ ] **Rename and remove floors.**
@@ -20,10 +18,10 @@ Gaps checked against this code on 2026-11-26. Tick an item when it works and has
 - [ ] **Deck of Chance push and Card Creator** from the table (check first whether the GM companion covers these).
 
 ## Traps and connections
-- [ ] **Traps do something when activated:** a catapult only shows a "fires!" notice.
+- [ ] **Traps do something when activated** (built 2026-12-09, try at the table): cannon, catapult, ballista and stone hit and damage.
 - [ ] **Projectile and explosive traps** (dispensers).
 - [ ] **Catapult, rolling stone and spawn in the Props window** (today only in the Traps window).
-- [ ] **Reset re-hides revealed traps.**
+- [ ] **Reset re-hides revealed traps** (built 2026-12-09, try at the table).
 - [ ] **Hidden doors look hidden to the GM** (hidden props and walls already show faded).
 
 ## Built, but no button
