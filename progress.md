@@ -2,6 +2,8 @@
 
 ## 2026-12-09
 
+- Added a code-built **Ponytail** hair. Next, from a look over blockfolk2: class weapons, hoods, more code-built hair,
+  more poses; later, rebuild the two downloaded hairs in code and use these figures as table tokens.
 - Later: **Face style > Feminine** (all six expressions); the full beard is now a moulded 3D piece; flame hair no longer
   animates; the Cap hat is gone; **Roll a hero** now also rolls eyewear, scars, tattoos and facial hair.
 - **New `blockfolk2.html`: a brick-minifig character creator**, with `blockfolk.html`'s controls (race, class, undo, party,

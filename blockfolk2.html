@@ -152,7 +152,7 @@ const OPTS = [
   { k:"faceStyle", t:"Face style", sel:[["rugged","Rugged"],["fem","Feminine"]] },
   { k:"face",  t:"Expression", sel:[["happy","Stoic"],["smile","Fanged grin"],["surprised","Haunted"],["wink","Scarred"],["angry","Snarl"],["sleepy","Weary"]] },
   { k:"eyeC",  t:"Eye colour", sw:[["Amber","#f59e0b"],["Blood","#dc2626"],["Frost","#7dd3fc"],["Fel","#84cc16"],["Arcane","#a855f7"],["Hazel","#8a5a24"],["Pale","#cbd5e1"]] },
-  { k:"hair",  t:"Hair", sel:[["none","Bald"],["long","Long"],["quiff","Quiff"],["hp","Bob"],["fire","Flame"],["bald","Bald cap"]] },
+  { k:"hair",  t:"Hair", sel:[["none","Bald"],["long","Long"],["quiff","Quiff"],["hp","Bob"],["fire","Flame"],["pony","Ponytail"],["bald","Bald cap"]] },
   { k:"hairC", t:"Hair colour", sw:[["Raven","#15121a"],["Brown","#4a2c17"],["Auburn","#7c2d12"],["Straw","#c9a24b"],["Ash","#8b8d91"],["White","#e5e1d8"],["Nightshade","#3b2a5c"]] },
   { k:"headType", t:"Head", sel:[["minifig","Minifig"],["dragon","Dragonborn"]] },
   { k:"beard",   t:"Facial hair", sel:[["none","None"],["stubble","Stubble"],["mustache","Moustache"],["goatee","Goatee"],["chops","Mutton chops"],["full","Full beard"]] },
@@ -567,6 +567,35 @@ const fullBeard = (() => {
   g.computeVertexNormals(); return mesh(g, beardMat, head);
 })();
 
+// ponytail: one moulded shell with strands swept into the grooves, and a tail tied high at the back
+const ponyHair = (g) => {
+  g.scale.set(1, 1, 1); // built to the head's real size, unlike the hats
+  const mat = M.hair, ease = (t) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
+  mat.side = THREE.DoubleSide;
+  const surface = (cols, rows, point) => { const geo = new THREE.PlaneGeometry(1, 1, cols, rows), q = geo.attributes.position;
+    for (let i = 0; i < q.count; i++) q.setXYZ(i, ...point(q.getX(i) + .5, .5 - q.getY(i)));
+    return mesh(toCreasedNormals(geo, Math.PI / 4), mat, g); };
+  surface(144, 24, (u, v) => { // u round the head (0.5 = front), v from the crown to the hem
+    const turn = (u - .5) * Math.PI * 2, a = Math.abs(turn);
+    const fringe = .25 - .11 * ease((turn + .9) / 1.8); // lower on one side
+    const hem = a < 1.35 ? fringe + (-.1 - fringe) * ease((a - .8) / .5) : -.1 - .12 * ease((a - 1.6) / 1.2);
+    const dome = Math.min(1, v / .55) * Math.PI / 2, low = Math.max(0, (v - .55) / .45);
+    const strand = Math.abs(Math.sin(turn * 11 + v * 4.5)), lift = 1 + .045 * strand * Math.min(1, v * 3);
+    const r = .475 * Math.sin(dome) * lift * (1 - .06 * low * low); // tucks in at the ends
+    const y = low ? .24 + (hem - .035 * strand - .24) * low : .24 + .33 * Math.cos(dome) + .012 * strand;
+    return [Math.sin(turn) * r, y, Math.cos(turn) * r * .98];
+  });
+  const path = new THREE.CatmullRomCurve3([[0, .4, -.36], [0, .62, -.62], [.02, .38, -.82], [.06, -.05, -.74], [.18, -.42, -.7]].map((q) => new THREE.Vector3(...q)));
+  const frames = path.computeFrenetFrames(40), at = new THREE.Vector3();
+  surface(60, 40, (u, v) => { // u round the tail, v from the tie to the tip
+    const i = Math.round(v * 40), a = u * Math.PI * 2 + v * 3.2; // the twist
+    const r = (.09 + .13 * Math.sin(Math.PI * Math.min(1, v * 1.15))) * (1 - ease((v - .75) / .25) * .95) * (1 + .13 * Math.abs(Math.sin(u * Math.PI * 7)));
+    path.getPointAt(i / 40, at).addScaledVector(frames.normals[i], Math.cos(a) * r).addScaledVector(frames.binormals[i], Math.sin(a) * r);
+    return at.toArray();
+  });
+  const tie = mesh(new THREE.TorusGeometry(.11, .035, 10, 24), M.gold, g); tie.position.copy(path.getPointAt(.08)); tie.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), path.getTangentAt(.08));
+};
+
 // head wear: each piece is a small group, only the chosen one is visible
 const dome = (r, sy = .8) => { const g = new THREE.SphereGeometry(r, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, sy, 1); return g; };
 // Most hair is STL, thinned to 15-20k triangles each. long: the 95225 piece, hp: the 62711 piece. The rest: "LEGO Hair Collection" by mpallison64 (CC BY, thingiverse.com/thing:6496645).
@@ -586,6 +615,7 @@ await Promise.all(Object.entries(HAIR_FILES).map(([k, h]) => fetch("./" + h.f).t
 }).catch(() => {}))); // a missing file just means no hair of that style
 const HAIR = {
   fire:fireHair,
+  pony:ponyHair,
   ...Object.fromEntries(Object.keys(HAIR_FILES).map((k) => [k, (g) => hairGeo[k] && mesh(hairGeo[k], HAIR_FILES[k].skin ? M.skin : M.hair, g)])),
 };
 const HAT = {
