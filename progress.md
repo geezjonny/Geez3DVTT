@@ -2,6 +2,12 @@
 
 ## 2026-12-09
 
+- **Brick monster creator: `blockcreature.html?brick`** (linked from the normal creator and the brick table). Same
+  monster codes. Brick monsters now show heads, bulk, aura and whole-body poses.
+- Dragons (beast body, dragon head, legs or paws) have their own winged build after Lego's Medieval Dragon, with slanted
+  slit eyes. New **Great dragon** preset. A bulkier version was tried and rejected.
+- Left: limbs don't move on their own; not checked on the brick table, where the dragon likely overhangs its square;
+  the final shorter eyes weren't checked by eye.
 - **Brick table: `gm-brick.html`** (`gm.html` and the players' page look as before): studded 3×3 floors, walls laid on the
   studs, brick doors, stepped roofs and chimneys. **New `brick.html`** is a standalone brick map editor.
 - Monsters become brick builds with smooth tentacles and tails; heroes become Blockfolk 2 minifigs (shared builder in

@@ -657,7 +657,7 @@ function miniMenu(e, id) {
     ...saved("blockcreature-saved").map((m) => [`${m?.name || "Unnamed"} (monster)`, () => use(m)]),
     ["Paste mini code…", () => { const text = prompt("Paste a hero or monster code (Copy code in a creator)"); if (!text) return; let code; try { code = JSON.parse(text); } catch { return toast("That is not a mini code."); } use(code); }],
     ["Open the hero creator", () => window.open("blockfolk.html", "_blank")],
-    ["Open the monster creator", () => window.open("blockcreature.html", "_blank")],
+    ["Open the monster creator", () => window.open(brickLook() ? "blockcreature.html?brick" : "blockcreature.html", "_blank")],
     ["Squishy (glowing octopus)", () => use({ creature: "octopus" })],
     ["Illithid dragon", () => patch({ [`tokens/${id}/model`]: "illithid_dragon", [`tokens/${id}/size`]: 3, [`tokens/${id}/mini`]: null, [`tokens/${id}/brick`]: null })],
     ...(S.tokens[id]?.model ? [["Remove dragon (use picture)", () => put(`tokens/${id}/model`, null)]] : []),
