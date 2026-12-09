@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tree fall and building destroy test</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>html,body{margin:0;height:100%;background:#14141e;overflow:hidden;font:14px system-ui,sans-serif;color:#eee}canvas{display:block}#bar{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:1rem;flex-wrap:wrap;align-items:center}</style></head>
+<body><div id="bar"><span>Click a tree to fell it. Click a wall or the ground to blast it. Drag to turn the view.</span>
+<label>Blast size <input id="size" type="range" min="1" max="6" value="2"></label><label><input id="all" type="checkbox" checked> Reaches all floors</label><button id="reset">Reset</button><span id="status" role="status"></span></div>
+<script type="module">
+// 1 unit = 1 square = 40 map px, as in the app. Walls are cut by the app's own Clear code, trees are the app's models.
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { propParts } from "./js/vtt/propmodels.js";
+import { planClear } from "./js/vtt/clear.js";
+
+const U = 40, H = 1.1, GAP = H + 0.14, $ = (id) => document.getElementById(id), rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; document.body.append(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x14141e);
+const cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 200); cam.position.set(4, 13, 17);
+const controls = new OrbitControls(cam, r.domElement); controls.target.set(1, 1, 0); controls.update();
+addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); r.setSize(innerWidth, innerHeight); });
+const sun = new THREE.DirectionalLight(0xffe2b8, 2.2); sun.position.set(-8, 18, 10); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16 });
+scene.add(sun, new THREE.HemisphereLight(0xb8c4ff, 0x40351f, 1.1));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2b3a24 })); ground.receiveShadow = true; scene.add(ground);
+
+const box = new THREE.BoxGeometry(1, 1, 1);
+const SHAPES = { box: (w, h, d) => new THREE.BoxGeometry(w, h, d), cyl: (top, rad, h, n) => new THREE.CylinderGeometry(top, rad, h, n), ball: (rad) => new THREE.IcosahedronGeometry(rad, 0) };
+const solid = (geo, color) => { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, flatShading: true })); m.castShadow = m.receiveShadow = true; return m; };
+function part(p) {
+  const g = SHAPES[p.g](...p.a);
+  if (p.sy) g.scale(1, p.sy, 1);
+  if (p.rot) g.rotateX(p.rot[0]).rotateY(p.rot[1]).rotateZ(p.rot[2]);
+  return solid(g.translate(...p.at), p.c);
+}
+
+let walls, trees, nextRubble = [];
+const moving = new Set(), stage = new THREE.Group(), wallRoot = new THREE.Group(); scene.add(stage);
+function clearGroup(g) { g.traverse((o) => { if (o.geometry && o.geometry !== box) o.geometry.dispose(); o.material?.dispose?.(); }); g.removeFromParent(); }
+
+function drawWalls() {
+  for (const child of [...wallRoot.children]) clearGroup(child);
+  for (const w of Object.values(walls)) {
+    const dx = (w.x2 - w.x1) / U, dz = (w.y2 - w.y1) / U, len = Math.hypot(dx, dz), n = Math.max(1, Math.round(len / 0.55));
+    for (let row = 0; row < 3; row++) for (let i = 0; i < n; i++) {
+      const m = solid(box, (i + row) % 2 ? 0x77727e : 0x6a6672), t = (i + 0.5) / n;
+      m.position.set(w.x1 / U + dx * t, w.lv * GAP + (row + 0.5) * H / 3, w.y1 / U + dz * t); m.rotation.y = -Math.atan2(dz, dx); m.scale.set(len / n - 0.02, H / 3 - 0.02, 0.22);
+      wallRoot.add(m);
+    }
+  }
+}
+
+function reset() {
+  moving.clear(); for (const child of [...stage.children]) if (child !== wallRoot) clearGroup(child); stage.add(wallRoot); nextRubble = [];
+  walls = {}; trees = [];
+  const house = (x, z, w, d, floors) => { for (let lv = 0; lv < floors; lv++) [[x, z, x + w, z], [x + w, z, x + w, z + d], [x + w, z + d, x, z + d], [x, z + d, x, z]].forEach(([x1, y1, x2, y2], i) => { walls[`${x}_${z}_${lv}_${i}`] = { x1: x1 * U, y1: y1 * U, x2: x2 * U, y2: y2 * U, lv }; }); };
+  house(-6, -4, 5, 4, 3); house(2, -4, 4, 4, 2);
+  drawWalls();
+  for (const [kind, x, z] of [["tree", -5, 3], ["pine_tree", -2, 4], ["dead_tree", 1, 3], ["tree", 4, 4], ["pine_tree", 7, 1]]) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(1.5); g.userData.kind = kind;
+    for (const p of propParts(kind)) g.add(part(p));
+    stage.add(g); trees.push(g);
+  }
+  $("status").textContent = "";
+}
+
+// Each animation is step(seconds since it started) and returns true when done.
+function animate(step) { moving.add({ step, t0: performance.now() }); }
+
+function dust(x, y, z, big = 1) {
+  for (let i = 0; i < 10; i++) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16 * big, 0), new THREE.MeshBasicMaterial({ color: 0x9a8f7c, transparent: true, depthWrite: false })); stage.add(m);
+    const vx = rnd(1.4 * big), vz = rnd(1.4 * big);
+    animate((t) => { const k = t / 0.8; if (k >= 1) { clearGroup(m); return true; } m.position.set(x + vx * k, y + 0.2 + k * 0.5, z + vz * k); m.scale.setScalar(1 + k * 2); m.material.opacity = 0.7 * (1 - k); });
+  }
+}
+
+function fell(tree, from) {
+  trees.splice(trees.indexOf(tree), 1);
+  const [trunk, ...crown] = propParts(tree.userData.kind), [top, base, height] = trunk.a, snap = 0.22;
+  for (const child of [...tree.children]) clearGroup(child);
+  const stump = part({ ...trunk, a: [base * 0.9, base, snap, trunk.a[3]], at: [0, snap / 2, 0] });
+  const upper = new THREE.Group(); upper.position.y = snap;
+  const log = part({ ...trunk, a: [top, base * 0.9, height - snap, trunk.a[3]], at: [0, (height - snap) / 2, 0] }); upper.add(log);
+  for (const p of crown) { const m = part(p); m.position.y -= snap; upper.add(m); }
+  tree.add(stump, upper);
+  const away = tree.position.clone().sub(from).setY(0); if (away.lengthSq() < 0.01) away.set(rnd(), 0, rnd()); away.normalize();
+  const axis = new THREE.Vector3(away.z, 0, -away.x);
+  let landed = false;
+  animate((t) => {
+    const k = Math.min(1, t / 1.2), swing = k * k;   // starts slow, as a falling thing does
+    upper.quaternion.setFromAxisAngle(axis, swing * Math.PI / 2); upper.position.y = snap * (1 - swing * 0.5);
+    if (k === 1 && !landed) { landed = true; const s = tree.scale.x; dust(tree.position.x + away.x * height * s, 0, tree.position.z + away.z * height * s, 1.2); }
+    return k === 1;   // the log and stump stay; fell() already took the tree off the clickable list
+  });
+}
+
+function chunk(x, y, z, from) {
+  const m = solid(box, 0x6a6672); m.scale.set(0.14 + Math.random() * 0.14, 0.12, 0.14); m.position.set(x, y, z); stage.add(m);
+  const v = new THREE.Vector3(x - from.x, 0, z - from.z).normalize().multiplyScalar(1 + Math.random() * 2.5).add(new THREE.Vector3(rnd(0.8), 1 + Math.random() * 2.5, rnd(0.8)));
+  const spin = new THREE.Vector3(rnd(6), rnd(6), rnd(6));
+  let last = 0;
+  animate((t) => {
+    const dt = Math.min(0.05, t - last); last = t; v.y -= 9.8 * dt; m.position.addScaledVector(v, dt);
+    m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; m.rotation.z += spin.z * dt;
+    if (m.position.y > 0.06 || v.y > 0) return false;
+    m.position.y = 0.06; m.rotation.set(0, m.rotation.y, 0);
+    nextRubble.push(m); if (nextRubble.length > 150) clearGroup(nextRubble.shift());   // the oldest rubble goes first
+    return true;
+  });
+}
+
+function blast(at, level) {
+  const size = Number($("size").value), rect = { x: (at.x - size / 2) * U, y: (at.z - size / 2) * U, w: size * U, h: size * U };
+  const inside = (x, z) => x * U >= rect.x && x * U <= rect.x + rect.w && z * U >= rect.y && z * U <= rect.y + rect.h;
+  const changes = planClear({ map: { walls }, objects: {}, tokens: {} }, { kind: "walls", rect, level: $("all").checked ? null : level });
+  for (const [path, left] of Object.entries(changes)) {
+    const id = path.split("/")[2], w = walls[id];
+    if (w) {   // chunks fly from the stretch that is about to go
+      const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1) / U;
+      for (let d = 0.2; d < len; d += 0.35) { const t = d / len, x = (w.x1 + (w.x2 - w.x1) * t) / U, z = (w.y1 + (w.y2 - w.y1) * t) / U; if (inside(x, z)) for (let row = 0; row < 3; row++) chunk(x, w.lv * GAP + (row + 0.5) * H / 3, z, at); }
+    }
+    if (left) walls[id] = left; else delete walls[id];
+  }
+  drawWalls();
+  for (const tree of [...trees]) if (inside(tree.position.x, tree.position.z)) fell(tree, at);
+  dust(at.x, at.y, at.z, size / 2);
+  $("status").textContent = `${Object.keys(walls).length} wall pieces standing`;
+}
+
+const ray = new THREE.Raycaster(); let down = null;
+r.domElement.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; });
+r.domElement.addEventListener("pointerup", (e) => {
+  if (e.button || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;   // a drag turns the view
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam);
+  const hit = ray.intersectObjects([ground, wallRoot, ...trees])[0]; if (!hit) return;
+  const tree = trees.find((t) => t === hit.object.parent);
+  if (tree) fell(tree, tree.position.clone().sub(new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion))); else blast(hit.point, Math.max(0, Math.floor(hit.point.y / GAP)));
+});
+$("reset").onclick = reset;
+reset();
+r.setAnimationLoop((now) => { for (const a of moving) if (a.step(Math.max(0, now - a.t0) / 1000)) moving.delete(a); r.render(scene, cam); });
+</script></body></html>

@@ -56,7 +56,7 @@ if (choice !== "auto" && !PRESETS[choice]) choice = "auto";
 let level = choice === "auto" ? guessQuality() : choice, Q = PRESETS[level];
 
 /* ---------------- shared shader pieces ---------------- */
-const U3 = { uLM: { value: null }, uFog: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uOrigin: { value: new THREE.Vector2(0, 0) }, uGain: { value: 1 }, uSat: { value: 1 }, uTime: { value: 0 }, uAnimTime: { value: 0 }, uPx: { value: 1 }, uCarry: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) } };
+const U3 = { uTown: { value: 0 }, uLM: { value: null }, uFog: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uOrigin: { value: new THREE.Vector2(0, 0) }, uGain: { value: 1 }, uSat: { value: 1 }, uTime: { value: 0 }, uAnimTime: { value: 0 }, uPx: { value: 1 }, uCarry: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) } };
 const WORLD_POS = `#include <fog_vertex>
   vec4 wp4 = vec4(transformed, 1.0);
   #ifdef USE_INSTANCING
@@ -65,9 +65,9 @@ const WORLD_POS = `#include <fog_vertex>
   vWp = (modelMatrix * wp4).xyz;`;
 function lit(material) {
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uLM: U3.uLM, uFog: U3.uFog, uSize: U3.uSize, uOrigin: U3.uOrigin, uGain: U3.uGain, uSat: U3.uSat, uCarry: U3.uCarry });
+    Object.assign(s.uniforms, { uLM: U3.uLM, uFog: U3.uFog, uSize: U3.uSize, uOrigin: U3.uOrigin, uGain: U3.uGain, uSat: U3.uSat, uCarry: U3.uCarry, uTown: U3.uTown });
     s.vertexShader = "varying vec3 vWp;\n" + s.vertexShader.replace("#include <fog_vertex>", WORLD_POS);
-    s.fragmentShader = "uniform sampler2D uLM, uFog; uniform vec2 uSize, uOrigin; uniform float uGain, uSat; uniform vec4 uCarry[12]; varying vec3 vWp;\n" + s.fragmentShader.replace("#include <opaque_fragment>", `
+    s.fragmentShader = "uniform sampler2D uLM, uFog; uniform vec2 uSize, uOrigin; uniform float uGain, uSat, uTown; uniform vec4 uCarry[12]; varying vec3 vWp;\n" + s.fragmentShader.replace("#include <opaque_fragment>", `
       vec3 fn = normalize(cross(dFdx(vWp), dFdy(vWp)));
       vec3 glow = texture2D(uLM, (vWp.xz + fn.xz * 0.25 - uOrigin) / uSize).rgb * uGain * mix(0.55, 1.0, abs(fn.y));
       outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.3, 0.59, 0.11))), outgoingLight, uSat); // moonlight drains colour
@@ -79,7 +79,7 @@ function lit(material) {
       outgoingLight += diffuseColor.rgb * glow / (1.0 + glow * 0.5);
       vec2 inMap = vWp.xz - uOrigin;
       float edge = min(min(inMap.x, uSize.x - inMap.x), min(inMap.y, uSize.y - inMap.y));
-      outgoingLight *= (0.5 + 0.5 * smoothstep(0.0, 3.0, edge)) * texture2D(uFog, (vWp.xz + fn.xz * 0.35 - uOrigin) / uSize).r; // fog of war
+      outgoingLight *= (0.5 + 0.5 * smoothstep(0.0, 3.0, edge)) * max(texture2D(uFog, (vWp.xz + fn.xz * 0.35 - uOrigin) / uSize).r, uTown * step(0.12, vWp.y)); // fog of war; Show buildings keeps what stands up from the ground faintly visible
       #include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => "geez-lit";
@@ -936,7 +936,7 @@ function maskFor(lv) {
 function buildOtherFloor(lv, bottom) {
   const above = lv > nowLv(), mask = maskFor(lv), shell = new THREE.Group(), H = WALL_H;
   shell.position.y = (lv - nowLv()) * floorGap(); others.add(shell);
-  const faded = (m) => { if (above && !fp) Object.assign(m, { transparent: true, opacity: 0.2, depthWrite: false }); return dimmed(m, above && fp ? allSeen : mask); }; // floors overhead are see-through, except in first person
+  const town = !!S.map.showBuildings, faded = (m) => { if (above && !fp && !town) Object.assign(m, { transparent: true, opacity: 0.2, depthWrite: false }); return dimmed(m, town || (above && fp) ? allSeen : mask); }; // floors overhead are see-through, except in first person and Show buildings
   if (above && fp) ceiling(shell, lv);
   if (!above) ground(shell, moving(dimmed(new THREE.MeshLambertMaterial({ map: floorTexture(floorCanvas(lv, Math.min(Q.other, renderer.capabilities.maxTextureSize), bottom)), alphaTest: bottom ? 0 : 0.5 }), mask), lv));
   if (bottom && !above) slab(shell);
@@ -969,7 +969,7 @@ function signature() {
   const pictures = levels().map((l) => { const p = pictureOf(l); return p && [l, p.url.length, p.url.slice(-32), !!cachedImage(p.url)]; });
   const images = Object.values(S.map.images || {}).map((a) => [a, !!(a?.url && cachedImage(a.url))]);
   const vehicles = Object.values(S.map.vehicles || {}).map((a) => [a, !!vehicleImage(a)]);
-  return JSON.stringify([!!fp, occupied(), cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, props, S.map.roofs, S.map.shells, S.map.labels, S.map.holes, S.map.anims, S.map.blank, images, vehicles, pictures, objects]);
+  return JSON.stringify([!!fp, occupied(), cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, props, S.map.roofs, S.map.shells, S.map.labels, S.map.holes, S.map.anims, S.map.blank, !!S.map.showBuildings, images, vehicles, pictures, objects]);
 }
 function buildStatic() {
   const { cols, rows, x: x0, y: y0 } = mapSize(), sig = signature();
@@ -992,10 +992,11 @@ function buildStatic() {
   for (const [id, p] of Object.entries(S.map.props || {})) if (!here(p) && canExist(p) && ["stairs", "ladder"].includes(p.kind) && Number(p.to) === nowLv() && p.to !== "") buildProp({ ...p, id, lv: nowLv(), to: lvOf(p) }, id);
   buildPropFx(Object.values(S.map.props || {}).filter((p) => here(p) && canExist(p) && Object.values(p.fx || {}).some(Boolean)).map((p) => ({ ...p, elevation: elevation(p.x, p.y) })));
   roofs = [];
+  const town = !!S.map.showBuildings; U3.uTown.value = town ? 0.42 : 0;
   for (const a of Object.values(S.map.roofs || {})) {
-    if (!here(a) || a.open) continue;
-    const m = roofMesh(a);
-    if (S.isGM) m.material = lit(new THREE.MeshLambertMaterial({ color: m.material.color, transparent: true, opacity: 0.3, depthWrite: false, flatShading: true }));
+    if ((!here(a) && !town) || a.open) continue;
+    const m = roofMesh(a); m.position.y += (lvOf(a) - nowLv()) * floorGap();
+    if (S.isGM && !town) m.material = lit(new THREE.MeshLambertMaterial({ color: m.material.color, transparent: true, opacity: 0.3, depthWrite: false, flatShading: true }));
     else m.castShadow = true;
     if (fp) m.material = lit(new THREE.MeshLambertMaterial({ color: m.material.color, side: THREE.DoubleSide, flatShading: true }));   // seen from inside
     if (glb) { if (m.material.userData.shared) m.material = lit(new THREE.MeshLambertMaterial({ color: m.material.color, flatShading: true })); glb.roof(m.material, a.mat); }
@@ -1289,7 +1290,7 @@ function syncTokens() {
     flinch(id, t);
   });
   for (const [id, e] of tokens) if (!seen.has(id)) { tokenRoot.remove(e.group); disposeTree(e.group); tokens.delete(id); health.delete(id); dirty = true; }
-  for (const { a, m } of roofs) { const inside = Object.values(S.tokens).some((t) => isPcToken(t) && !t.hidden && here(t) && t.x >= a.x && t.x <= a.x + a.w && t.y >= a.y && t.y <= a.y + a.h); const show = !!fp || !inside; if (m.visible !== show) { m.visible = show; dirty = true; renderer.shadowMap.needsUpdate = true; } }
+  for (const { a, m } of roofs) { const inside = Object.values(S.tokens).some((t) => isPcToken(t) && !t.hidden && lvOf(t) === lvOf(a) && t.x >= a.x && t.x <= a.x + a.w && t.y >= a.y && t.y <= a.y + a.h); const show = !!fp || !inside; if (m.visible !== show) { m.visible = show; dirty = true; renderer.shadowMap.needsUpdate = true; } }
 }
 
 /* ---------------- minis move, and attacks flash ---------------- */

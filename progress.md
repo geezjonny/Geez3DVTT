@@ -2,6 +2,12 @@
 
 ## 2026-12-08
 
+- **Show buildings** (GM button in VTT Controls, saved as `map/showBuildings`): everyone sees every floor's walls and roofs;
+  players see unexplored walls faintly. Upstairs furniture stays hidden. Checked on a test table
+  (`?root=geez3d-buildtest`, still in the database), not on a real town map or a weak PC.
+- `destroy-test.html`: click a tree to fell it, click a wall or the ground to blast it (uses the Clear tool's wall cutting).
+  Fallen logs and rubble stay and ignore clicks. Not in the real table yet. Left: a GM Fell/Blast action with Undo, and
+  debris saved under `map/debris`.
 - Rurik is translucent while Crystal Cannon pulses. Beards redone (they started at eye level): jaw, sideburns and a
   drooping moustache. Rurik always wears a monocle (`PC_LOOKS` in `js/vtt/vtt.js`), hard to see while crystal.
 - More ability effects: Seris has a black blade with red fire (Bloodthirst); Ashara black eyes, floating swaying hair and

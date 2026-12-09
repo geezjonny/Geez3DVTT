@@ -98,6 +98,8 @@ watch("map/level", (v) => { if (!followOwnFloor()) showLevel(Number(v) || 0); })
 addEventListener("vtt-me-changed", () => followOwnFloor());
 watch("map/levelNames", (v) => { S.map.levelNames = v || {}; });
 watch("map/blank", (v) => { S.map.blank = !!v; S.refresh3d?.(); });
+const townButton = addBarButton({ id: "buildings", label: "Show buildings", title: "Show every floor's walls and roofs, for everyone", gmOnly: true, onClick: () => rawPut("map/showBuildings", !S.map.showBuildings || null) });
+watch("map/showBuildings", (v) => { S.map.showBuildings = !!v; townButton.classList.toggle("on", !!v); townButton.setAttribute("aria-pressed", !!v); S.refresh3d?.(); });
 document.addEventListener("vttpicture", () => drawMap());   // a ship picture arrived: redraw
 
 initTools(); initView(); initInitiative(); initScenes(); initImages(); initRefImage(); initMapImage(); initReplace(); initMeasure(); initDice(); initHandouts(); initRollCall(); initAtmosphere(); initAttack(); initCmd(); initTable(); initExplored();

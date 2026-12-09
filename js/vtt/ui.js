@@ -100,6 +100,7 @@ const ICONS = {
   grid: '<path d="M3 3h18v18H3ZM3 9h18M3 15h18M9 3v18M15 3v18"/>',
   time: '<circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2m0-16-2 2M6 18l-2 2"/>',
   weather: '<path d="M7 18h11a4 4 0 0 0 0-8 6 6 0 0 0-11-1 4.5 4.5 0 0 0 0 9Z"/>',
+  buildings: '<path d="M3 21V8h7v13M10 21V3h11v18M2 21h20M6 12h1m-1 4h1m7-9h3m-3 4h3m-3 4h3"/>',
 };
 const bars = {};
 export function toolbar(id, title, x) {
