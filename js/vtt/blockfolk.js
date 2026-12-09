@@ -281,12 +281,15 @@ export function buildHero(hero){
    const out=heroic?1.13:1;for(let k=0;k<5;k++){const a=-.4+k*.4;cone(head,.2,.75,hc,0,1.2+1.15*out*Math.cos(a),-1.12*out*Math.sin(a),3).rotation.x=-a}}
  if(S.hairGlow)head.children.slice(bare0).forEach(c=>c.traverse(o=>{if(o.isMesh)o.material=glow(S.hairGlow)}));
  }
- if(S.beard==='short'||S.beard==='long'){const r=[[1.0,.97,.45,0,.68],[.6,.9,.5,0,.62],[.2,.64,.45,0,.58],[-.15,.3,.3,0,.55]];if(S.beard==='long')r.splice(3,1,[-.4,.5,.4,0,.56],[-1.1,.3,.25,0,.5],[-1.6,.06,.06,0,.45]);if(heroic){ // start under the nose, follow how far this chin sticks out, and add a moustache
-  const {v}=RACE_PARTS['head.'+S.race+(fem?'.f':'')];let front=0;for(let i=0;i<v.length;i+=3)if(v[i+1]<65&&Math.abs(v[i])<10)front=Math.max(front,longer?longer([0,0,v[i+2]/100])[2]:v[i+2]/100);
-  r[0]=[.58,.9,.4,0,.6];r[1]=[.4,.86,.46,0,.62];r.forEach(q=>q[4]+=Math.max(0,front-.96));
-  [-1,1].forEach(s=>cone(head,.1,.55,hc,s*.25,.66,front+.04,4).rotation.z=s*1.9)}
- T(head,r,{n:8,cols:[hc]})}
+ if(S.beard==='short'||S.beard==='long'){ // along the jaw, under the mouth: sideburns, a moustache, then the chin
+  const r=S.beard==='long'?[[.42,.86,.86,0,.2],[.1,.76,.74,0,.36],[-.35,.62,.45,0,.66],[-.9,.42,.3,0,.76],[-1.5,.05,.06,0,.72]]:[[.42,.86,.86,0,.2],[.2,.76,.79,0,.28],[-.05,.54,.62,0,.38],[-.3,.22,.28,0,.5]];
+  let front=1.05;if(heroic){const {v}=RACE_PARTS['head.'+S.race+(fem?'.f':'')];front=0;for(let i=0;i<v.length;i+=3)if(v[i+1]<65&&Math.abs(v[i])<10)front=Math.max(front,longer?longer([0,0,v[i+2]/100])[2]:v[i+2]/100); // follow how far this chin sticks out
+   r.forEach(q=>q[4]+=Math.max(0,front-.96))}
+  [-1,1].forEach(s=>{T(head,[[1.15,.05,.1,s*.94,.12],[.75,.08,.2,s*.88,.26],[.36,.1,.28,s*.74,.4]],{n:5,cols:[hc]});T(head,[[.7,.1,.07,s*.1,front],[.58,.17,.09,s*.34,front-.01],[.4,.1,.07,s*.6,front-.08],[.22,.03,.03,s*.68,front-.14]],{n:6,cols:[shade(hc,.12)]})});
+  T(head,r,{n:8,cols:[hc]})}
  if(S.face==='glasses'){[-1,1].forEach(s=>{const g=grp(head,s*.42,eyeY,1.07);g.rotation.y=s*.4;add(g,new THREE.TorusGeometry(.27,.045,4,10),MM(GOLD))});box(head,.3,.06,.05,MM(GOLD),0,eyeY+.06,1.17)}
+ if(S.face==='monocle'){const g=grp(head,.4,eyeY,F?F[0]+.12:1.05);g.rotation.y=.42;add(g,new THREE.TorusGeometry(.29,.055,4,12),MM(GOLD));
+  for(let k=1;k<=7;k++)sph(g,.045,MM(GOLD),.27+Math.sin(k/7*Math.PI)*.2,-k*.17,-k*.025)} // and its chain
  if(S.face==='eyepatch'){const g=grp(head,.4,eyeY,1.0);g.rotation.y=.42;disc(g,.28,'#17110f',0,0,.05,1,1);box(head,2.0,.1,.06,'#17110f',0,eyeY+.32,heroic?1.08:1.02).rotation.z=-.28}
  if(S.face==='mask')T(head,[[.05,.55,.55,0,.44],[.4,.86,.88,0,.24],[.82,1.0,1.09,0,.1]],{n:8,dbl:1,cols:[shade(top,-.35)],cap0:false,cap1:false});
  if(S.neck==='scarf'){add(model,new THREE.TorusGeometry(.62,.28,5,9),trim,0,hipY+5.2,.05).rotation.x=Math.PI/2;box(model,.5,2,.16,trim,.5,hipY+4.2,1.12*dw*deep(4.2)).rotation.z=.18}
@@ -494,13 +497,15 @@ export function makeMini(hero, looks) {
     halo.position.y = m.height * 0.55; halo.scale.setScalar(m.height * 1.7); halo.raycast = () => {}; bob.add(halo);
   }
   let core = null; // a figure lit from within: its own material brightens and a halo swells with it (looks must be this figure's own)
+  const solid = looks[0].opacity ?? 1;
   if (m.pulse) {
+    looks[0].transparent = true; looks[0].opacity = solid * 0.6; // and you can see into it
     core = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloT, color: m.pulse, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.3, depthWrite: false }));
     core.position.y = m.height * 0.5; core.scale.set(m.height * 0.9, m.height * 1.35, 1); core.raycast = () => {}; bob.add(core); looks[0].emissive.set(m.pulse).multiplyScalar(0.25);
   }
   return { group, height: m.height, pose, hover: m.creature?.floating || moving.length || core ? (t) => {
     if (m.creature?.floating) bob.position.y = Math.sin(t * 2.2) * 0.05;
-    if (core) { const k = 0.5 + 0.5 * Math.sin(t * 2.8); looks[0].emissive.set(m.pulse).multiplyScalar(0.08 + 0.7 * k * k); core.material.opacity = (0.12 + 0.5 * k * k) * (looks[0].opacity ?? 1); core.scale.set(m.height * (0.8 + 0.25 * k), m.height * (1.25 + 0.2 * k), 1); }
+    if (core) { const k = 0.5 + 0.5 * Math.sin(t * 2.8); looks[0].emissive.set(m.pulse).multiplyScalar(0.08 + 0.7 * k * k); core.material.opacity = (0.12 + 0.5 * k * k) * solid; core.scale.set(m.height * (0.8 + 0.25 * k), m.height * (1.25 + 0.2 * k), 1); }
     for (const { part, sway, flick, zap, frame } of moving)
       if (frame !== undefined) part.visible = frame === Math.floor(t * 14) % 3;
       else if (zap !== undefined) part.visible = !t || Math.sin(t * 17 + zap * 2.4) + Math.sin(t * 29 + zap * 5) > 0;

@@ -2,6 +2,8 @@
 
 ## 2026-12-08
 
+- Rurik is translucent while Crystal Cannon pulses. Beards redone (they started at eye level): jaw, sideburns and a
+  drooping moustache. Rurik always wears a monocle (`PC_LOOKS` in `js/vtt/vtt.js`), hard to see while crystal.
 - More ability effects: Seris has a black blade with red fire (Bloodthirst); Ashara black eyes, floating swaying hair and
   black-green flames at the feet (Queen of the Dead); Liora a tornado round the legs, lightning eyes and a lightning
   bowstring (Wind Form); Rurik pulses with light from within (Crystal Cannon).

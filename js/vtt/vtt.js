@@ -141,6 +141,7 @@ function carry() {
 }
 // Live HP and auras: every PC token follows its sheet (characters/pcs/<id>) and redraws when it changes.
 S.pcLive = {}; S.tokPc = {}; S.glow = {}; S.look = {};
+const PC_LOOKS = { rurik: { face: "monocle" } };   // what a character always wears, whatever the token's saved figure says
 const pcWatched = new Set();
 let pcTrackBusy = false;
 async function trackPcs() {
@@ -150,7 +151,7 @@ async function trackPcs() {
       if (!isPcToken(t) || S.tokPc[tid]) continue;
       const pcId = await pcIdFor(t); if (!pcId) continue;
       S.tokPc[tid] = pcId;
-      if (!pcWatched.has(pcId)) { pcWatched.add(pcId); watchAt(`characters/pcs/${pcId}`, (pc) => { S.pcLive[pcId] = pc?.combat || null; S.glow[pcId] = tokenGlow(pc); S.look[pcId] = tokenLook(pc); drawTokens(); liveMenu(pcId); if (S.isGM && autoActivate(pc)) autoAbility(pcId); }); }
+      if (!pcWatched.has(pcId)) { pcWatched.add(pcId); watchAt(`characters/pcs/${pcId}`, (pc) => { S.pcLive[pcId] = pc?.combat || null; S.glow[pcId] = tokenGlow(pc); S.look[pcId] = { ...PC_LOOKS[pcId], ...tokenLook(pc) }; drawTokens(); liveMenu(pcId); if (S.isGM && autoActivate(pc)) autoAbility(pcId); }); }
     }
   } finally { pcTrackBusy = false; }
 }
