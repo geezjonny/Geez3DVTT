@@ -48,7 +48,7 @@ function render() {
 function toggleCombat() {
   if (!isGM()) return;
   const first = entries()[0]?.[0] ?? null;
-  return patch({ "initiative/turn": current.turn == null ? first : null, "initiative/round": 1 });
+  return patch({ "initiative/turn": current.turn == null ? first : null, "initiative/round": 1, "initiative/moved": null });
 }
 
 let known = {}; // the tokens last seen here
@@ -107,7 +107,7 @@ export async function startInitiative(mode = "all") {
   if (!isGM()) return;
   const fresh = (await read("initiative")) || {}, r = new Uint32Array(1);
   const { order, first } = buildInitiative(S.tokens, fresh.order, mode, () => { crypto.getRandomValues(r); return (r[0] % 20) + 1; });
-  await patch({ "initiative/order": order, "initiative/round": 1, "initiative/turn": first });
+  await patch({ "initiative/order": order, "initiative/round": 1, "initiative/turn": first, "initiative/moved": null });
 }
 
 export const endInitiative = () => isGM() && put("initiative", null);

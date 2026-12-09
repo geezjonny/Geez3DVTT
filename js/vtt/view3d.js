@@ -1317,6 +1317,12 @@ function buildToken(id, t, i) {
   const flat = (map, w, h) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: faint ? 0.45 : 1, depthTest: !!fp || !here(t), depthWrite: false, fog: false })); s.scale.set(w, h, 1); s.renderOrder = 11; g.add(s); return s; };
   entry.picture = flat(art, 0.82, 0.82);
   g.add(base, entry.disc);
+  if (t.ring > 0) { // an aura reaching t.ring feet out from the token's space; it moves with the token
+    const size = Number(t.size) || 1, r = (t.ring / 5 + size / 2) / size, look = { color: 0x8fd0ff, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...(faint ? { visible: S.isGM } : {}) };
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...look, opacity: 0.16 }));
+    const edge = new THREE.Mesh(new THREE.RingGeometry(r - 0.05, r, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...look, opacity: 0.85 }));
+    for (const m of [fill, edge]) { m.position.y = 0.07 / size; m.raycast = () => {}; g.add(m); } // clicks go through to what is under it
+  }
   const aura = S.glow?.[S.tokPc?.[id]], { roots, wind, flames, ...changed } = S.look?.[S.tokPc?.[id]] || {};
   if (roots) { const r = rootRing(faint); if (changed.barkSkin) r.scale.setScalar(1.8); g.add(r); }
   else if (wind) g.add(entry.aura = windRing(faint));
@@ -1373,7 +1379,7 @@ function syncTokens() {
     if (!here(t) && !S.isGM) return; // other floors: only the GM sees who is there
     if (!S.isGM && !own && (!seenByRules(t) || (S.map.exploredEnabled !== false && !isCurrentlyVisible(t.x, t.y)))) return;
     seen.add(id);
-    const sig = JSON.stringify([t.img, t.label, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.model, t.rot, S.glow?.[S.tokPc?.[id]], S.look?.[S.tokPc?.[id]]]);
+    const sig = JSON.stringify([t.img, t.label, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.model, t.rot, t.ring, S.glow?.[S.tokPc?.[id]], S.look?.[S.tokPc?.[id]]]);
     let e = tokens.get(id);
     if (!e || e.sig !== sig) { const old = e?.group.position.clone(); if (e) { tokenRoot.remove(e.group); disposeTree(e.group); } e = buildToken(id, t, i); e.sig = sig; if (old) e.group.position.copy(old); dirty = true; }
     const base = (lvOf(t) - nowLv()) * floorGap();

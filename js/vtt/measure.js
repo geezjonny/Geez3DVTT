@@ -7,6 +7,7 @@ const NS = "http://www.w3.org/2000/svg";
 let map, measure, rulerBtn, pingBtn, mode = null, start = null, line = null, dots = null, text = null;
 let seenPing = false, lastPing = null;
 let areaBtn, picker, shape = "sphere", drag = null, undraw = null;   // drag = the area marker being aimed
+let stays = false, kept = {}, keptOff = [], keptList;   // areas left on the map (map/areas), such as Fog Cloud
 const SHAPES = { sphere: "Circle", cone: "Cone", line: "Line", cube: "Square" };
 
 function style() {
@@ -23,6 +24,8 @@ function style() {
     #area-shapes { position: fixed; z-index: 60; left: 50%; top: 12px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; }
     #area-shapes[hidden] { display: none; }
     #area-shapes button[aria-pressed="true"] { outline: 2px solid var(--accent); }
+    #area-shapes span { display: flex; flex-wrap: wrap; gap: 6px; }
+    #area-shapes span:empty { display: none; }
     @keyframes measure-ping { 0% { opacity: .95; transform: scale(.15); } 65% { opacity: .75; } 100% { opacity: 0; transform: scale(1); } }
     @keyframes measure-ping-dot { 0%, 65% { opacity: 1; } 100% { opacity: 0; } }
   `;
@@ -91,7 +94,24 @@ function drawArea(m) {   // on both views; returns its own remover
 function aimArea(p) { drag.x2 = p.x; drag.y2 = p.y; undraw?.(); undraw = drawArea(drag); }
 function startArea(p) { const c = cellOf(p); drag = { x: c.x, y: c.y, shape }; aimArea(p); }
 function endDrag() { undraw?.(); undraw = drag = null; }
-function sendArea() { put("pings/last", { ...drag, id: unique(), by: "player", ts: Date.now() }); endDrag(); }
+function sendArea() {
+  if (stays) put(`map/areas/${unique()}`, { ...drag, lv: S.level ?? 0 });
+  else put("pings/last", { ...drag, id: unique(), by: "player", ts: Date.now() });
+  endDrag();
+}
+
+// The areas that stay, on the floor being looked at, each with a button in the Area bar to take it away.
+function drawKept() {
+  for (const off of keptOff) off();
+  keptOff = []; keptList.replaceChildren();
+  for (const [id, a] of Object.entries(kept)) {
+    if (!SHAPES[a?.shape] || (a.lv ?? 0) !== (S.level ?? 0)) continue;
+    keptOff.push(drawArea(a));
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: `✕ ${areaShape(a).label}`, title: "Remove this area" });
+    b.addEventListener("click", () => put(`map/areas/${id}`, null));
+    keptList.append(b);
+  }
+}
 
 function mapDown(e) {
   if (!mode) return;
@@ -133,14 +153,18 @@ export function initMeasure() {
   if (!measure.parentNode) map.append(measure); measure.setAttribute("pointer-events", "none");
   rulerBtn = addBarButton({ quick: true, id: "ruler", icon: "📏", label: "Ruler", toggle: true, onClick: () => setMode("ruler") });
   pingBtn = addBarButton({ quick: true, id: "ping", icon: "📍", label: "Ping", toggle: true, onClick: () => setMode("ping") });
-  areaBtn = addBarButton({ quick: true, id: "area", icon: "📐", label: "Area", title: "Area: drag to show everyone a circle, cone, line or square", toggle: true, onClick: () => setMode("area") });
+  areaBtn = addBarButton({ quick: true, id: "area", icon: "📐", label: "Area", title: "Area: drag out a circle, cone, line or square for everyone; Stays leaves it on the map", toggle: true, onClick: () => setMode("area") });
   picker = Object.assign(document.createElement("div"), { id: "area-shapes", hidden: true });
   for (const [key, name] of Object.entries(SHAPES)) {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: name });
     b.setAttribute("aria-pressed", key === shape);
-    b.addEventListener("click", () => { shape = key; for (const o of picker.children) o.setAttribute("aria-pressed", o === b); });
-    picker.append(b);
+    b.addEventListener("click", () => { shape = key; for (const o of picker.querySelectorAll("[data-shape]")) o.setAttribute("aria-pressed", o === b); });
+    b.dataset.shape = key; picker.append(b);
   }
+  const stay = Object.assign(document.createElement("button"), { type: "button", textContent: "Stays", title: "Leave the area on the map until it is removed" });
+  stay.setAttribute("aria-pressed", false);
+  stay.addEventListener("click", () => { stays = !stays; stay.setAttribute("aria-pressed", stays); });
+  keptList = document.createElement("span"); picker.append(stay, keptList);
   document.body.append(picker);
   map.addEventListener("pointerdown", mapDown, { capture: true }); map.addEventListener("pointermove", mapMove, { capture: true }); map.addEventListener("pointerup", mapUp, { capture: true });
   addEventListener("keydown", (e) => { if (e.key === "Escape" && mode) { e.preventDefault(); setMode(null); } });
@@ -164,6 +188,8 @@ export function initMeasure() {
   const sizeTip = () => { tip3.hidden = false; tip3.textContent = areaShape(drag).label; const c = S.v3d.screenAt(drag.x, drag.y); tip3.style.left = c.x + "px"; tip3.style.top = c.y + "px"; };
   const sync = () => S.v3d?.setControls(!mode); document.addEventListener("view3dchange", sync);
   const setMode0 = setMode; setMode = (n) => { setMode0(n); tip3.hidden = true; sync(); };
+  watch("map/areas", (v) => { kept = v || {}; drawKept(); });
+  document.addEventListener("levelchange", drawKept); document.addEventListener("view3dchange", drawKept);
   watch("pings/last", (p) => {
     if (!seenPing) { seenPing = true; lastPing = p?.id; return; }
     if (!p || p.id === lastPing || Date.now() - (p.ts || 0) > 10000) return;
