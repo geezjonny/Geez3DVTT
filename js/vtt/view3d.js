@@ -1192,13 +1192,29 @@ function rootRing(faint) {
   ring.traverse((o) => { o.raycast = () => {}; });
   return ring;
 }
-// White gusts circling a token at different heights. The table spins whatever it keeps as a token's aura.
+// A white tornado round a figure's legs: arcs widening from the ground to the waist. The table spins whatever it keeps as a token's aura.
 function windRing(faint) {
   const ring = new THREE.Group(), rnd = random(31);
-  for (let i = 0; i < 12; i++) {
-    const arc = 1.1 + rnd() * 1.5, gust = new THREE.Mesh(new THREE.TorusGeometry(0.44 + rnd() * 0.2, 0.008 + rnd() * 0.016, 4, 20, arc).rotateX(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: i % 3 ? 0xeefaff : 0xa8dcff, transparent: true, opacity: (faint ? 0.35 : 1) * (0.45 + rnd() * 0.4), depthWrite: false }));
-    gust.position.y = 0.07 + i * 0.045; gust.rotation.y = i * 2.4; ring.add(gust);
+  for (let i = 0; i < 20; i++) {
+    const up = i / 19, gust = new THREE.Mesh(new THREE.TorusGeometry(0.14 + up * 0.28 + rnd() * 0.04, 0.008 + rnd() * 0.016, 4, 20, 2.5 + rnd() * 2).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: i % 3 ? 0xeefaff : 0xa8dcff, transparent: true, opacity: (faint ? 0.35 : 1) * (0.5 + rnd() * 0.4), depthWrite: false }));
+    gust.position.y = 0.09 + up * 0.46; gust.rotation.y = i * 2.4; ring.add(gust);
+  }
+  ring.traverse((o) => { o.raycast = () => {}; });
+  return ring;
+}
+// Black flames rimmed in green round a figure's feet. The table flickers an aura's children from the fourth on.
+function flameRing(faint) {
+  const ring = new THREE.Group(), rnd = random(53);
+  const paint = (color, opacity, side) => new THREE.MeshBasicMaterial({ color, side, transparent: true, opacity: faint ? opacity * 0.4 : opacity });
+  const dark = paint(0x050806, 0.96, THREE.FrontSide), rim = paint(0x3dff7a, 0.9, THREE.BackSide);
+  for (let i = 0; i < 22; i++) {
+    const a = i * 2.4, r = i % 2 ? 0.26 : 0.43, tall = (i % 2 ? 0.4 : 0.22) + rnd() * 0.18, wide = 0.06 + rnd() * 0.03;
+    const tongue = (w, h) => new THREE.LatheGeometry([[0, 0], [1, 0.18], [0.75, 0.38], [0.3, 0.62], [0.34, 0.76], [0, 1]].map(([x, y]) => new THREE.Vector2(x * w, y * h)), 6);
+    const flame = new THREE.Mesh(tongue(wide, tall), dark);
+    flame.add(new THREE.Mesh(tongue(wide + 0.014, tall + 0.035), rim));
+    flame.rotation.set((rnd() - 0.5) * 0.7, 0, (rnd() - 0.5) * 0.7);
+    flame.position.set(Math.cos(a) * r, 0.08, Math.sin(a) * r); ring.add(flame);
   }
   ring.traverse((o) => { o.raycast = () => {}; });
   return ring;
@@ -1214,9 +1230,10 @@ function buildToken(id, t, i) {
   const flat = (map, w, h) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: faint ? 0.45 : 1, depthTest: !!fp || !here(t), depthWrite: false, fog: false })); s.scale.set(w, h, 1); s.renderOrder = 11; g.add(s); return s; };
   entry.picture = flat(art, 0.82, 0.82);
   g.add(base, entry.disc);
-  const aura = S.glow?.[S.tokPc?.[id]], { roots, wind, ...changed } = S.look?.[S.tokPc?.[id]] || {};
-  if (roots) g.add(rootRing(faint));
+  const aura = S.glow?.[S.tokPc?.[id]], { roots, wind, flames, ...changed } = S.look?.[S.tokPc?.[id]] || {};
+  if (roots) { const r = rootRing(faint); if (changed.barkSkin) r.scale.setScalar(1.8); g.add(r); }
   else if (wind) g.add(entry.aura = windRing(faint));
+  else if (flames) g.add(entry.aura = flameRing(faint));
   else if (aura) g.add(entry.aura = auraRing(aura, faint));
   if (t.model === "illithid_dragon") {
     const { group, height, pose, hover } = makeDragon(ghost, () => { dirty = true; });
@@ -1592,7 +1609,7 @@ function loop(now) {
     e.group.visible = !(fp?.id === id);
     if (e.mini && moveMini(id, e, t, now)) moving = true;
     if (e.aura && Q.flicker && !calm.matches) { e.aura.rotation.y = now / 900; e.aura.children.forEach((w, i) => { if (i > 2) w.scale.y = 0.8 + 0.35 * Math.sin(now / 170 + i * 2); }); hovering = true; }
-    if (e.hover) { const floats = Q.flicker && !e.frozen && e.posed !== "sit" && e.posed !== "sleep"; e.hover(floats ? now / 1000 : 0); hovering ||= floats; }
+    if (e.hover) { const floats = Q.flicker && !calm.matches && !e.frozen && e.posed !== "sit" && e.posed !== "sleep"; e.hover(floats ? now / 1000 : 0); hovering ||= floats; }
   }
   if (fp) { const t = S.tokens[fp.id]; if (!t) setFirstPerson(null); else { camera.position.lerp(new THREE.Vector3(t.x / U, 0.85, t.y / U), 0.35); camera.rotation.set(fp.pitch, fp.yaw, 0, "YXZ"); moving = true; } }
   const own = !S.isGM && !fp && tokens.get(walkingId)?.group.position;

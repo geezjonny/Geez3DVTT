@@ -3,6 +3,8 @@ const add = (target, value) => ({ target, operation: 'add', value });
 const feat = (label, description, extra) => ({ label, description, category: 'Feat', mode: 'activated', consume: false, inventoryKey: '', max: 1, current: 1, recharge: 'daily', duration_minutes: 1440, ...extra });
 
 export const FUTURE_ABILITIES = {
+  lark: { key: 'bark_form', value: feat('Bark Form',
+    'Final form: bark covers your whole body and you grow to twice the size of your companions. Lasts the day. Once per day.') },
   rurik: { key: 'crystal_cannon', value: feat('Crystal Cannon',
     '+2 CON, CHA and STR; -2 WIS, INT and DEX while active. You weigh 100 lb more. Weapon and elemental damage against you is halved (not necrotic, force, psychic, radiant or poison). Grants the Crystal Stream healing cantrip. Lasts the day. Once per day; turns on by itself at 10% HP or lower.',
     { auto_hp_percent: 10,

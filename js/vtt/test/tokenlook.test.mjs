@@ -11,7 +11,9 @@ const pc = (...names) => ({ features: Object.fromEntries(names.map((label, i) =>
 
 test("active abilities change the figure, and nothing else does", () => {
   assert.deepEqual(tokenLook(pc("Bark Arm")), { barkArm: true, roots: true, main: "none" }); // the swollen hand holds no weapon
-  assert.deepEqual(tokenLook(pc("Bloodthirst", "Queen of the Dead")), { eyeGlow: "#ff1020", hairGlow: "#3dff7a" });
+  assert.deepEqual(tokenLook(pc("Bloodthirst", "Queen of the Dead")), { eyeGlow: "#000000", eyeDark: "#000000", hairGlow: "#3dff7a", hairFloat: true, flames: true, bladeGlow: "#ff1020" });
+  assert.equal(tokenLook(pc("Bark Arm", "Bark Form")).barkSkin, true);
+  assert.equal(tokenLook(pc("Bark Arm")).barkSkin, undefined);
   assert.equal(tokenLook(pc("Crystal Cannon")).crystal, true);
   assert.equal(tokenLook(pc("Wind Form")).wind, true);
   assert.equal(tokenLook(pc("Second Wind")), null);

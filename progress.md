@@ -2,6 +2,14 @@
 
 ## 2026-12-08
 
+- More ability effects: Seris has a black blade with red fire (Bloodthirst); Ashara black eyes, floating swaying hair and
+  black-green flames at the feet (Queen of the Dead); Liora a tornado round the legs, lightning eyes and a lightning
+  bowstring (Wind Form); Rurik pulses with light from within (Crystal Cannon).
+- New story ability **Bark Form** for Lark (token menu: Unlock, then Activate): a tree guardian twice a human's height,
+  modeled on a tabletop miniature. Look only, no stat changes yet.
+- Animations stop with flicker off, reduced motion, or a sitting, sleeping or frozen figure.
+- Seen only in a temporary preview page, not on the real table. Left: try it there and on a weak PC; watch Bark Form
+  walk and attack (its shield is fixed to the body); decide Bark Form's rules.
 - Conditions pose the figure while ticked (`conditionPose` in `js/vtt/acts.js`): prone/unconscious lie, paralyzed/petrified
   freeze, and incapacitated, stunned, frightened, restrained, grappled, blinded, deafened and charmed each have a pose.
   195 tests pass; the poses were not watched one by one.

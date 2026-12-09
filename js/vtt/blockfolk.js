@@ -124,7 +124,7 @@ export function buildHero(hero){
  S={...Object.fromEntries([...Object.entries(PARTS).map(([k,v])=>[k,v[0]]),...Object.keys(SLIDERS).map(k=>[k,1])]),...hero};const model=new THREE.Group();refs={orbs:[],fwd:[false,false],capeSegs:[]};jr=rng(hash(S.race+S.cls+S.skin+S.top));
  const thrall=refs.thrall=S.alt==='thrall'; // an alternate of any hero: drained skin, blank violet eyes, slack stance
  if(thrall)Object.assign(S,{skin:mix(S.skin,'#8b86a8',.45),eyeGlow:'#d9b8ff',eyeDark:'#2a0f45'});
- const R=RACES[S.race],[rsc,rlk]=SCALE[S.race],sc=rsc*S.height,lk=rlk*S.legLen,st=S.style,sk=S.head==='skull'?BONE:S.skin,w=(R.w||1)*S.build,dw=.5+.5*w,hk=(R.head||1)*(rsc<.8?1.12:1)*S.headSize,hc=S.hairC,top=S.top,bot=S.bot,trim=S.trim,al=S.armLen,flesh=S.skin;
+ const R=RACES[S.race],[rsc,rlk]=SCALE[S.barkSkin?'Human':S.race],sc=rsc*S.height*(S.barkSkin?2:1),lk=rlk*S.legLen,st=S.style,sk=S.head==='skull'?BONE:S.skin,w=(R.w||1)*S.build,dw=.5+.5*w,hk=(R.head||1)*(rsc<.8?1.12:1)*S.headSize,hc=S.hairC,top=S.top,bot=S.bot,trim=S.trim,al=S.armLen,flesh=S.skin;
  const pick=(chosen,own)=>chosen==='race'?own:chosen,ears=pick(S.ears,R.ears),has=v=>v==='none'?undefined:v,horns=has(pick(S.horns,R.horns)),tail=has(pick(S.tail,R.tail)),shoulders=S.shoulders==='auto'?{plate:'plate',leather:'pad',studded:'pad',hide:'fur',scale:'pad',bare:'tuft'}[st]||'none':S.shoulders;
  const metal=st==='plate',bare=st==='bare',chain=st==='chain',hide=st==='hide',leathery=st==='leather'||st==='studded',covered=['hood','helm','horned','bandana'].includes(S.hat),gold=trim===METAL?GOLD:trim;
  const shirt=bare?flesh:metal?METAL:chain?shade(METAL,-.28):hide?FUR:top,bootC=metal?shade(METAL,-.3):'#3a2a20',beltC=st==='robe'?trim:'#3a2618';
@@ -226,6 +226,9 @@ export function buildHero(hero){
   if(fem&&heroic)box(g,.13,.032,.02,'#140d10',s*.15,.15,.03).rotation.z=s*.6; // lashes
   if(shape==='skull')disc(g,.27,'#140d10',0,0,.004,1,1);
   if(S.eyeGlow){disc(g,.3,S.eyeDark||'#0a0406',0,0,.014,1,1);disc(g,.18,glow(S.eyeGlow),0,0,.03,1,1)}
+  if(S.eyeSpark)[[[0,0],[.34,.16],[.28,.34],[.78,.6]],[[0,0],[.4,-.06],[.52,.1],[.9,.02]],[[0,0],[.18,.3],[.36,.34],[.3,.72]]].forEach((path,k)=>{ // a game effect: lightning crackling out of the eyes
+   const bolt=grp(g,0,0,.08);bolt.scale.setScalar(1.7);bolt.userData.live={zap:k*2+(s>0?1:0)};
+   path.slice(1).forEach(([x,y],i)=>{const [px,py]=path[i],dx=(x-px)*s,dy=y-py;box(bolt,Math.hypot(dx,dy)+.04,.09-i*.022,.03,glow(S.eyeSpark),(x+px)*s/2,(y+py)/2,0).rotation.z=Math.atan2(dy,dx)})})
   else disc(g,shape==='skull'?.1:.17,R.glow||shape==='skull'?glow(shade(S.eye,.15)):shade(S.eye,-.78),0,0,.016,.82,1.08);   // solid dark oval eye
   if(shape!=='skull'){if(!S.eyeGlow){disc(g,.055,glow('#ffffff'),s*.035,.075,.026,1,1,6);               // big sparkle
   disc(g,.025,glow('#ffffff'),s*-.04,-.06,.026,1,1,6)}                             // small sparkle
@@ -268,7 +271,10 @@ export function buildHero(hero){
  const bare0=head.children.length;
  if(!covered&&S.hair!=='bald'){
   if(['short','long','bun','braids'].includes(S.hair)){if(heroic)skullCap(head,fem,hc,1.075,HAIRLINE);else{const hg=grp(head,0,1.25,0);hg.rotation.x=-.3;T(hg,[[0,1.04,1.1,0,-.05],[.45,1.05,1.12,0,-.02],[.9,.9,.99,0,-.07],[1.22,.45,.56,0,-.1]],{n:8,dbl:1,cols:[hc],cap0:false})}}
-  if(S.hair==='long')T(head,[[1.7,.98,.42,0,-.66],[.4,1.0,.42,0,-.78],[-.9,.92,.32,0,-.72]],{n:6,dbl:1,cols:[hc]});
+  if(S.hairFloat)for(let k=0;k<11;k++){const a=Math.PI*(.85+k*.13),x=Math.cos(a),z=Math.sin(a),h=2.6+(k*7%5)*.35,bend=k%2?.5:-.5; // a game effect: locks lifting off the head
+   const lock=grp(head,x*.8,1.5,z*.8);lock.userData.live={sway:k};
+   T(lock,[[0,.3,.3],[h*.35,.27,.27,x*.8,z*.6],[h*.7,.17,.17,x-z*bend,z*.7+x*bend],[h,.03,.03,x*1.7,z*1.1]],{n:5,cols:[hc]})}
+  else if(S.hair==='long')T(head,[[1.7,.98,.42,0,-.66],[.4,1.0,.42,0,-.78],[-.9,.92,.32,0,-.72]],{n:6,dbl:1,cols:[hc]});
   if(S.hair==='bun')sph(head,.48,hc,0,2.15,-.82);
   if(S.hair==='braids')[-1,1].forEach(s=>{T(head,[[1.0,.2,.2],[-.9,.13,.13]],{n:5,cols:[hc]},s*.98,0,.15);sph(head,.16,trim,s*.98,-.95,.15)});
   if(S.hair==='mohawk'){if(heroic)skullCap(head,fem,hc,1.05,p=>Math.min(.22-Math.abs(p.x),HAIRLINE(p)));
@@ -319,19 +325,64 @@ export function buildHero(hero){
   if(it==='lute'){const l=item('lute');l.scale.setScalar(.38);l.position.set(0,hipY+2.4,1.05*dw);l.rotation.z=.95;model.add(l);return}
   if(['shield','towershield','buckler'].includes(it)){const sh=item(it);sh.scale.setScalar(.42);sh.position.set(s*(.42*Math.max(wa/1.24,.8)+.25),-1.25*al,0);if(s<0)sh.rotation.y=Math.PI;A.el.add(sh);return}
   const g=item(it);g.scale.setScalar(['sword','greatsword','rapier','axe','mace','hammer','flail','club','staff','spear','trident','scythe','banner'].includes(it)?.45:.38);A.hand.add(g);
+  if(S.stringSpark&&it==='bow'){g.children.filter(c=>c.isMesh&&c.position.z<0).forEach(c=>c.removeFromParent()); // a game effect: the bowstring is a bolt of lightning
+   const jag=rng(5),up=new THREE.Vector3(0,1,0);
+   for(let frame=0;frame<3;frame++){const bolt=grp(g,0,0,-4.5);bolt.userData.live={frame};
+    const at=Array.from({length:10},(_,i)=>new THREE.Vector3(i%9?(jag()-.5)*1.2:0,-6.9+i*13.8/9,i%9?(i%2?1:-1)*(.35+jag()*.8):0));
+    at.slice(1).forEach((p,i)=>{const d=p.clone().sub(at[i]);const m=add(bolt,new THREE.BoxGeometry(.38,d.length()+.2,.38),glow(i%3?S.stringSpark:'#ffffff'));m.position.copy(at[i]).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(up,d.normalize())})}}
+  if(S.bladeGlow&&['sword','greatsword','rapier','dagger'].includes(it)){const edge=glow(S.bladeGlow); // a game effect: black blade, lit edge
+   g.children.filter(c=>c.position.y>(it==='dagger'?1:3)).forEach(c=>{faceColors(c.geometry,()=>'#0d0a0c');const rim=c.clone();rim.material=edge;rim.scale.x*=1.5;rim.scale.z*=.35;g.add(rim)});
+   for(let k=0;k<7;k++){const s=k%2?1:-1,f=grp(g,s*1.1,2.8+k*(it==='dagger'?.6:1.25),0);f.userData.live={flick:k};f.rotation.z=-s*.45;cone(f,.8,3.8,edge,0,1.9,0,4).scale.z=.4}} // flames off both edges
   if(['sword','greatsword','rapier','axe','mace','hammer','flail','club','dagger','rod','wand','crossbow'].includes(it)){g.rotation.x=Math.PI/2;refs.fwd[i]=true}
   else if(it==='orb')g.position.set(0,-.8,.9);else if(it==='book'){g.position.z=.55;g.rotation.x=.3}else g.position.z=.3});
- if(S.crystal){ // a game effect: skin, clothes and gear all turn to crystal, with shards growing out
-  const deep=lin('#12537f'),pale=lin('#d8f8ff'),c=new THREE.Color();let face=0;
+ const recolour=(from,to)=>{const deep=lin(from),pale=lin(to),c=new THREE.Color();let face=0; // everything lit takes one two-tone material
   model.traverse(o=>{const a=o.isMesh&&!o.material.isMeshBasicMaterial&&o.geometry.attributes.color;if(!a)return;
-   for(let i=0;i<a.count;i+=3,face++){const light=.3*a.getX(i)+.6*a.getY(i)+.1*a.getZ(i);c.copy(deep).lerp(pale,Math.min(1,Math.sqrt(light)*.8+(face*7%11)/28));for(let v=i;v<i+3&&v<a.count;v++)a.setXYZ(v,c.r,c.g,c.b)}});
+   for(let i=0;i<a.count;i+=3,face++){const light=.3*a.getX(i)+.6*a.getY(i)+.1*a.getZ(i);c.copy(deep).lerp(pale,Math.min(1,Math.sqrt(light)*.8+(face*7%11)/28));for(let v=i;v<i+3&&v<a.count;v++)a.setXYZ(v,c.r,c.g,c.b)}})};
+ if(S.barkSkin){ // a game effect, the final form: a tree guardian sculpted on the hero's own joints, so every pose still works
+  const WOOD1='#8a5a30',DARK='#4a2c15',PALE='#b5844e',MOSS='#6f9a34',old=[];model.traverse(o=>{if(o.isMesh)old.push(o)});old.forEach(o=>o.removeFromParent());
+  const bough=(p,rings,ridges=7,x=0,y=0,z=0)=>{T(p,rings,{n:8,cols:[WOOD1]},x,y,z); // a trunk with twisting grain standing proud of it
+   for(let k=0;k<ridges;k++)T(p,rings.map(([ry,rx,rz,ox=0,oz=0],i)=>{const a=k/ridges*Math.PI*2+i*.4;return[ry,.04+rx*.13,.04+rz*.13,ox+Math.cos(a)*rx*.95,oz+Math.sin(a)*rz*.95]}),{n:4,cols:[k%2?DARK:PALE]},x,y,z)};
+  const spike=(p,x,y,z,r,len,rx,rz,col)=>{const g=grp(p,x,y,z);g.rotation.set(rx,0,rz);cone(g,r,len,col||DARK,0,len/2,0,5);return g};
+  bough(model,[[-.3,1.2,.85],[1.3,.9,.7],[2.7,1.8,1.1,0,.15],[4.2,2.5,1.35,0,.15],[5.1,1.9,1.05,0,-.1],[5.7,.7,.65]],11,0,hipY,0);
+  [-1,1].forEach(s=>{sph(model,1.15,PALE,s*1.05,hipY+3.95,1.05,1.05,.75,.45).rotation.z=s*.3;spike(model,s*.9,hipY+.3,.3,.65,2.6,Math.PI,s*.25,WOOD1)}); // chest plates and hip bark
+  refs.arms.forEach(({sh,el,wr,s})=>{sh.position.x=s*2.9;
+   bough(sh,[[.4,.8,.8],[-1,.78,.74],[-2.9,.48,.5]],5);bough(el,[[.2,.55,.55],[-.9,.88,.82],[-2.5,.45,.46]],6);bough(wr,[[.1,.45,.4],[-.7,.62,.48],[-1.3,.42,.34]],4);
+   sph(sh,1.25,WOOD1,s*.35,.55,0,1.15,.8,1.15);sph(sh,.95,PALE,s*.75,1.05,0,1.1,.6,1.05);sph(sh,.45,MOSS,s*.2,1.35,-.4,1.3,.5,1.2);
+   [[.9,1.2,.4,2.2,.25,.8],[.5,1.4,-.4,2.8,-.45,.4],[1.3,.6,-.2,1.7,-.2,1.3]].forEach(([x,y,z,len,rx,rz])=>spike(sh,s*x,y,z,.33,len,rx,-s*rz));
+   spike(el,s*.5,-.4,-.5,.3,1.9,-2.5,-s*.3);[-.3,0,.3].forEach(x=>spike(wr,x,-1.1,.15,.14,.95,Math.PI-.35,0))});
+  refs.legs.forEach(({hip,knee,s})=>{hip.position.x=s*1.35;
+   bough(hip,[[.3,.9,.9],[-1.6*lk,.98,.95,s*.1,.15],[-thighL,.52,.55,0,.35]],6);
+   bough(knee,[[.15,.55,.6,0,.35],[-1.4*lk,.72,.68,0,-.25],[-3.1*lk,.4,.42,0,-.35],[-shinL,.55,.55]],5);
+   sph(knee,.62,PALE,0,.1,.8,1,1.25,.65);spike(knee,0,.3,.8,.28,1.4,.35,0);
+   [[-.9,1.9],[0,2.3],[.9,1.9],[Math.PI,1.5]].forEach(([a,len])=>{const g=grp(knee,0,-shinL,0);g.rotation.set(-.35,a,-s*.2);spike(g,0,.1,.2,.36,len,Math.PI/2+.2,0)})});
+  [[0,1.15,4.6,.1,0],[-1.15,.85,3.6,.2,-.25],[1.15,.85,3.6,.2,.25],[-1.6,-.2,4.2,.05,-.35],[1.6,-.2,4.2,.05,.35],[0,-1,4.4,-.2,0]].forEach(([x,z,len,rx,rz],i)=>{ // long leaves of bark hanging from the belt
+   const g=grp(model,x,hipY+.7,z);g.rotation.set(-rx,0,rz);T(g,[[0,.55,.14],[-len*.35,.8,.16],[-len,.02,.02]],{n:6,cols:[i%2?PALE:WOOD1,DARK]})});
+  T(head,[[-.55,.06,.1,0,.75],[.2,.5,.55,0,.4],[1.0,.9,.85,0,.1],[1.7,.92,.85],[2.2,.65,.7,0,-.12]],{n:8,cols:[PALE,PALE,WOOD1,DARK]}); // a smooth mask with a pointed chin
+  box(head,.16,1.0,.2,PALE,0,.85,1.02).rotation.x=-.18;
+  [-1,1].forEach(s=>{box(head,.8,.16,.3,DARK,s*.42,1.4,.9).rotation.z=s*.42;const g=grp(head,s*.38,1.08,1.0);g.rotation.z=s*.38;disc(g,.2,'#140b04',0,0,0,1.5,.55);disc(g,.11,glow(S.eyeGlow||'#c6ff4a'),0,0,.02,2,.5)});
+  for(let k=0;k<11;k++){const a=k/11*Math.PI*2,len=1.1+(k*5%4)*.35,g=spike(head,Math.cos(a)*.7,1.9,Math.sin(a)*.65-.1,.2,len,Math.sin(a)*.35,-Math.cos(a)*.35,k%2?PALE:WOOD1);spike(g,0,len*.4,0,.1,len*.5,.3,k%2?.7:-.7)} // crown of twigs
+  const branch=grp(model,1.9,hipY+5.2,-.9);branch.rotation.set(-.25,0,-.3);cyl(branch,.12,.32,4.2,DARK,0,2.1,0,5); // a budding branch over the left shoulder
+  [[1.6,1,1.4],[2.6,-1,1.2],[3.4,1,.9],[4.2,0,.7]].forEach(([y,d,len])=>{const g=spike(branch,0,y,0,.12,len,0,-d*.85);sph(g,.24,MOSS,0,len,0,.8,1.3,.8)});
+  const shield=grp(model,4.3,0,.9);shield.rotation.set(0,.45,0); // a tall shield of splintered bark, standing on the ground
+  [[0,.3,hipY+4.2,1.15,0,0],[-.8,1.4,hipY+2.6,.75,-.2,.07],[.85,1.1,hipY+3.4,.8,-.25,-.09],[.1,2.6,hipY+1,.55,.35,.03]].forEach(([x,foot,tip,wide,z,lean],i)=>{const h=tip-foot,g=grp(shield,x,foot,z);g.rotation.z=lean;
+   T(g,[[0,.02,.02,-.3],[h*.2,wide*.6,.22,.15],[h*.45,wide*.85,.26,-.1],[h*.62,wide*1.15,.28,.15],[h*.8,wide*.7,.22,-.1],[h,.02,.02,.4]],{n:6,cols:[i%2?PALE:WOOD1,WOOD1,DARK]});
+   spike(g,x<0?-wide*.7:wide*.7,h*.6,0,.25,1.5,0,x<0?.7:-.7)});
+  refs.guardian=true;model.updateMatrixWorld(true);applyPose(refs,'idle',0);model.updateMatrixWorld(true);
+  const blade=grp(refs.arms[0].hand,0,0,0);blade.scale.setScalar(1.15); // a flame-shaped wooden sword, held up across the body
+  blade.quaternion.copy(refs.arms[0].hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(.78,.62,.08).normalize())));
+  cyl(blade,.26,.26,2.6,DARK,0,-.5,0,6);sph(blade,.42,PALE,0,-1.9,0);[-1,1].forEach(s=>spike(blade,s*.2,.8,0,.3,1.5,0,-s*1.05,PALE));
+  T(blade,[[.8,.4,.24],[2.6,.85,.2,.3],[3.8,.45,.2,-.2],[5.4,.95,.18,.1],[6.6,.4,.16,.5],[8,.65,.14,.1],[10,.02,.02,.6]],{n:4,cols:['#e6bd83','#c9985c']});
+  [[-1,3.9,.5],[1,5.6,.9],[-1,7.4,.4]].forEach(([s,y,x])=>spike(blade,s*x,y,0,.24,1.4,0,-s*.55,'#e6bd83'));
+ }
+ if(S.crystal){ // a game effect: skin, clothes and gear all turn to crystal, with shards growing out
+  recolour('#12537f','#d8f8ff');
   const shard=(p,x,y,z,len,rx,rz,col)=>{const m=add(p,new THREE.OctahedronGeometry(.45),col||'#8fe4ff',x,y,z);m.scale.set(1,len,1);m.rotation.set(rx,0,rz)};
   refs.arms.forEach(({sh,el,s})=>{shard(sh,s*.5,.7,0,2.6,0,-s*.7);shard(sh,s*.7,.1,-.45,1.9,-.6,-s*1.1,'#c8f4ff');shard(el,s*.45,-1,0,1.8,0,-s*.9)});
   [[0,4.4,-1.3,3.4,-.7,0],[-.9,3.3,-1.2,2.4,-.9,.55],[.9,3.1,-1.2,2.2,-.9,-.6]].forEach(([x,y,z,l,rx,rz])=>shard(model,x*w,hipY+y,z*dw,l,rx,rz));
   [[0,2.5,0,1.7,0],[-.6,2.25,-.2,1.2,.55],[.6,2.25,-.2,1.2,-.55]].forEach(([x,y,z,l,rz])=>shard(head,x,y,z,l,-.15,rz,'#c8f4ff'))}
  model.traverse(o=>{if(o.isMesh)o.castShadow=true});
  model.scale.setScalar(sc);refs.sc=sc;refs.blob=w*sc;
- refs.body=(hipY+5.8+2.45*hk)*sc;refs.H=(hipY+5.8+2.45*hk+(S.hat==='wizard'?3.4*hk:S.hat==='tophat'?1.6*hk:horns==='antlers'?1.5*hk:R.halo||S.hat==='feather'||S.hat==='horned'?.9:S.hat==='helm'?.4:0))*sc;
+ refs.body=(hipY+5.8+2.45*hk)*sc;refs.H=(hipY+5.8+2.45*hk+(S.barkSkin?2.6*hk:S.hat==='wizard'?3.4*hk:S.hat==='tophat'?1.6*hk:horns==='antlers'?1.5*hk:R.halo||S.hat==='feather'||S.hat==='horned'?.9:S.hat==='helm'?.4:0))*sc;
  return{model,refs}
 }
 
@@ -369,6 +420,9 @@ export function applyPose(r,pose,t){const [A,B]=r.arms,[L0,L1]=r.legs;
  else if(pose==='fart'){const k=Math.sin(Math.PI*Math.min(1,(t%1.4)/1.1));r.arms.forEach(a=>{a.sh.rotation.z+=a.s*.45*k});r.legs.forEach(l=>{l.hip.rotation.x=-.55*k;l.knee.rotation.x=1*k});r.neck.rotation.x=-.2*k;tilt=.25*k;y=-1*k}
  else{const w=Math.sin(t*1.6);A.sh.rotation.z+=-w*.02;B.sh.rotation.z+=w*.02}
  if(r.thrall&&(pose==='idle'||pose==='walk')){r.neck.rotation.set(.22,0,.24);r.arms.forEach((a,i)=>{if(!r.fwd[i]){a.sh.rotation.x-=.55;a.el.rotation.x-=.2}})} // sleepwalking
+ if(r.guardian&&(pose==='idle'||pose==='walk')){const [R,L]=r.arms; // the tree form's guard: both hands on the sword, knees bent
+  R.sh.rotation.set(-.5,0,-R.s*.2);R.el.rotation.set(-1.15,0,-R.s*.75);L.sh.rotation.set(-.6,0,-L.s*.15);L.el.rotation.set(-1.0,0,-L.s*.85);
+  if(pose==='idle'){r.legs.forEach(l=>{l.hip.rotation.set(-.35,0,l.s*.2);l.knee.rotation.x=.7});y-=.8}}
  r.back?.forEach((b,i)=>{const l=r.legs[1-i];b.hip.rotation.set(l.hip.rotation.x,l.hip.rotation.y,-l.hip.rotation.z);b.knee.rotation.copy(l.knee.rotation)}); // diagonal pairs step together, splayed to their own side
  return{y,z,cw,tilt,sway,spin}}
 
@@ -392,15 +446,17 @@ function template(hero) {
   const key = JSON.stringify(hero);
   if (heroes.has(key)) return heroes.get(key);
   const beast = hero.creature ? buildCreature(hero, kit()) : null, { model, refs: r } = beast ? { model: beast.model, refs: {} } : buildHero(hero);
-  if (beast) model.scale.setScalar(beast.sc); else applyPose(r, "idle", 0);
+  if (beast) model.scale.setScalar(beast.sc); else { const { y } = applyPose(r, "idle", 0); if (r.guardian) model.position.y = y * r.sc; } // bent knees: drop to stay on the ground
   model.updateMatrixWorld(true);
-  const joints = beast ? [model, ...beast.limbs.map((l) => l.node)] : [model, ...r.legs.flatMap((l) => [l.hip, l.knee]), ...r.arms.flatMap((a) => [a.sh, a.el]), r.neck, ...(r.back || []).flatMap((l) => [l.hip, l.knee])], owned = joints.map(() => []), all = [];
-  model.traverse((o) => { if (!o.isMesh) return; let p = o; while (!joints.includes(p)) p = p.parent; owned[joints.indexOf(p)].push(o); all.push(o); });
+  const joints = beast ? [model, ...beast.limbs.map((l) => l.node)] : [model, ...r.legs.flatMap((l) => [l.hip, l.knee]), ...r.arms.flatMap((a) => [a.sh, a.el]), r.neck, ...(r.back || []).flatMap((l) => [l.hip, l.knee])], owned = joints.map(() => []), all = [], live = new Map(); // live: groups marked userData.live stay separate so they can move
+  model.traverse((o) => { if (!o.isMesh) return; let p = o, own = null; while (!joints.includes(p)) { if (p.userData.live) own = p; p = p.parent; } if (own) live.set(own, [...(live.get(own) || []), o]); else owned[joints.indexOf(p)].push(o); all.push(o); });
   const fit = new THREE.Matrix4().makeScale(SIZE, SIZE, SIZE);
   const out = {
     creature: beast && { limbs: beast.limbs.map(({ kind, side, phase, node }) => ({ kind, side, phase, rest: node.rotation.clone() })), floating: beast.floating, aura: beast.aura },
-    height: (beast ? beast.height : r.H) * SIZE, sc: beast ? beast.sc : r.sc, fwd: r.fwd, thrall: r.thrall, sides: beast ? [] : r.arms.map((a) => a.s),
-    still: bake(all, (o) => fit.clone().multiply(o.matrixWorld)),
+    height: (beast ? beast.height : r.H) * SIZE, sc: beast ? beast.sc : r.sc, fwd: r.fwd, thrall: r.thrall, guardian: r.guardian, pulse: !beast && hero.crystal && '#2fbfff', sides: beast ? [] : r.arms.map((a) => a.s),
+    still: bake(owned.flat(), (o) => fit.clone().multiply(o.matrixWorld)),
+    live: [...live].map(([g, meshes]) => { let j = g; while (!joints.includes(j)) j = j.parent; const inv = g.matrixWorld.clone().invert();
+      return { move: g.userData.live, joint: joints.indexOf(j), stand: fit.clone().multiply(g.matrixWorld), hang: j.matrixWorld.clone().invert().multiply(g.matrixWorld), parts: bake(meshes, (o) => inv.clone().multiply(o.matrixWorld)) }; }),
     nodes: joints.map((j, i) => { const back = j.matrixWorld.clone().invert(); return { parent: joints.indexOf(j.parent), position: j.position.clone(), rotation: j.rotation.clone(), parts: bake(owned[i], (o) => back.clone().multiply(o.matrixWorld)) }; }),
   };
   all.forEach((o) => o.geometry.dispose());
@@ -411,18 +467,24 @@ function template(hero) {
 export function forgetMini(hero) {
   const key = JSON.stringify(hero), m = heroes.get(key);
   if (!m) return;
-  [m.still, ...m.nodes.map((n) => n.parts)].flat().forEach((g) => g?.dispose());
+  [m.still, ...m.nodes.map((n) => n.parts), ...m.live.map((l) => l.parts)].flat().forEach((g) => g?.dispose());
   heroes.delete(key);
 }
+// hover(seconds), when not null, moves what is alive on a standing figure.
 // looks: the [lit, glowing] materials. pose(null) shows the cheap still figure; pose(name, seconds) the jointed one.
 export function makeMini(hero, looks) {
   const m = template(hero), group = new THREE.Group();
   const dress = (into, parts) => { parts.forEach((g, k) => { if (g) into.add(new THREE.Mesh(g, looks[k])); }); return into; };
   const still = dress(new THREE.Group(), m.still), nodes = m.nodes.map((n) => dress(new THREE.Group(), n.parts)), rig = nodes[0];
   m.nodes.forEach((n, i) => { if (!i) return; nodes[i].position.copy(n.position); nodes[i].rotation.copy(n.rotation); nodes[n.parent].add(nodes[i]); });
+  const moving = m.live.flatMap(({ move, joint, stand, hang, parts }) => [[still, stand], [nodes[joint], hang]].map(([into, at]) => {
+    const hold = new THREE.Group(), part = dress(new THREE.Group(), parts); hold.matrixAutoUpdate = false; hold.matrix.copy(at); hold.add(part); into.add(hold);
+    part.visible = !move.frame;
+    return { part, ...move };
+  }));
   const bob = new THREE.Group();   // what floats
   rig.scale.setScalar(m.sc * SIZE); rig.visible = false; bob.add(still, rig); group.add(bob);
-  const [, h0, k0, h1, k1, s0, e0, s1, e1, neck, h2, k2, h3, k3] = nodes, limbs = { neck, fwd: m.fwd, thrall: m.thrall, back: h3 && !m.creature ? [{ hip: h2, knee: k2 }, { hip: h3, knee: k3 }] : null, legs: [{ hip: h0, knee: k0, s: -1 }, { hip: h1, knee: k1, s: 1 }], arms: [{ sh: s0, el: e0, s: m.sides[0] }, { sh: s1, el: e1, s: m.sides[1] }] };
+  const [, h0, k0, h1, k1, s0, e0, s1, e1, neck, h2, k2, h3, k3] = nodes, limbs = { neck, fwd: m.fwd, thrall: m.thrall, guardian: m.guardian, back: h3 && !m.creature ? [{ hip: h2, knee: k2 }, { hip: h3, knee: k3 }] : null, legs: [{ hip: h0, knee: k0, s: -1 }, { hip: h1, knee: k1, s: 1 }], arms: [{ sh: s0, el: e0, s: m.sides[0] }, { sh: s1, el: e1, s: m.sides[1] }] };
   const pose = (name, t) => {
     still.visible = !name; rig.visible = !!name; if (!name) return;
     const body = m.creature ? moveCreature(m.creature.limbs.map((l, i) => ({ ...l, node: nodes[i + 1] })), name, t) : applyPose(limbs, name, t); rig.position.set(0, body.y * m.sc * SIZE, body.z * m.sc * SIZE); rig.rotation.set(body.tilt, body.spin, body.sway);
@@ -431,5 +493,18 @@ export function makeMini(hero, looks) {
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloT, color: m.creature.aura, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.4 * (looks[0].opacity ?? 1), depthWrite: false }));
     halo.position.y = m.height * 0.55; halo.scale.setScalar(m.height * 1.7); halo.raycast = () => {}; bob.add(halo);
   }
-  return { group, height: m.height, pose, hover: m.creature?.floating ? (t) => { bob.position.y = Math.sin(t * 2.2) * 0.05; } : null };
+  let core = null; // a figure lit from within: its own material brightens and a halo swells with it (looks must be this figure's own)
+  if (m.pulse) {
+    core = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloT, color: m.pulse, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.3, depthWrite: false }));
+    core.position.y = m.height * 0.5; core.scale.set(m.height * 0.9, m.height * 1.35, 1); core.raycast = () => {}; bob.add(core); looks[0].emissive.set(m.pulse).multiplyScalar(0.25);
+  }
+  return { group, height: m.height, pose, hover: m.creature?.floating || moving.length || core ? (t) => {
+    if (m.creature?.floating) bob.position.y = Math.sin(t * 2.2) * 0.05;
+    if (core) { const k = 0.5 + 0.5 * Math.sin(t * 2.8); looks[0].emissive.set(m.pulse).multiplyScalar(0.08 + 0.7 * k * k); core.material.opacity = (0.12 + 0.5 * k * k) * (looks[0].opacity ?? 1); core.scale.set(m.height * (0.8 + 0.25 * k), m.height * (1.25 + 0.2 * k), 1); }
+    for (const { part, sway, flick, zap, frame } of moving)
+      if (frame !== undefined) part.visible = frame === Math.floor(t * 14) % 3;
+      else if (zap !== undefined) part.visible = !t || Math.sin(t * 17 + zap * 2.4) + Math.sin(t * 29 + zap * 5) > 0;
+      else if (flick === undefined) part.rotation.set(Math.sin(t * 2.1 + sway * 1.7) * 0.14, 0, Math.sin(t * 1.6 + sway * 2.3) * 0.18);
+      else part.scale.y = 0.45 + 0.8 * Math.abs(Math.sin(t * 5 + flick * 2.1));
+  } : null };
 }
