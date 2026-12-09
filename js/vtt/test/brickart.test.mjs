@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { brickCourse, layWalls, onRow, rowOf } from "../brickart.js";
+import { brickCourse, layWalls, onRow, rowOf , thin } from "../brickart.js";
 
 const bounds = { x: 0, y: 0, cols: 20, rows: 20 };
 const connected = (studs) => {
@@ -36,4 +36,9 @@ test("every course covers each wall stud exactly once", () => {
   const { studs, slanted } = layWalls([{ seg: [1, 1, 6, 1], mat: "stone" }, { seg: [6, 1, 6, 5], mat: "wood" }, { seg: [1, 1, 3, 4], mat: "wood" }], [], bounds);
   assert.equal(slanted.length, 1);
   for (const course of [0, 1, 2]) assert.equal(brickCourse(studs, course).reduce((n, b) => n + b.len, 0), studs.size);
+});
+
+test("thinning drops triangles smaller than the grid and keeps the rest", () => {
+  const big = [0, 0, 0, 1, 0, 0, 0, 1, 0], speck = [0, 0, 0, 0.001, 0, 0, 0, 0.001, 0];
+  assert.deepEqual(thin([...big, ...speck], 0.1), big);
 });

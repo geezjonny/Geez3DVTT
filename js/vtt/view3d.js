@@ -18,6 +18,7 @@ import { doorKind } from "./door-segment.js";
 import { makeMini } from "./blockfolk.js";
 import { makeDragon, mindBlast } from "./dragon.js";
 import { cleanHero } from "./blockfolk-data.js";
+import { cleanCreature, PRESETS as MONSTERS } from "./blockcreature-data.js";
 import { SAYS, restOf, RESTS, conditionPose } from "./acts.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
 import { propParts, modelName } from "./propmodels.js";
@@ -133,6 +134,8 @@ const glb = (await import("./glbart.js")).loadArt(THREE, lit);
 // gm-brick.html: floors, walls and doors built from bricks instead.
 const brick = document.documentElement.dataset.look === "brick" ? (await import("./brickart.js")).brickArt(THREE, { lit, glb }) : null;
 const brickCreature = brick && (await import("./brickmini.js")).brickCreature;
+const bakeFigure = brick && (await import("./bake.js")).bake; // one draw call per brick figure
+const bake = (group, ghost) => bakeFigure(group, ghost, ...(Q.blocks ? [0.03, 0.09] : [0.07, 0.12])); // rougher on the low setting
 // heroes become Blockfolk 2 minifigs; if their STL files do not load, they keep the old figure
 const brickHero = brick && (await import("./brickhero.js").catch((e) => (console.warn("brick heroes", e.message), {}))).brickHero;
 
@@ -914,6 +917,7 @@ function disposeTree(t) {
     if (!o.geometry?.userData.shared) o.geometry?.dispose?.();
     for (const m of [].concat(o.material || [])) if (!m.userData.shared) { if (m.map && m.map !== glowTex && !m.map.userData.shared) m.map.dispose(); m.userData.anim?.dispose(); m.dispose(); }
     if (o.isInstancedMesh) o.dispose();
+    if (o.isSkinnedMesh) o.skeleton.dispose();
   });
 }
 
@@ -1258,6 +1262,17 @@ function flameRing(faint) {
   ring.traverse((o) => { o.raycast = () => {}; });
   return ring;
 }
+// Zersayth in bricks, as big as the modelled dragon: the wings cover nine token widths.
+function brickDragon(ghost) {
+  const made = brickCreature(THREE, cleanCreature({ ...MONSTERS["Illithid dragon"], creature: "monster", size: 1 }), ghost);
+  const box = new THREE.Box3().setFromObject(made.group), grow = 9 / (box.max.x - box.min.x), at = new THREE.Vector3();
+  made.group.scale.setScalar(grow);
+  made.group.updateMatrixWorld(true);
+  // wings and tail spread over other tokens, so clicks go through everything outside its own base
+  made.group.traverse((o) => { if (o.isMesh && Math.hypot(...box.setFromObject(o).getCenter(at).toArray().filter((_, axis) => axis !== 1)) > 1) o.raycast = () => {}; });
+  bake(made.group, ghost);
+  return { ...made, height: made.height * grow };
+}
 function buildToken(id, t, i) {
   const entry = { group: new THREE.Group(), picture: null, disc: null, tags: [], drag: null, base: 0 };
   tokens.set(id, entry);
@@ -1275,14 +1290,16 @@ function buildToken(id, t, i) {
   else if (flames) g.add(entry.aura = flameRing(faint));
   else if (aura) g.add(entry.aura = auraRing(aura, faint));
   if (t.model === "illithid_dragon") {
-    const { group, height, pose, hover } = makeDragon(ghost);
+    const { group, height, pose, hover } = brick ? brickDragon(ghost) : makeDragon(ghost);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
   } else if (brickHero && (t.brick || (t.mini && !t.mini.creature))) try {
     const { group, height, pose, hover } = brickHero(t.mini, changed, ghost, t.brick);
+    bake(group, ghost);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
   } catch (err) { console.warn("token mini", id, err.message); }
   else if (brick && t.mini?.creature) try { // monsters are translated into bricks
     const { group, height, pose, hover } = brickCreature(THREE, cleanHero(t.mini), ghost);
+    bake(group, ghost);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
   } catch (err) { console.warn("token mini", id, err.message); }
   else if (t.mini) try { // an optional Blockfolk figure stands on the base instead of the floating picture

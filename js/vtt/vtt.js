@@ -634,10 +634,23 @@ function editBrick(id) {
   const code = btoa(unescape(encodeURIComponent(JSON.stringify({ ...hero, name: hero.name || String(t.label || "").slice(0, 40) }))));
   window.open(`blockfolk2.html?token=${encodeURIComponent(id)}#${code}`, "_blank");
 }
+// Monsters go the same way through blockcreature.html, kept in `mini`, so every page shows them.
+function editMonster(id) {
+  const t = S.tokens[id];
+  const monster = t.mini?.creature ? { ...t.mini, size: (t.mini.size || 1) * (Number(t.size) || 1) } : { creature: "monster", name: String(t.label || "").slice(0, 40) };
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(monster))));
+  window.open(`blockcreature.html?brick&token=${encodeURIComponent(id)}#${code}`, "_blank");
+}
 addEventListener("message", (e) => {
-  if (e.origin !== location.origin || e.data?.type !== "blockfolk2" || !brickLook() || !S.isGM || !Object.hasOwn(S.tokens, e.data.token)) return;
-  patch({ [`tokens/${e.data.token}/brick`]: cleanBrick(e.data.design), [`tokens/${e.data.token}/model`]: null });
-  e.source?.postMessage({ type: "blockfolk2-ok" }, location.origin);
+  const { type, token, design } = e.data || {};
+  if (e.origin !== location.origin || !["blockfolk2", "blockcreature"].includes(type) || !brickLook() || !S.isGM || !Object.hasOwn(S.tokens, token)) return;
+  if (type === "blockfolk2") patch({ [`tokens/${token}/brick`]: cleanBrick(design), [`tokens/${token}/model`]: null });
+  else {
+    if (design?.creature !== "monster") return;
+    const { size, mini } = fitToToken(cleanHero(design));
+    patch({ [`tokens/${token}/size`]: size, [`tokens/${token}/mini`]: mini, [`tokens/${token}/model`]: null, [`tokens/${token}/brick`]: null });
+  }
+  e.source?.postMessage({ type: `${type}-ok` }, location.origin);
 });
 // Optional 3D figure for a token (blockfolk.html), from this browser's saved party or a pasted code. The picture stays.
 function miniMenu(e, id) {
@@ -657,7 +670,7 @@ function miniMenu(e, id) {
     ...saved("blockcreature-saved").map((m) => [`${m?.name || "Unnamed"} (monster)`, () => use(m)]),
     ["Paste mini code…", () => { const text = prompt("Paste a hero or monster code (Copy code in a creator)"); if (!text) return; let code; try { code = JSON.parse(text); } catch { return toast("That is not a mini code."); } use(code); }],
     ["Open the hero creator", () => window.open("blockfolk.html", "_blank")],
-    ["Open the monster creator", () => window.open(brickLook() ? "blockcreature.html?brick" : "blockcreature.html", "_blank")],
+    brickLook() ? ["Edit in monster creator", () => editMonster(id)] : ["Open the monster creator", () => window.open("blockcreature.html", "_blank")],
     ["Squishy (glowing octopus)", () => use({ creature: "octopus" })],
     ["Illithid dragon", () => patch({ [`tokens/${id}/model`]: "illithid_dragon", [`tokens/${id}/size`]: 3, [`tokens/${id}/mini`]: null, [`tokens/${id}/brick`]: null })],
     ...(S.tokens[id]?.model ? [["Remove dragon (use picture)", () => put(`tokens/${id}/model`, null)]] : []),

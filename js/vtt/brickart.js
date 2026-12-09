@@ -65,6 +65,23 @@ export function brickCourse(studs, course) {
   return out;
 }
 
+// The same surface with every vertex snapped to a grid of `cell`, minus the triangles that collapse.
+export function thin(position, cell) {
+  const seen = new Map(), out = [], at = [0, 0, 0];
+  for (let i = 0; i < position.length; i += 9) {
+    for (let c = 0; c < 3; c++) {
+      const v = i + c * 3;
+      // one number per grid point (good for ±4000 cells): strings here made hundreds of MB of garbage
+      const key = (Math.round(position[v] / cell) * 8192 + Math.round(position[v + 1] / cell)) * 8192 + Math.round(position[v + 2] / cell);
+      let first = seen.get(key);
+      if (first === undefined) seen.set(key, (first = v));
+      at[c] = first;
+    }
+    if (at[0] !== at[1] && at[1] !== at[2] && at[0] !== at[2]) for (const v of at) out.push(position[v], position[v + 1], position[v + 2]);
+  }
+  return out;
+}
+
 export function brickArt(THREE, { lit, glb }) {
   const share = (x) => { x.userData.shared = true; return x; };
   // Studs are shaded in their own colours (light cap, dark side), or they vanish into the plate at night.
@@ -74,16 +91,43 @@ export function brickArt(THREE, { lit, glb }) {
     return share(geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3)));
   };
   const box = shaded(new THREE.BoxGeometry(1, 1, 1), () => 1);
-  const stud = shaded(new THREE.CylinderGeometry(0.31 / S, 0.31 / S, 0.07, 10).translate(0, 0.035, 0), (y) => (y > 0.5 ? 1.45 : 0.45));
+  // a box with only some of its faces (+x -x +y -y +z -z), for places where the rest are never seen
+  const faces = (keep) => { const g = box.clone(); g.setIndex(keep.flatMap((f) => Array.from(box.index.array.slice(f * 6, f * 6 + 6)))); g.clearGroups(); return share(g); };
+  const brickBox = faces([0, 1, 2, 4, 5]), tile = faces([2]);
+  const round = new THREE.CylinderGeometry(0.31 / S, 0.31 / S, 0.07, 8).translate(0, 0.035, 0);
+  round.setIndex(Array.from(round.index.array.slice(0, round.groups[2].start))); round.clearGroups(); // no underside: never seen
+  const stud = shaded(round, (y) => (y > 0.5 ? 1.45 : 0.45));
   const tinted = (m) => { m.vertexColors = true; return m; };
   const materials = new Map();
-  function material(key) {   // "floor:grass", "wall:stone" or "#rrggbb"
-    if (!materials.has(key)) {
+  function material(key, bumpy) {   // "floor:grass", "wall:stone" or "#rrggbb"; bumpy paints studs on it
+    const id = bumpy ? `${key}|studs` : key;
+    if (!materials.has(id)) {
       const [kind, name] = key.split(":");
-      materials.set(key, share(tinted(name ? glb.skin(lit(new THREE.MeshLambertMaterial()), kind, name) : lit(new THREE.MeshLambertMaterial({ color: key })))));
+      const m = share(tinted(name ? glb.skin(lit(new THREE.MeshLambertMaterial()), kind, name) : lit(new THREE.MeshLambertMaterial({ color: key }))));
+      materials.set(id, bumpy ? studded(m) : m);
     }
-    return materials.get(key);
+    return materials.get(id);
   }
+  // Floor studs are painted on, not built: thousands of cylinders cost more than everything else on the table. Each
+  // gets a lit cap, a bright upper edge and a shadow down and to the right.
+  function studded(m) {
+    const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+    m.onBeforeCompile = (s, r) => {
+      before.call(m, s, r);
+      s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+        {
+          vec2 p = fract(vWp.xz * ${S}.0) - 0.5;
+          float d = length(p), soft = max(fwidth(d), 0.01);
+          float cap = 1.0 - smoothstep(0.31 - soft, 0.31 + soft, d);
+          float shade = (1.0 - smoothstep(0.3, 0.38, length(p - vec2(0.09, 0.11)))) * (1.0 - cap);
+          float rim = cap * smoothstep(0.2, 0.3, d) * dot(p / max(d, 0.001), vec2(-0.6, -0.8));
+          diffuseColor.rgb *= 1.0 + cap * 0.22 + rim * 0.4 - shade * 0.5;
+        }`);
+    };
+    m.customProgramCacheKey = () => key + "-studs";
+    return m;
+  }
+
   // collects pieces, then draws one instanced mesh per shape and material
   function batch() {
     const lists = new Map(), o = new THREE.Object3D();
@@ -124,12 +168,15 @@ export function brickArt(THREE, { lit, glb }) {
   // quality setting.
   function floors(group, cells, { bare, studs }) {
     const b = batch();
+    if (studs && typeof bare !== "string") studded(bare);
+    // on a level floor only the tops show; steps and pools need sides too
+    const plate = [...cells.values()].some((c) => c.elev > 0 || SUNK[c.mat]) ? box : tile;
     for (const [key, { mat, elev }] of cells) {
-      const [x, y] = key.split(",").map(Number), smooth = SMOOTH.has(mat);
+      const [x, y] = key.split(",").map(Number), smooth = SMOOTH.has(mat), bumpy = studs && !smooth;
       const top = Math.max(0, elev / 40) + (smooth ? 0.012 : 0.004 + (SUNK[mat] || 0));
-      const look = mat ? material(`floor:${mat}`) : typeof bare === "string" ? material(bare) : bare;
-      b.put(box, look, x + 0.5, top - 0.075, y + 0.5, 0.988, 0.15, 0.988);
-      if (!smooth && studs) for (let i = 0; i < S; i++) for (let k = 0; k < S; k++) b.put(stud, look, x + (i + 0.5) / S, top, y + (k + 0.5) / S);
+      const name = mat ? `floor:${mat}` : typeof bare === "string" ? bare : null;
+      const look = name ? material(name, bumpy) : bare;
+      b.put(plate, look, x + 0.5, top - 0.075, y + 0.5, 0.988, 0.15, 0.988);
     }
     b.into(group);
   }
@@ -140,7 +187,7 @@ export function brickArt(THREE, { lit, glb }) {
     const { studs, slanted } = layWalls(list.map((w) => ({ seg: w.seg, mat: w.mat || bareMat })), doors, bounds);
     for (let c = 0; c < courses; c++) for (const k of brickCourse(studs, c)) {
       const w = (k.dx ? k.len : 1) / S, d = (k.dx ? 1 : k.len) / S;
-      b.put(box, material(`wall:${k.mat}`), k.x / S + w / 2, (c + 0.5) * tall, k.z / S + d / 2, w - 0.013, tall - 0.012, d - 0.013);
+      b.put(brickBox, material(`wall:${k.mat}`), k.x / S + w / 2, (c + 0.5) * tall, k.z / S + d / 2, w - 0.013, tall - 0.012, d - 0.013);
     }
     for (const [key, mat] of studs) { const [x, z] = key.split(",").map(Number); b.put(stud, material(`wall:${mat}`), (x + 0.5) / S, H - 0.006, (z + 0.5) / S); }
     for (const { seg: [x1, z1, x2, z2], mat } of slanted) {
@@ -148,7 +195,7 @@ export function brickArt(THREE, { lit, glb }) {
       const at = (a) => [x1 + (x2 - x1) * a / len, z1 + (z2 - z1) * a / len];
       for (let c = 0; c < courses; c++) for (let from = c % 2 ? -0.5 : 0; from < len; from++) {
         const a = Math.max(0, from), end = Math.min(len, from + 1), [x, z] = at((a + end) / 2);
-        if (end - a > 0.02) b.put(box, look, x, (c + 0.5) * tall, z, end - a - 0.013, tall - 0.012, 1 / S - 0.013, turn);
+        if (end - a > 0.02) b.put(brickBox, look, x, (c + 0.5) * tall, z, end - a - 0.013, tall - 0.012, 1 / S - 0.013, turn);
       }
       for (let a = 0.5 / S; a < len; a += 1 / S) { const [x, z] = at(a); b.put(stud, look, x, H - 0.006, z); }
     }

@@ -105,9 +105,10 @@ const $=s=>document.querySelector(s),view=$('#view'),store=creatorStore('blockcr
 const brick=new URLSearchParams(location.search).has('brick'); // same monster codes, drawn in bricks
 if(brick){$('h1').textContent='Blockcreature Bricks';$('.lead').firstChild.textContent='Brick-built monsters. Start from a preset, then change anything. Each floor square is 5 ft. ';$('#look').textContent='Faceted version';$('#look').href=location.pathname}
 const preset=n=>cleanCreature({...PRESETS[n],creature:'monster',name:n});
+const token=new URLSearchParams(location.search).get('token'); // opened from a token on the brick table
 let S=preset('Squishy'),mini=null,shown=null,pose='idle',zoom=1,yaw=-.35,spin=false,drag=null;
-try{S=cleanCreature(store.draft())}catch(e){} // carry on where the last visit stopped
-const past=store.history(S);
+try{S=cleanCreature(token?JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1))))):store.draft())}catch(e){} // carry on where the last visit stopped
+const past=(token?creatorStore('blockcreature-token'):store).history(S); // a token's edits leave your own draft alone
 
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));view.prepend(renderer.domElement);
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,1,.1,200),root=new THREE.Group();scene.add(root);
@@ -185,6 +186,9 @@ $('#mload').onclick=()=>{try{S=cleanCreature(JSON.parse(mx.value));change();moda
 $('#cjson').onclick=()=>openM('Monster code','Keep this to rebuild the monster later with Load code, or paste it on a token.',JSON.stringify(S),false);
 $('#ljson').onclick=()=>openM('Load a monster','Paste a monster code below.','',true);
 
+if(token&&window.opener){let waiting;const send=Object.assign(document.createElement('button'),{type:'button',className:'btn pri',textContent:'Send to table'});send.style.cssText='width:100%;margin-bottom:8px';
+ send.onclick=()=>{window.opener?.postMessage({type:'blockcreature',token,design:S},location.origin);clearTimeout(waiting);waiting=setTimeout(()=>say("The table did not answer. Open this again from the token's menu."),3000)};
+ $('.lead').after(send);addEventListener('message',e=>{if(e.origin===location.origin&&e.data?.type==='blockcreature-ok'){clearTimeout(waiting);say('Updated on the table')}})}
 update();renderPoses();renderSaved();tick();
 </script>
 </body>

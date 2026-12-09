@@ -474,7 +474,7 @@ export function createMinifig() {
 
   function dress(S) {
     M.torso.color.set(S.torso); M.legs.color.set(S.legs); M.skin.color.set(S.skin); M.hair.color.set(S.hairC); M.hat.color.set(S.hatC); M.cape.color.set(S.torso);
-    drawFace(S.face, S.eyeC, S.faceStyle === "fem"); drawExtras(S); drawArmor(S.armor);
+    drawFace(S.face, S.eyeC, S.faceStyle === "fem"); drawExtras(S); drawArmor(S.armor); armorPlane.visible = S.armor !== "none"; // a blank decal still costs a draw
     M.arms.color.set(S.sleeve === "bare" ? S.skin : S.sleeve === "own" ? S.armC : S.torso);
     for (const [a, side] of [[R, "right"], [L, "left"]]) { const wood = S.bark === side || S.bark === "both"; a.sleeve.material = wood ? barkMat : M.arms; a.grip.material = wood ? barkMat : M.skin; a.twigs.visible = wood; }
     for (const [n, g] of Object.entries(worn)) g.visible = n === S.hat || (n === S.hair && S.hat !== "helmet"); // no hair under a helmet
