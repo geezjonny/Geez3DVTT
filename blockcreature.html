@@ -72,7 +72,7 @@ textarea{width:100%;height:180px;font:13px ui-monospace,monospace;border-radius:
   </section>
   <aside class="panel">
     <h1>Blockcreature</h1>
-    <p class="lead">Faceted low-poly monsters. Start from a preset, then change anything. Each floor square is 5 ft. <a href="blockfolk.html" style="color:inherit">Make heroes instead</a>.</p>
+    <p class="lead">Faceted low-poly monsters. Start from a preset, then change anything. Each floor square is 5 ft. <a href="blockfolk.html" style="color:inherit">Make heroes instead</a>. <a href="?brick" id="look" style="color:inherit">Brick version</a>.</p>
     <div class="row"><input type="text" id="name" maxlength="40" aria-label="Monster name" placeholder="Monster name"><button class="btn pri" id="rand">Roll a monster</button><button class="btn" id="undo" disabled title="Ctrl+Z">Undo</button></div>
     <h2>Start from</h2><div class="chips" id="c-preset"></div>
     <div class="sec"><h2>Body</h2><div class="chips" id="c-body"></div><div class="slides"><label>Size <input type="range" data-s="size"></label><label>Bulk <input type="range" data-s="bulk"></label></div></div>
@@ -98,9 +98,12 @@ window.addEventListener('error',e=>{const v=document.getElementById('view');if(!
 import * as THREE from "three";
 import { MONSTER_PARTS, MONSTER_SLIDERS, MONSTER_COLORS, PRESETS, cleanCreature, switchLimbs } from "./js/vtt/blockcreature-data.js";
 import { makeMini, forgetMini } from "./js/vtt/blockfolk.js";
+import { brickCreature } from "./js/vtt/brickmini.js";
 import { creatorStore, say, onUndoKey, NO_ROOM, designFiles } from "./js/vtt/creator.js";
 import { EMOTES } from "./js/vtt/acts.js";
 const $=s=>document.querySelector(s),view=$('#view'),store=creatorStore('blockcreature-saved');
+const brick=new URLSearchParams(location.search).has('brick'); // same monster codes, drawn in bricks
+if(brick){$('h1').textContent='Blockcreature Bricks';$('.lead').firstChild.textContent='Brick-built monsters. Start from a preset, then change anything. Each floor square is 5 ft. ';$('#look').textContent='Faceted version';$('#look').href=location.pathname}
 const preset=n=>cleanCreature({...PRESETS[n],creature:'monster',name:n});
 let S=preset('Squishy'),mini=null,shown=null,pose='idle',zoom=1,yaw=-.35,spin=false,drag=null;
 try{S=cleanCreature(store.draft())}catch(e){} // carry on where the last visit stopped
@@ -113,8 +116,8 @@ const grid=new THREE.GridHelper(7,7,0xa8a4ae,0xc4c0ca);scene.add(grid);
 const looks=[new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide}),new THREE.MeshBasicMaterial({vertexColors:true})];
 
 function build(){
- if(mini){root.remove(mini.group);mini.group.traverse(o=>{if(o.isSprite)o.material.dispose()});forgetMini(shown)}
- shown=cleanCreature(S);mini=makeMini(shown,looks);root.add(mini.group);frame()}
+ if(mini){root.remove(mini.group);mini.group.traverse(o=>{if(brick){o.material?.dispose();if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose()}else if(o.isSprite)o.material.dispose()});if(!brick)forgetMini(shown)}
+ shown=cleanCreature(S);mini=brick?brickCreature(THREE,shown):makeMini(shown,looks);root.add(mini.group);frame()}
 function frame(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
  const H=Math.max(mini?.height||1,.9);let d=Math.max(H*2.9,3.4)/zoom;if(cam.aspect<.9)d*=.9/cam.aspect;cam.position.set(0,H*.5+d*.3,d);cam.lookAt(0,H*.45,0)}
 new ResizeObserver(frame).observe(view);
