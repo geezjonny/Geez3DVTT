@@ -17,6 +17,7 @@ import { doorSeg } from "./reach.js";
 import { doorKind } from "./door-segment.js";
 import { makeMini } from "./blockfolk.js";
 import { makeDragon, mindBlast } from "./dragon.js";
+import { buildDebris } from "./destroy-view.js";
 import { cleanHero } from "./blockfolk-data.js";
 import { cleanCreature, PRESETS as MONSTERS } from "./blockcreature-data.js";
 import { SAYS, restOf, RESTS, conditionPose } from "./acts.js";
@@ -1016,6 +1017,23 @@ function buildOtherFloor(lv, bottom) {
   });
 }
 
+// What blasts have left, on this floor and the ones under it. A fresh one flies; the page loading later sees it landed.
+const blasts = new Map(); // debris id -> when this screen first saw it go off
+function buildRubble() {
+  for (const [id, d] of Object.entries(S.map.debris || {})) {
+    if (!d || lvOf(d) > nowLv()) continue;
+    if (!blasts.has(id)) {
+      const fresh = Date.now() - d.t < 8000;
+      blasts.set(id, fresh ? performance.now() : -1e9);
+      if (fresh) quakeUntil = performance.now() + QUAKE_MS * (d.fell ? 4 : 1.5);
+    }
+    const made = buildDebris(d, { bricks: !!brick, gap: floorGap(), material: (color) => lit(new THREE.MeshLambertMaterial({ flatShading: true, ...(color && { color }) })) });
+    made.group.position.y = (lvOf(d) - nowLv()) * floorGap(); world.add(made.group);
+    const step = () => { if (!made.group.parent?.parent || !made.pose((performance.now() - blasts.get(id)) / 1000)) anims.delete(step); renderer.shadowMap.needsUpdate = true; dirty = true; };
+    if (made.pose((performance.now() - blasts.get(id)) / 1000)) anims.add(step);
+  }
+}
+
 const shellCache = new Map();
 let hitMesh = null, hitIds = [], staticSig = "", roofs = [], gridLines = null, gridOn = true;
 function signature() {
@@ -1025,7 +1043,7 @@ function signature() {
   const pictures = levels().map((l) => { const p = pictureOf(l); return p && [l, p.url.length, p.url.slice(-32), !!cachedImage(p.url)]; });
   const images = Object.values(S.map.images || {}).map((a) => [a, !!(a?.url && cachedImage(a.url))]);
   const vehicles = Object.values(S.map.vehicles || {}).map((a) => [a, !!vehicleImage(a)]);
-  return JSON.stringify([!!fp, occupied(), cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, props, S.map.roofs, S.map.shells, S.map.labels, S.map.holes, S.map.anims, S.map.blank, !!S.map.showBuildings, images, vehicles, pictures, objects]);
+  return JSON.stringify([!!fp, occupied(), cols, rows, x, y, lv, level, WALL_H, S.map.floors, S.map.walls, props, S.map.roofs, S.map.shells, S.map.labels, S.map.holes, S.map.anims, S.map.blank, !!S.map.showBuildings, S.map.debris, images, vehicles, pictures, objects]);
 }
 function buildStatic() {
   const { cols, rows, x: x0, y: y0 } = mapSize(), sig = signature();
@@ -1042,6 +1060,7 @@ function buildStatic() {
   buildShips(world, nowLv(), (look) => lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, ...look })), blocksOn());
   for (const lv of all) if (lv !== nowLv()) buildOtherFloor(lv, lv === all[0]);
   buildWalls(H); buildDoors(H);
+  buildRubble();
   const elevation = (x, y) => Object.values(S.map.floors || {}).find((a) => here(a) && x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h)?.elev / U || 0;
   buildFixtures(elevation);
   for (const [id, p] of Object.entries(S.map.props || {})) if (here(p) && canExist(p)) buildProp({ ...p, id, elevation: elevation(p.x, p.y) }, id);
@@ -1540,6 +1559,16 @@ function firstPick(targets) {
     if (o && o.visible) return { pick: o.userData.pick, object: o, point: h.point };
   }
   return null;
+}
+// Where a blast would land: on the wall under the pointer, else the tree, else the floor. { x, y, wall } in map px.
+export function spotAt(clientX, clientY) {
+  aim(clientX, clientY);
+  const found = firstPick([world]);
+  if (found?.pick.type === "wall" || S.objects[found?.pick.id]?.kind === "door") return { x: found.point.x * U, y: found.point.z * U, wall: true };
+  const tree = found?.pick.type === "prop" && S.map.props?.[found.pick.id];
+  if (tree) return { x: tree.x, y: tree.y, wall: true };
+  const p = groundAt(clientX, clientY);
+  return p && { ...p, wall: false };
 }
 export function pickToken(clientX, clientY) { aim(clientX, clientY); return firstPick([tokenRoot])?.pick.id ?? null; }
 export function dragToken(id, p) { const e = tokens.get(id); if (e) { e.drag = p; dirty = true; setTimeout(() => { if (e.drag === p) e.drag = null; }, 4000); } }

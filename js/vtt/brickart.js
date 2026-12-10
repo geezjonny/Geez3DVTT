@@ -2,8 +2,11 @@
 // sitting on a row of studs, and brick door frames. Units are the table's: 1 = one 5 ft square = 3×3 studs.
 const S = 3, whole = (v) => Math.abs(v - Math.round(v)) < 0.2;
 
-// Floors somebody built are smooth tiles; every other material is ground, with studs.
+// Floors somebody built are 3×3 plates with raised studs, one to a square, as is the map picture; every other
+// material is ground, with painted studs.
 export const SMOOTH = new Set("wood stone slab cobble marble tile carpet iron cave".split(" "));
+// two shades to a material, laid like a chequerboard so each plate reads on its own
+const PLATES = { wood:["#7a5230", "#6b4a2a"], stone:["#8d8993", "#7d7984"], slab:["#7c786f", "#6e6a62"], cobble:["#7a7284", "#6b6476"], marble:["#c4c4bc", "#b2b2aa"], tile:["#9a5c48", "#874f3e"], carpet:["#7a3448", "#6a2c3e"], iron:["#5a6c7a", "#4d5d6a"], cave:["#544c52", "#484146"] };
 const SUNK = { water: -0.067, shallow: -0.04, swamp: -0.067, lava: -0.117 };
 
 // The stud row a wall on `line` sits on. A wall on a grid line goes to one side of it, picked at random per line so a
@@ -167,7 +170,7 @@ export function brickArt(THREE, { lit, glb }) {
   // cells: Map "x,y" -> { mat, elev }; mat null takes `bare`, a colour or a picture material. studs: off on the low
   // quality setting.
   function floors(group, cells, { bare, studs }) {
-    const b = batch();
+    const b = batch(), pegs = batch();
     if (studs && typeof bare !== "string") studded(bare);
     // on a level floor only the tops show; steps and pools need sides too
     const plate = [...cells.values()].some((c) => c.elev > 0 || SUNK[c.mat]) ? box : tile;
@@ -175,10 +178,15 @@ export function brickArt(THREE, { lit, glb }) {
       const [x, y] = key.split(",").map(Number), smooth = SMOOTH.has(mat), bumpy = studs && !smooth;
       const top = Math.max(0, elev / 40) + (smooth ? 0.012 : 0.004 + (SUNK[mat] || 0));
       const name = mat ? `floor:${mat}` : typeof bare === "string" ? bare : null;
-      const look = name ? material(name, bumpy) : bare;
-      b.put(plate, look, x + 0.5, top - 0.075, y + 0.5, 0.988, 0.15, 0.988);
+      const raised = studs && (smooth || !mat);   // off on the low quality setting, which keeps the flat painted tile
+      const look = raised && smooth ? material(PLATES[mat][Math.abs(x + y) % 2]) : name ? material(name, bumpy) : bare;
+      b.put(plate, look, x + 0.5, top - 0.075, y + 0.5, 0.97, 0.15, 0.97);
+      if (raised) for (let i = 0; i < S; i++) for (let k = 0; k < S; k++) pegs.put(stud, look, x + (i + 0.5) / S, top, y + (k + 0.5) / S, 1, 0.7, 1);
     }
     b.into(group);
+    const first = group.children.length;
+    pegs.into(group);
+    for (const mesh of group.children.slice(first)) mesh.castShadow = false;   // tens of thousands on a big map
   }
 
   // walls: [{ seg, mat }], doors: [{ seg, kind, window }], H: wall height, bareMat: for walls with no material
