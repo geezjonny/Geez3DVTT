@@ -2,6 +2,10 @@
 
 ## 2026-12-09
 
+- **Brought back `destroy-test.html`** with a **Bricks** mode: the table's brick walls, 3×3 studded plate floors, and
+  blasts that throw square and round 1×1 bricks. A blast takes the clicked floor and what is above, never below.
+  Still only a test page. Left: GM **Fell** / **Blast** actions on the real table with Undo, debris saved under
+  `map/debris`; trees do not break into bricks.
 - **Spell areas that stay:** Area > **Stays**, then drag; remove with its ✕ in the Area bar (`map/areas`).
 - **Auras:** token menu > Settings > **Aura**, 5 to 30 ft, follows the token (`tokens/<id>/ring`).
 - **Movement count:** during combat a badge shows the active creature's feet used against its speed (`js/vtt/movecount.js`).
