@@ -23,6 +23,7 @@ function items({ map, objects, tokens }) {
   add(8, "", "area", "map/shells", map.shells);
   add(9, "", "area", "map/holes", map.holes);
   add(10, "floors", "area", "map/floors", map.floors);
+  add(6, "", "point", "map/debris", map.debris);
   add(11, "floors", "area", "map/anims", map.anims, (id) => { const [lv, x, y] = id.split("_").map(Number); return { lv, o: { x: x * 40, y: y * 40, w: 40, h: 40 } }; });
   return out;
 }
@@ -45,7 +46,7 @@ function around(a, r) {
 
 // The parts of wall w left outside r, or null when none of its length is inside (touching the edge from outside).
 // shortcut: an imported wall a few px outside the dragged edge is kept; add a tolerance if that bothers anyone.
-function wallOutside(w, r) {
+export function wallOutside(w, r) {
   const dx = w.x2 - w.x1, dy = w.y2 - w.y1, len = Math.hypot(dx, dy); let a = 0, b = 1;
   for (const [p, q] of [[-dx, w.x1 - r.x], [dx, r.x + r.w - w.x1], [-dy, w.y1 - r.y], [dy, r.y + r.h - w.y1]]) {
     if (!p) { if (q < 0) return null; } else if (p < 0) a = Math.max(a, q / p); else b = Math.min(b, q / p);

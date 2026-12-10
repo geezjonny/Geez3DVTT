@@ -34,6 +34,7 @@ import { initScenes } from "./scenes.js";
 import { initImages, imageAt, imageFields, removeImage } from "./images.js";
 import { initMeasure } from "./measure.js";
 import { initMoveCount } from "./movecount.js";
+import { initDestroy } from "./destroy.js";
 import { initDice } from "./dice.js";
 import { initHandouts } from "./handouts.js";
 import { initRollCall } from "./rollcall.js";
@@ -86,7 +87,7 @@ const loadedAt = Date.now();
     await rawPut("seeded", true);
   }
 })();
-for (const part of ["floors", "walls", "roofs", "shells", "props", "labels", "fog", "holes", "anims", "vehicles"]) watch(`map/${part}`, (v) => { S.map[part] = v || {}; drawMap(); drawObjects(); drawTokens(); carry(); document.dispatchEvent(new Event("vttvisibilitychange")); });
+for (const part of ["floors", "walls", "roofs", "shells", "props", "labels", "fog", "holes", "anims", "vehicles", "debris"]) watch(`map/${part}`, (v) => { S.map[part] = v || {}; drawMap(); drawObjects(); drawTokens(); carry(); document.dispatchEvent(new Event("vttvisibilitychange")); });
 function showLevel(lv) { S.level = S.map.level = lv; drawMap(); drawObjects(); drawTokens(); drawWalls(); document.dispatchEvent(new Event("levelchange")); }
 function followOwnFloor() {   // a player always looks at the floor their token is on
   const id = !S.isGM && myTokenId(); if (!id) return false;
@@ -102,7 +103,7 @@ const townButton = addBarButton({ id: "buildings", label: "Show buildings", titl
 watch("map/showBuildings", (v) => { S.map.showBuildings = !!v; townButton.classList.toggle("on", !!v); townButton.setAttribute("aria-pressed", !!v); S.refresh3d?.(); });
 document.addEventListener("vttpicture", () => drawMap());   // a ship picture arrived: redraw
 
-initTools(); initView(); initInitiative(); initScenes(); initImages(); initRefImage(); initMapImage(); initReplace(); initMeasure(); initMoveCount(); initDice(); initHandouts(); initRollCall(); initAtmosphere(); initAttack(); initCmd(); initTable(); initExplored();
+initTools(); initDestroy(); initView(); initInitiative(); initScenes(); initImages(); initRefImage(); initMapImage(); initReplace(); initMeasure(); initMoveCount(); initDice(); initHandouts(); initRollCall(); initAtmosphere(); initAttack(); initCmd(); initTable(); initExplored();
 S.exploredRedraw = () => { drawMap(); drawTokens(); };
 {   // floor switcher on the VTT toolbar: players see the floor name, the GM gets up/down and can rename it
   const box = document.createElement("div"); box.id = "floorsw";
