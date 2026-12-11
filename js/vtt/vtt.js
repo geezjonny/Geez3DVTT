@@ -261,7 +261,7 @@ map.addEventListener("pointerdown", (e) => {
     if (objEl) { objDrag = { id: objEl.dataset.id, el: objEl, x0: p.x, y0: p.y, moved: false }; map.setPointerCapture(e.pointerId); return; }
   }
   const propEl = S.isGM && !S.puzzleMode && !S.tool && !S.placing && !objEl && !tokEl && e.target.closest(".prop");
-  if (propEl && S.map.props?.[propEl.dataset.id]) { propDrag = { id: propEl.dataset.id, x0: p.x, y0: p.y }; map.setPointerCapture(e.pointerId); return; }
+  if (propEl && S.map.props?.[propEl.dataset.id]) { if (!S.map.props[propEl.dataset.id].locked) { propDrag = { id: propEl.dataset.id, x0: p.x, y0: p.y }; map.setPointerCapture(e.pointerId); } return; }
   if (tokEl && !S.isGM) return;   // only the GM drags tokens; players use the keyboard
   if (tokEl) { S.dragging = tokEl;tokEl.setPointerCapture(e.pointerId); e.preventDefault(); return; }
   const vid = !S.puzzleMode && !objEl && movableAt(p);
@@ -507,7 +507,7 @@ map.addEventListener("contextmenu", (e) => {
   }
   if (propEl) {
     const id = propEl.dataset.id, a = S.map.props[id]; if (!a) return; e.preventDefault();
-    return showActionMenu(e, a.kind, [...chestItem(id, a), ["Replace all like this...", () => openReplace({ category: "prop", from: a.kind })], ...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields);
+    return showActionMenu(e, a.kind, [...chestItem(id, a), ["Replace all like this...", () => openReplace({ category: "prop", from: a.kind })], ...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], [a.locked ? "Unlock" : "Lock in place", () => put(`map/props/${id}/locked`, a.locked ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields);
   }
   const labelEl = e.target.closest(".map-label");
   if (labelEl) { const id = labelEl.dataset.id, a = S.map.labels?.[id]; if (!a) return; e.preventDefault(); return showActionMenu(e, a.text || "Label", [["Delete", () => put(`map/labels/${id}`, null)]], settingsFor("label", id).fields); }
@@ -744,7 +744,7 @@ if (!S.isGM) {   // players can look through their character's eyes: drag to loo
 // Drag a token or a prop in 3D: press on it, drag along the floor, release to snap to the cell (same rules as 2D).
 {
   let drag = null;
-  const pieceAt = (hit) => (hit?.type === "prop" ? S.map.props?.[hit.id] : hit?.type === "object" && SOURCES.includes(S.objects[hit.id]?.kind) ? S.objects[hit.id] : null);
+  const pieceAt = (hit) => (hit?.type === "prop" ? (S.map.props?.[hit.id]?.locked ? null : S.map.props?.[hit.id]) : hit?.type === "object" && SOURCES.includes(S.objects[hit.id]?.kind) ? S.objects[hit.id] : null);
   document.addEventListener("pointerdown", (e) => {
     drag = null; S.moving = false;
     if (!S.v3d || S.firstPerson || (S.tool && S.tool !== "prop") || S.placing || S.puzzleMode || S.pick || e.button !== 0 || !S.isGM || !e.target.closest?.("#view3d") || S.v3d.controlsBlocked()) return;
@@ -787,7 +787,7 @@ function open3dMenu(e, hit) {
   if (type === "token") return showTokenMenu(e, id);
   if (!S.isGM) return type === "object" ? interactMenu(e, id) : type === "prop" && chestMenu(e, id);
   if (type === "object") { const o = S.objects[id]; if (o) showActionMenu(e, o.label || o.kind, [...(o.kind === "door" ? [[o.state === "open" ? "Close" : "Open", () => put(`objects/${id}/state`, o.state === "open" ? "closed" : "open")], [o.locked ? "Unlock" : "Lock", () => put(`objects/${id}/locked`, o.locked ? null : true)]] : []), ...(o.kind !== "door" ? [["Logic", () => openLogic(id)]] : []), [o.hidden ? "Reveal to players" : "Hide from players", () => put(`objects/${id}/hidden`, !o.hidden)], ["Duplicate", () => duplicate("object", id)], ["Delete", () => put(`objects/${id}`, null)]], settingsFor("object", id).fields, (m) => linkMenu(m, id)); }
-  else if (type === "prop") { const a = S.map.props[id]; if (a) showActionMenu(e, a.kind, [...chestItem(id, a), ...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields); }
+  else if (type === "prop") { const a = S.map.props[id]; if (a) showActionMenu(e, a.kind, [...chestItem(id, a), ...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], [a.locked ? "Unlock" : "Lock in place", () => put(`map/props/${id}/locked`, a.locked ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields); }
   else if (type === "wall") showActionMenu(e, "Wall", [wallItem(id), ["Delete", () => put(`map/walls/${id}`, null)]], settingsFor("wall", id).fields);
 }
 const toast = (text) => { const t = $("#toast"); t.textContent = text; t.style.display = "block"; setTimeout(() => (t.style.display = "none"), 3000); };

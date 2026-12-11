@@ -2,6 +2,10 @@
 
 ## 2026-12-11
 
+- **Lock in place for props:** right-click a prop (2D or 3D) > Lock in place / Unlock. A locked prop can't be dragged;
+  players still use it. Saved as `locked` on the prop. Page loads clean; locking and dragging not tried yet.
+- Shared figure code now comes from `GeezWorldsmith/models` (it holds all models, rollers and creators); `Geez3DVtt` is the VTT home.
+
 - From `models`: Blockfolk fish tail (Mermaid) and face marks (new races, hats, items). Not opened here.
 - Added the `castlealarus.geezmap` battle map.
 
