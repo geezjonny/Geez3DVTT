@@ -67,7 +67,7 @@ textarea{width:100%;height:180px;font:13px ui-monospace,monospace;border-radius:
 <div class="app">
   <section class="stage" id="view" aria-label="3D character preview, drag to turn">
     <div class="poses" id="poses"></div>
-    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="spin" aria-label="Turntable">⟳</button><button id="rul" class="on" aria-label="Height ruler">ft</button></div>
+    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="rul" class="on" aria-label="Height ruler">ft</button></div>
     <div class="tag"><b id="nm"></b><span id="sub"></span></div>
   </section>
   <aside class="panel">
@@ -172,13 +172,13 @@ function build(){
  if(brickHero){mini=brickHero(S);model=mini.group;const k=14;model.scale.setScalar(k);refs={H:mini.height*k,blob:1}} // table squares -> this stage's units
  else({model,refs}=buildHero(S));
  root.add(model);blob.scale.set(refs.blob,refs.blob,1)}
-let zoom=1,yaw=-.35,spin=false,pose='idle',boost=0,drag=null;
+let zoom=1,yaw=-.35,pose='idle',boost=0,drag=null;
 function frame(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
  const H=Math.max(refs.H||18,17.85*1.04);let d=H*2.35/zoom;if(cam.aspect<.9)d*=.9/cam.aspect;const ty=H*.5;cam.position.set(0,ty+d*.13,d);cam.lookAt(0,ty,0)}
 const ro=new ResizeObserver(frame);ro.observe(view);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,clock=new THREE.Clock();
 function tick(){const t=reduce?0:clock.getElapsedTime();
- if(spin&&!reduce)yaw+=.006;if(boost>0){yaw+=boost;boost*=.92;if(boost<.002)boost=0}root.rotation.y=yaw;
+if(boost>0){yaw+=boost;boost*=.92;if(boost<.002)boost=0}root.rotation.y=yaw;
  if(mini){mini.pose(pose,t);renderer.render(scene,cam);requestAnimationFrame(tick);return}
  const {y,z,cw,tilt,sway,spin:turn}=applyPose(refs,pose,t);model.rotation.set(tilt,turn,sway);model.position.z=z*(refs.sc||1);
  model.position.y=y*(refs.sc||1);refs.head.rotation.y=Math.sin(t*.7)*.15;
@@ -195,7 +195,7 @@ cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('pointercance
 cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(e.deltaY>0?.92:1.08)},{passive:false});
 const setZoom=f=>{zoom=Math.min(2.6,Math.max(.6,zoom*f));frame()};
 $('#zin').onclick=()=>setZoom(1.15);$('#zout').onclick=()=>setZoom(.87);
-$('#spin').onclick=e=>{spin=!spin;e.currentTarget.classList.toggle('on',spin)};
+
 $('#rul').onclick=e=>{ruler.visible=!ruler.visible;e.currentTarget.classList.toggle('on',ruler.visible)};
 const COLORS=['top','bot','trim','skin','hairC','eye'];
 const NAMES={greatsword:'Great sword',towershield:'Tower shield',featherwings:'Feather wings',batwings:'Bat wings',tophat:'Top hat',horned:'Horned helm',feather:'Feather cap',chain:'Chain mail',scale:'Scale mail',studded:'Studded leather',hide:'Furs',race:'From race',auto:'From outfit',tief:'Fiend',drag:'Dragon'};

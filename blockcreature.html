@@ -67,7 +67,7 @@ textarea{width:100%;height:180px;font:13px ui-monospace,monospace;border-radius:
 <div class="app">
   <section class="stage" id="view" aria-label="3D monster preview, drag to turn">
     <div class="poses" id="poses"></div>
-    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="spin" aria-label="Turntable">⟳</button></div>
+    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
     <div class="tag"><b id="nm"></b><span id="sub"></span></div>
   </section>
   <aside class="panel">
@@ -106,7 +106,7 @@ const brick=new URLSearchParams(location.search).has('brick'); // same monster c
 if(brick){$('h1').textContent='Blockcreature Bricks';$('.lead').firstChild.textContent='Brick-built monsters. Start from a preset, then change anything. Each floor square is 5 ft. ';$('#look').textContent='Faceted version';$('#look').href=location.pathname}
 const preset=n=>cleanCreature({...PRESETS[n],creature:'monster',name:n});
 const token=new URLSearchParams(location.search).get('token'); // opened from a token on the brick table
-let S=preset('Squishy'),mini=null,shown=null,pose='idle',zoom=1,yaw=-.35,spin=false,drag=null;
+let S=preset('Squishy'),mini=null,shown=null,pose='idle',zoom=1,yaw=-.35,drag=null;
 try{S=cleanCreature(token?JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1))))):store.draft())}catch(e){} // carry on where the last visit stopped
 const past=(token?creatorStore('blockcreature-token'):store).history(S); // a token's edits leave your own draft alone
 
@@ -123,7 +123,7 @@ function frame(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;r
  const H=Math.max(mini?.height||1,.9);let d=Math.max(H*2.9,3.4)/zoom;if(cam.aspect<.9)d*=.9/cam.aspect;cam.position.set(0,H*.5+d*.3,d);cam.lookAt(0,H*.45,0)}
 new ResizeObserver(frame).observe(view);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,clock=new THREE.Clock();
-function tick(){const t=reduce?0:clock.getElapsedTime();if(spin&&!reduce)yaw+=.006;root.rotation.y=yaw;
+function tick(){const t=reduce?0:clock.getElapsedTime();root.rotation.y=yaw;
  mini.pose(pose==='idle'?null:pose,pose==='attack'||pose==='hurt'?t%1:t);mini.hover?.(pose==='sit'||pose==='sleep'?0:t);
  renderer.render(scene,cam);requestAnimationFrame(tick)}
 const cv=renderer.domElement;
@@ -133,7 +133,7 @@ cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('pointercance
 const setZoom=f=>{zoom=Math.min(2.6,Math.max(.5,zoom*f));frame()};
 cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(e.deltaY>0?.92:1.08)},{passive:false});
 $('#zin').onclick=()=>setZoom(1.15);$('#zout').onclick=()=>setZoom(.87);
-$('#spin').onclick=e=>{spin=!spin;e.currentTarget.classList.toggle('on',spin)};
+
 
 const NAMES={batwings:'Bat wings',featherwings:'Feather wings',spider:'Spider legs',maw:'Maw of teeth',orb:'Ball',auto:'Plain',eaglewings:'Eagle wings',paws:'Lion paws'};
 const cap1=v=>NAMES[v]||v[0].toUpperCase()+v.slice(1);
