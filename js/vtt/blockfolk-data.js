@@ -24,7 +24,15 @@ export const RACES={
  Firbolg:{skins:['#9ab0c8','#a8b8a0','#c8a89a','#8aa0b0','#d9bfa8'],h:1.2,w:1.2,ears:'elf',hair:'long',face:'heroic'},
  Lizardfolk:{skins:['#4a7a3a','#6b8a4a','#2e6b5a','#8a8a4a','#5a5a3a'],h:1.08,w:1.12,ears:'none',tail:'drag',snout:1,scales:1,hair:'bald',face:'heroic',legs:'talons'},
  Aarakocra:{skins:['#4a6ab0','#b0483a','#d9c8a8','#6b5a4a','#2e7d6f'],h:.98,w:.9,ears:'none',snout:1,hair:'bald',face:'heroic',legs:'talons',cape:'featherwings'},
- Harengon:{skins:['#d9c4a8','#a8886a','#f0ece4','#6b5a50','#c9905a'],h:.92,w:.95,ears:'rabbit',tail:'bunny',hair:'bald',face:'heroic',legs:'paws'}
+ Harengon:{skins:['#d9c4a8','#a8886a','#f0ece4','#6b5a50','#c9905a'],h:.92,w:.95,ears:'rabbit',tail:'bunny',hair:'bald',face:'heroic',legs:'paws'},
+ Zombie:{skins:['#9a9ea0','#8a8e92','#a8a8a4','#7a7e82','#b0b0ac'],hair:'short',mark:'bitten'},
+ Kobold:{skins:['#a8542e','#7a4a2e','#b8683a','#6b4a3a','#8a5a3a'],h:.6,w:.85,head:1.15,ears:'none',horns:'drag',tail:'drag',snout:1,scales:1,hair:'bald'},
+ Dryad:{skins:['#8fae6b','#6b8a4a','#a07a52','#7a6a3a','#9ab87a'],h:1.02,w:.9,ears:'elf',horns:'antlers',hair:'long'},
+ Mermaid:{skins:['#6ab0c8','#8ad0c0','#a0c8d8','#7a9ad0','#5ac0a8'],w:.92,ears:'elf',legs:'fish',hair:'long',glow:1},
+ 'Half-Elf':{skins:HUM,h:1.03,w:.95,ears:'elf',hair:'long'},
+ Demon:{skins:['#b83a2a','#8a2a3a','#6a2a5a','#4a3a4a','#c9503a'],h:1.12,w:1.1,ears:'goblin',horns:'tief',tail:'tief',glow:1,hair:'bald'},
+ Changeling:{skins:['#d8d8dc','#c8c8d0','#b8b8c4','#e0dcd8','#a8a8b4'],ears:'none',hair:'short'},
+ Mushroomkin:{skins:['#d8c8a8','#c87a6a','#a8825a','#e8e0d0','#b89aa8'],h:.65,w:1.05,head:1.1,ears:'none',hair:'bald',hat:'mushroom'}
 };
 export const CLASSES={
  Fighter:{top:'#8a2f2f',bot:'#4a3a2a',trim:'#c4cad3',style:'plate',main:'sword',off:'shield',hat:'none',cape:'cape'},
@@ -41,17 +49,17 @@ export const CLASSES={
  Warlock:{top:'#2a1a33',bot:'#1a1020',trim:'#7cf2c0',style:'cloth',main:'rod',off:'book',hat:'hood',cape:'cape'}
 };
 export const HAIRS=['bald','short','long','mohawk','bun','braids'],BEARDS=['none','stubble','short','long'];
-export const HATS=['none','hood','wizard','helm','horned','crown','circlet','cap','feather','tophat','bandana'],STYLES=['cloth','leather','studded','hide','chain','scale','plate','robe','coat','bare'],CAPES=['none','cape','long','quiver','backpack','featherwings','batwings','fairywings'];
-export const ITEMS=['none','sword','greatsword','rapier','dagger','axe','mace','hammer','flail','club','spear','trident','scythe','staff','rod','wand','bow','crossbow','shield','towershield','buckler','book','orb','lute','torch','lantern','potion','tankard','skull','banner'];
+export const HATS=['none','hood','wizard','helm','horned','crown','circlet','cap','feather','tophat','bandana','mushroom'],STYLES=['cloth','leather','studded','hide','chain','scale','plate','robe','coat','bare'],CAPES=['none','cape','long','quiver','backpack','featherwings','batwings','fairywings'];
+export const ITEMS=['none','sword','greatsword','rapier','dagger','axe','mace','hammer','flail','club','spear','trident','scythe','halberd','glaive','pike','lance','maul','scimitar','sickle','staff','rod','wand','bow','crossbow','shield','towershield','buckler','book','orb','lute','torch','lantern','potion','tankard','skull','banner'];
 // body parts and extras: the first choice is the default ('race' and 'auto' follow the race or outfit)
-export const PARTS={alt:['normal','thrall'],sex:['male','female'],head:['normal','round','square','long','skull','beast','bird','heroic'],torso:['normal','slim','broad','belly','heroic'],arms:['normal','muscular','bone','claws','metal'],legs:['normal','bone','metal','hooves','peg','goat','paws','talons','centaur'],
- ears:['race','none','round','elf','goblin','cat','rabbit'],horns:['race','none','tief','drag','antlers','ram','bull'],tail:['race','none','drag','cat','tief','wolf','horse','bull','bunny'],face:['none','glasses','eyepatch','mask','monocle'],neck:['none','scarf','amulet'],shoulders:['auto','none','pauldrons','spikes','fur']};
+export const PARTS={alt:['normal','thrall'],sex:['male','female'],head:['normal','round','square','long','skull','beast','bird','heroic'],torso:['normal','slim','broad','belly','heroic'],arms:['normal','muscular','bone','claws','metal'],legs:['normal','bone','metal','hooves','peg','goat','paws','talons','centaur','fish'],
+ ears:['race','none','round','elf','goblin','cat','rabbit'],horns:['race','none','tief','drag','antlers','ram','bull'],tail:['race','none','drag','cat','tief','wolf','horse','bull','bunny'],face:['none','glasses','eyepatch','mask','monocle'],neck:['none','scarf','amulet','apron'],mark:['none','scar','tattoo','burn','bitten','extra','missing'],markAt:['cheek','forehead','eye','nose','mouth','ear'],shoulders:['auto','none','pauldrons','spikes','fur']};
 export const SLIDERS={height:[.7,1.4],build:[.75,1.4],headSize:[.7,1.45],armLen:[.75,1.35],legLen:[.7,1.35],thick:[.6,1.6]}; // all 1 to start
 export const HAIRC=['#2a1d14','#5a3a22','#8a5a2a','#c98a3a','#e8d08a','#c94a2a','#e8e6e0','#4a5aa6','#7a3a8a','#1c1c1c'];
 export const EYES=['#3a6ab0','#4a8a3a','#6b4a2a','#c9a03a','#d94a4a','#a64ac9','#e8e8e8','#1c1c1c'];
 export const SY1=['Bal','Thor','Ely','Mor','Kae','Vex','Lun','Dra','Bri','Gim','Zan','Ori','Fen','Syl','Ruk','Ash','Tam','Quill'];
 export const SY2=['dric','wyn','ra','gar','iel','ix','ora','ek','mir','ana','os','ith','bek','elle'];
-export const SCALE={Human:[1,1],Elf:[.95,1.06],Dwarf:[.85,.78],Halfling:[.545,.9],Gnome:[.61,.85],'Half-Orc':[1.06,1],Tiefling:[1,1],Dragonborn:[1.1,1],Tabaxi:[1.05,1.04],Goliath:[1.3,1],Aasimar:[1.02,1],Goblin:[.63,.85],Fairy:[.5,1],Dhampir:[1,1.02],Werewolf:[1.1,1],Centaur:[1.08,1],Satyr:[.96,.98],Minotaur:[1.2,.96],Firbolg:[1.24,1.06],Lizardfolk:[1.08,1],Aarakocra:[.96,1.02],Harengon:[.86,1.04]};
+export const SCALE={Human:[1,1],Elf:[.95,1.06],Dwarf:[.85,.78],Halfling:[.545,.9],Gnome:[.61,.85],'Half-Orc':[1.06,1],Tiefling:[1,1],Dragonborn:[1.1,1],Tabaxi:[1.05,1.04],Goliath:[1.3,1],Aasimar:[1.02,1],Goblin:[.63,.85],Fairy:[.5,1],Dhampir:[1,1.02],Werewolf:[1.1,1],Centaur:[1.08,1],Satyr:[.96,.98],Minotaur:[1.2,.96],Firbolg:[1.24,1.06],Lizardfolk:[1.08,1],Aarakocra:[.96,1.02],Harengon:[.86,1.04],Zombie:[1,1],Kobold:[.6,.88],Dryad:[1.02,1.05],Mermaid:[1,1],Demon:[1.12,1],Changeling:[1,1],Mushroomkin:[.65,.9],'Half-Elf':[.98,1.03]};
 export const UPI=17.85/68; // model units per inch (base human = 5'8")
 
 const HEX=/^#[0-9a-f]{6}$/i;
@@ -60,14 +68,14 @@ export function cleanHero(c){
  if(c&&c.creature)return cleanCreature(c); // a monster (blockcreature.html)
  if(!c||!Object.hasOwn(RACES,c.race)||!Object.hasOwn(CLASSES,c.cls))throw new Error('That code is missing a valid race or class.');
  const R=RACES[c.race],K=CLASSES[c.cls],n={race:c.race,cls:c.cls,name:String(c.name||'').slice(0,40)};
- for(const [k,list,d] of [['hair',HAIRS,R.hair],['beard',BEARDS,R.beard||'none'],['hat',HATS,K.hat],['main',ITEMS,K.main],['off',ITEMS,K.off],['style',STYLES,K.style],['cape',CAPES,R.cape||K.cape]])n[k]=list.includes(c[k])?c[k]:d;
+ for(const [k,list,d] of [['hair',HAIRS,R.hair],['beard',BEARDS,R.beard||'none'],['hat',HATS,R.hat||K.hat],['main',ITEMS,K.main],['off',ITEMS,K.off],['style',STYLES,K.style],['cape',CAPES,R.cape||K.cape]])n[k]=list.includes(c[k])?c[k]:d;
  for(const [k,d] of [['skin',R.skins[0]],['hairC',HAIRC[0]],['eye',EYES[0]],['top',K.top],['bot',K.bot],['trim',K.trim]])n[k]=HEX.test(c[k])?c[k]:d;
- for(const [k,list] of Object.entries(PARTS))n[k]=list.includes(c[k])?c[k]:(k==='legs'&&R.legs)||(k==='head'&&R.face)||list[0];
+ for(const [k,list] of Object.entries(PARTS))n[k]=list.includes(c[k])?c[k]:(k==='legs'&&R.legs)||(k==='head'&&R.face)||(k==='mark'&&R.mark)||list[0];
  for(const [k,[lo,hi]] of Object.entries(SLIDERS)){const v=Number(c[k]??1);n[k]=Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):1}
  return n}
 // what a new hero of this race, class and body starts with
 const startOf=({race,cls,sex})=>{const h=cleanHero({race,cls,sex});if(sex==='female')h.beard='none';return h};
-const FOLLOWS=['skin','hair','beard','legs','head','cape','top','bot','trim','style','main','off','hat'];
+const FOLLOWS=['skin','hair','beard','legs','head','mark','cape','top','bot','trim','style','main','off','hat'];
 // A new race, class or body only changes what was still at its starting value; anything chosen stays.
 export function switchHero(hero,key,value){
  const next={...hero,[key]:value},was=startOf(hero),now=startOf(next);
@@ -88,5 +96,5 @@ export function randomHero(alt='normal',random=Math.random){
  for(const k of Object.keys(SLIDERS))h[k]=random()<.3?Math.round((.85+random()*.3)*20)/20:1;
  if(random()<.3)h.hat=pick(HATS);if(random()<.25)h.cape=pick(CAPES);
  if(thrall)Object.assign(h,{style:pick(FOLK.style),top:pick(FOLK.cloth),bot:pick(FOLK.cloth),trim:pick(FOLK.cloth),main:pick(FOLK.main),off:'none',hat:pick(FOLK.hat),cape:R.cape||'none'});
- if(R.legs)h.legs=R.legs;if(R.face)h.head=R.face;if(R.cape)h.cape=R.cape;
+ if(R.legs)h.legs=R.legs;if(R.mark)h.mark=R.mark;if(R.face)h.head=R.face;if(R.cape)h.cape=R.cape;
  return Object.assign(h,{alt,name:pick(SY1)+pick(SY2)})}
