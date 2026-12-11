@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-12-11
+
+- From `models`: Blockfolk fish tail (Mermaid) and face marks (new races, hats, items). Not opened here.
+- Added the `castlealarus.geezmap` battle map.
+
 ## 2026-12-09
 
 - **Blast is on the real table:** Build Controls > **Blast** (GM). Takes walls and floors where clicked and above, fells

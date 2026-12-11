@@ -106,6 +106,13 @@ function item(name){const g=new THREE.Group(),B='#e8edf3';
  case'club':cyl(g,1.7,.55,12,shade(WOOD,-.1),0,4.5,0,6);[[1.4,8,0],[-1.2,9,.6],[0,7,-1.4]].forEach(([x,y,z])=>sph(g,.6,shade(WOOD,-.3),x,y,z));break;
  case'spear':case'trident':{cyl(g,.45,.5,25,WOOD,0,3,0,6);if(name==='spear'){cyl(g,.75,.75,.8,MM(GOLD),0,15.5,0,6);cone(g,1.2,5,MM(B),0,18.4,0,4)}else{box(g,5,.8,.8,MM(GOLD),0,15.6);[-2.2,0,2.2].forEach(x=>cone(g,.6,x?4:5.2,MM(B),x,x?17.8:18.6,0,4))}break}
  case'scythe':{cyl(g,.5,.55,24,'#3a2a20',0,3,0,6);const bl=add(g,new THREE.TorusGeometry(6,.5,3,10,Math.PI*.55),MM(B),-5.4,10.2);bl.rotation.z=.35;bl.scale.set(1,1,.5);cyl(g,.8,.8,1.2,MM(METAL),0,15,0,6);break}
+ case'halberd':cyl(g,.45,.5,25,WOOD,0,3,0,6);box(g,4,3.6,.7,MM(METAL),1.9,14.5).rotation.z=.15;cone(g,.6,4,MM(B),0,18.5,0,4);break;
+ case'glaive':cyl(g,.45,.5,25,WOOD,0,3,0,6);box(g,1.5,7.5,.45,MM(B),.5,18).rotation.z=-.12;cone(g,.75,2,MM(B),.2,22.6,0,4);break;
+ case'pike':cyl(g,.42,.48,32,WOOD,0,7,0,6);cone(g,.9,3.4,MM(B),0,24.7,0,4);break;
+ case'lance':cyl(g,.7,.5,28,WOOD,0,5,0,6);cone(g,1.5,6,MM(B),0,22,0,5);cyl(g,2.2,2.2,.5,MM(METAL),0,3,0,8);break;
+ case'maul':cyl(g,.65,.7,16,WOOD,0,4.5,0,6);box(g,5.2,5.2,5.2,MM(METAL),0,12.4);box(g,5.6,1,5.6,MM(GOLD),0,12.4);break;
+ case'scimitar':sph(g,.8,MM(GOLD),0,-2,0,1,1,1,4);cyl(g,.6,.6,3,LEATHER,0,0,0,6);box(g,4,1,1.5,MM(GOLD),0,2);add(g,new THREE.TorusGeometry(7,.55,3,10,Math.PI*.4),MM(B),-6.2,3).scale.z=.5;break;
+ case'sickle':cyl(g,.5,.55,6,WOOD,0,1,0,6);add(g,new THREE.TorusGeometry(3.4,.4,3,10,Math.PI*.7),MM(B),-3.2,5.2).scale.z=.5;break;
  case'wand':cyl(g,.22,.38,6.5,'#3a2430',0,2,0,5);addGlow(add(g,new THREE.OctahedronGeometry(.7),glow(S.trim),0,5.8),S.trim,4);break;
  case'crossbow':{box(g,1.3,9,1.3,WOOD,0,2.5);const b=add(g,new THREE.TorusGeometry(4.2,.45,4,10,Math.PI*.7),MM(METAL),0,2.6);b.rotation.z=Math.PI*.15;cyl(g,.12,.12,7,'#efe6d0',0,5.2,0,4).rotation.z=Math.PI/2;break}
  case'towershield':box(g,1,12,7,S.top);box(g,.8,12.8,.7,MM(METAL),.3,0,3.5);box(g,.8,12.8,.7,MM(METAL),.3,0,-3.5);box(g,.8,.7,7.4,MM(METAL),.3,6.2);box(g,.8,.7,7.4,MM(METAL),.3,-6.2);sph(g,1.4,MM(GOLD),.8,0,0,.6,1,1,6);break;
@@ -152,7 +159,10 @@ export function buildHero(hero){
  refs.back=null;
  if(horse){const y=hipY-.35;T(model,[[1.1,.95*w,.95],[.2,1.5*w,1.45],[-2.4,1.38*w,1.3],[-5,1.55*w,1.5],[-6.8,1.1*w,1.15],[-7.3,.5*w,.6]],{n:8,axis:'z',cols:[hc]},0,y,0);
   refs.back=[-1,1].map(s=>animalLeg(s*.95*w,-5.6,s,'centaur'))}
- refs.legs=['goat','paws','talons','centaur'].includes(S.legs)?[-1,1].map(s=>animalLeg(s*(horse?.9*w:.76*w*(B?B.hip:1)),horse?-.2:0,s,horse?'front':S.legs)):[-1,1].map(s=>{const hip=grp(model,s*.76*w*(B?B.hip:1),hipY,0);
+ const fish=S.legs==='fish',fc=mix(sk,'#2e7a8a',.6); // a tail: the legs stay as empty joints so poses still work
+ if(fish){T(model,[[.3,1.3*w,.85],[-2,1.18*w,.8],[-4.5,.85*w,.6],[-hipY+1.4,.38*w,.32]],{n:8,cols:[fc]},0,hipY,0);
+  const fin=grp(model,0,1.0,-.2);[-1,1].forEach(s=>{const f=cone(fin,1.1,4,shade(fc,.1),s*1.8,0,0,4);f.rotation.z=-s*1.2;f.scale.z=.25})}
+ refs.legs=fish?[-1,1].map(s=>{const hip=grp(model,s*.76*w,hipY,0);return{hip,knee:grp(hip,0,-thighL,0),s}}):['goat','paws','talons','centaur'].includes(S.legs)?[-1,1].map(s=>animalLeg(s*(horse?.9*w:.76*w*(B?B.hip:1)),horse?-.2:0,s,horse?'front':S.legs)):[-1,1].map(s=>{const hip=grp(model,s*.76*w*(B?B.hip:1),hipY,0);
   const ld=dw*S.thick*(S.legs==='bone'?.55:1)*(B?B.leg:1),peg=S.legs==='peg'&&s>0,plain=S.legs==='normal'||S.legs==='peg',lm=S.legs==='metal'?1:0;
   T(hip,[[.3,.68*wl,.7*ld],[0,.74*wl,.74*ld],[-1.5*lk,.66*wl,.68*ld,0,.04],[-3.6*lk,.45*wl,.48*ld],[-thighL,.42*wl,.44*ld]],{n:6,metal:lm,cols:[legC]});
   const knee=grp(hip,0,-thighL,0);
@@ -257,7 +267,7 @@ export function buildHero(hero){
  if(heroic&&S.race==='Minotaur')add(head,new THREE.TorusGeometry(.24,.055,4,10),MM(GOLD),0,.28,1.8);
  [-1,1].forEach(s=>{
   const plainEars=S.ears!=='race'||(!beast&&!noFace);
-  if(heroic){}
+  if(heroic||(S.mark==='missing'&&S.markAt==='ear'&&s===1)){}
   else if(ears==='elf')cone(head,.2,1.1,sk,s*1.3,1.3,-.05,3).rotation.z=-s*(Math.PI/2-.5);
   else if(ears==='goblin')cone(head,.36,1.8,sk,s*1.78,1.2,0,3).rotation.z=-s*(Math.PI/2-.15);
   else if(ears==='cat'){if(!covered)cone(head,.4,.8,sk,s*.6,2.3,0,3).rotation.z=-s*.35}
@@ -292,7 +302,19 @@ export function buildHero(hero){
   for(let k=1;k<=7;k++)sph(g,.045,MM(GOLD),.27+Math.sin(k/7*Math.PI)*.2,-k*.17,-k*.025)} // and its chain
  if(S.face==='eyepatch'){const g=grp(head,.4,eyeY,1.0);g.rotation.y=.42;disc(g,.28,'#17110f',0,0,.05,1,1);box(head,2.0,.1,.06,'#17110f',0,eyeY+.32,heroic?1.08:1.02).rotation.z=-.28}
  if(S.face==='mask')T(head,[[.05,.55,.55,0,.44],[.4,.86,.88,0,.24],[.82,1.0,1.09,0,.1]],{n:8,dbl:1,cols:[shade(top,-.35)],cap0:false,cap1:false});
+ if(S.mark&&S.mark!=='none'){ // a face mark: where on the face, then what
+  const at={cheek:[.55,.72,F?F[1]+.04:.86],forehead:[.28,1.5,F?F[0]+.04:.98],eye:[.38,eyeY,F?F[0]+.06:.95],nose:[0,.98,F?F[0]+.12:1.06],mouth:[.22,.56,F?F[2]+.05:1.06],ear:[1,1.05,-.05]}[S.markAt]||[.55,.72,.86];
+  const g=grp(head,...at);if(S.markAt==='ear')g.rotation.y=Math.PI/2;else if(S.markAt==='cheek')g.rotation.y=.55;
+  const m=S.mark,tone=shade(sk,-.5);
+  if(m==='scar'){box(g,.07,.62,.05,'#8a3a3a').rotation.z=.5;[-.15,.05,.22].forEach(y=>box(g,.24,.03,.06,'#d9b0a0',y*.5,y).rotation.z=.5)}
+  else if(m==='tattoo'){disc(g,.2,'#243a5a',0,0,.02,1,1,6);disc(g,.1,sk,0,0,.03,1,1,6);[0,1,2].forEach(k=>box(g,.05,.26,.04,'#243a5a',0,0,.03).rotation.z=k*1.05)}
+  else if(m==='burn'){disc(g,.3,shade(sk,-.4),0,0,.02,1,1.3,7);disc(g,.17,'#6a2a22',.04,-.04,.03,1,1.2,6)}
+  else if(m==='bitten'){disc(g,.26,'#7a2a2a',0,0,.02,1,1,5);disc(g,.12,'#2a0a0a',0,0,.03,1,1,5);[0,1,2,3,4].forEach(k=>sph(g,.05,'#f4ecd8',Math.cos(k*1.26)*.3,Math.sin(k*1.26)*.3,.05))}
+  else if(m==='extra'){g.position.y+=S.markAt==='eye'?.32:0;disc(g,.17,shade(S.eye,-.78),0,0,.02,.82,1.08);disc(g,.05,glow('#ffffff'),.03,.07,.03,1,1,6)}
+  else if(m==='missing'){disc(g,S.markAt==='eye'?.3:.2,'#2a0f10',0,0,.04,1,1,8);box(g,.06,.7,.05,'#8a3a3a',.12,0,.06).rotation.z=.4} // a dark hollow where it was
+ }
  if(S.neck==='scarf'){add(model,new THREE.TorusGeometry(.62,.28,5,9),trim,0,hipY+5.2,.05).rotation.x=Math.PI/2;box(model,.5,2,.16,trim,.5,hipY+4.2,1.12*dw*deep(4.2)).rotation.z=.18}
+ if(S.neck==='apron'){box(model,2.4*w,3.6,.12,'#e8e0d0',0,hipY+2.1,1.08*dw*deep(2.1));box(model,.3,1.4,.1,'#e8e0d0',0,hipY+4.3,1.1*dw*deep(4.3));box(model,2.6*w,.25,.14,trim,0,hipY+1.2,1.1*dw*deep(1.2))}
  if(S.neck==='amulet'){add(model,new THREE.TorusGeometry(.8,.06,4,12),MM(GOLD),0,hipY+4.75,.35*dw).rotation.x=Math.PI/2-.75;addGlow(add(model,new THREE.OctahedronGeometry(.3),glow(S.eye),0,hipY+3.9,1.18*dw*deep(3.9)),S.eye,1.6)}
  switch(S.hat){
   case'horned':{if(heroic)skullCap(head,fem,{metal:METAL,dbl:1},1.12,HELMLINE);else{const hg=grp(head,0,1.2,0);hg.rotation.x=-.5;T(hg,[[-.1,1.1,1.16,0,-.04],[.5,1.12,1.18],[1.0,.94,1.02,0,-.06],[1.35,.4,.48,0,-.08]],{n:8,metal:1,dbl:1,cols:[METAL],cap0:false})}
@@ -303,6 +325,7 @@ export function buildHero(hero){
   case'bandana':{if(heroic)skullCap(head,fem,top,1.09,BANDLINE).material=DBL;else{const hg=grp(head,0,1.25,0);hg.rotation.x=-.35;T(hg,[[.28,1.07,1.13,0,-.05],[.7,1.0,1.07,0,-.04],[1.2,.5,.6,0,-.1]],{n:8,dbl:1,cols:[top],cap0:false})}[-.25,.25].forEach(x=>cone(head,.18,.9,top,x,1.35,-1.35,3).rotation.set(-2.3,0,x));break}
   case'hood':{if(heroic)skullCap(head,fem,top,1.14,HOODLINE).material=DBL;else{const hg=grp(head,0,1.2,0);hg.rotation.x=-.45;T(hg,[[0,1.12,1.18,0,-.1],[.5,1.14,1.2,0,-.03],[1.0,.95,1.05,0,-.1],[1.35,.3,.4,0,-.4]],{n:8,dbl:1,cols:[top],cap0:false})}
    T(model,[[5.35,.6,.6],[4.85,1.85*w,1.06*dw],[4.1,1.98*w,1.1*dw]],{n:7,dbl:1,cols:[top],cap0:false,cap1:false},0,hipY,0);break}
+  case'mushroom':sph(head,1.5,'#c8503a',0,2.1,0,1.25,.55,1.25,8);[[.6,.9,.5],[-.7,.95,-.2],[.1,1.1,-.8],[-.2,1.05,.9]].forEach(([x,y,z])=>sph(head,.24,'#f4ecd8',x*1.1,1.9+y*.4,z*1.1,1,.5,1,5));break;
   case'wizard':cyl(head,2.1,2.1,.12,top,0,2.2,0,8);cyl(head,.95,1.0,.3,trim,0,2.35,0,8);cone(head,1.0,3.2,top,0,3.9,-.25,6).rotation.x=-.25;break;
   case'helm':{if(heroic)skullCap(head,fem,{metal:METAL,dbl:1},1.12,HELMLINE);else{const hg=grp(head,0,1.2,0);hg.rotation.x=-.55;T(hg,[[-.3,1.08,1.14,0,-.04],[.4,1.1,1.16],[.9,.94,1.02,0,-.06],[1.28,.4,.48,0,-.08]],{n:8,metal:1,dbl:1,cols:[METAL],cap0:false})}
    box(head,.16,.75,.14,MM(METAL),0,heroic?1.34:1.15,heroic?F[0]+.16:1.16);for(let k=0;k<3;k++)cone(head,.2,.6,trim,0,2.5-k*.15,-.2-k*.4,3).rotation.x=-.6-k*.3;break}
@@ -327,7 +350,7 @@ export function buildHero(hero){
  [[S.main,0],[S.off,1]].forEach(([it,i])=>{if(it==='none')return;const A=refs.arms[i],s=A.s;
   if(it==='lute'){const l=item('lute');l.scale.setScalar(.38);l.position.set(0,hipY+2.4,1.05*dw);l.rotation.z=.95;model.add(l);return}
   if(['shield','towershield','buckler'].includes(it)){const sh=item(it);sh.scale.setScalar(.42);sh.position.set(s*(.42*Math.max(wa/1.24,.8)+.25),-1.25*al,0);if(s<0)sh.rotation.y=Math.PI;A.el.add(sh);return}
-  const g=item(it);g.scale.setScalar(['sword','greatsword','rapier','axe','mace','hammer','flail','club','staff','spear','trident','scythe','banner'].includes(it)?.45:.38);A.hand.add(g);
+  const g=item(it);g.scale.setScalar(['sword','greatsword','rapier','axe','mace','hammer','flail','club','staff','spear','trident','scythe','banner','halberd','glaive','pike','lance','maul','scimitar','sickle'].includes(it)?.45:.38);A.hand.add(g);
   if(S.stringSpark&&it==='bow'){g.children.filter(c=>c.isMesh&&c.position.z<0).forEach(c=>c.removeFromParent()); // a game effect: the bowstring is a bolt of lightning
    const jag=rng(5),up=new THREE.Vector3(0,1,0);
    for(let frame=0;frame<3;frame++){const bolt=grp(g,0,0,-4.5);bolt.userData.live={frame};
