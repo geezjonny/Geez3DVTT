@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-17
+
+- Blockfolk synced from GeezWorldsmith: hands 1.4x bigger, faceted gloves and boots (`gloves: leather`, `boots: leather`). Not checked on screen here.
+
 ## 2026-12-11
 
 - **Lock in place for props:** right-click a prop (2D or 3D) > Lock in place / Unlock. A locked prop can't be dragged;
