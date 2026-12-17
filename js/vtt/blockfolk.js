@@ -58,6 +58,10 @@ function racePart(p,name,colors,fit=v=>v,muzzle){const {v,f}=RACE_PARTS[name];
    const mid=a=>(v[t[0]*3+a]+v[t[1]*3+a]+v[t[2]*3+a])/3,out=muzzle&&(slot==='skin'||slot==='shade')&&mid(2)>112&&mid(1)<115?nose:pos;
    for(const k of t){const [x,y,z]=fit([v[k*3]/100,v[k*3+1]/100,v[k*3+2]/100]);out.push(s*x,y,z)}}
   for(const [points,hex] of [[pos,colors[slot]],[nose,muzzle]])if(points.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));add(p,g,hex)}}}
+const BORROWS={'Half-Elf':'Elf',Dryad:'Elf',Mermaid:'Elf',Changeling:'Human',Zombie:'Human',Mushroomkin:'Human',Demon:'Tiefling',Kobold:'Dragonborn'};
+// races with no sculpt of their own borrow the closest head, until they get one
+for(const [race,from] of Object.entries(BORROWS))
+ for(const f of ['','.f']){RACE_PARTS['head.'+race+f]=RACE_PARTS['head.'+from+f];RACE_FACE[race+f]=RACE_FACE[from+f]}
 // [length, width] of the muzzles that were too small to read on the table
 const SNOUTS={Dragonborn:[1.4,1.18],Lizardfolk:[1.5,1.15],Werewolf:[1.25,1.2]};
 const snout=([len,wide])=>([x,y,z])=>{const t=Math.max(0,Math.min(1,(z-.85)/.35));return[x*(1+(wide-1)*t),y,z>.85?.85+(z-.85)*len:z]};
@@ -70,6 +74,8 @@ function skullCap(head,fem,m,grow,keep){const {v,f}=RACE_PARTS['head.Human'+(fem
 const above=knots=>p=>p.y-along(knots,p.z);
 const HAIRLINE=above([[-1.1,.55],[-.45,.85],[0,1.45],[.55,1.64],[1.1,1.66]]),HELMLINE=above([[-1.1,.7],[-.2,.95],[.45,1.45],[.7,1.64],[1.1,1.64]]),BANDLINE=above([[-1.1,1.1],[0,1.5],[.6,1.65],[1.1,1.66]]);
 const HOODLINE=p=>Math.max(p.y-1.6,Math.min(.5-p.z,p.y-.15));
+// trim that lies on the skull: the strip just above a cap's cut line, lifted a touch further than the cap
+const rim=(head,fem,m,grow,line,wide)=>skullCap(head,fem,m,grow,p=>Math.min(line(p),wide-line(p)));
 
 // Heroic torsos, per race: hips, waist, chest, shoulders, depth, arm thickness, neck, leg thickness, as multiples of the
 // plain figure. Only ring sizes change, so every outfit and armour piece follows the body.
@@ -78,6 +84,7 @@ const TORSOS={Human:[.98,.86,1.36,1.34,1.16,1.38,1.3,1.22],Elf:[.88,.74,1.08,1.1
  Aasimar:[.94,.82,1.3,1.3,1.1,1.28,1.2,1.16],Goblin:[.88,.76,.98,1,.98,.94,.9,.94],Fairy:[.86,.72,.92,.96,.9,.82,.85,.88],Dhampir:[.9,.78,1.18,1.22,1,1.15,1.1,1.08],
  Werewolf:[.92,.82,1.46,1.42,1.3,1.55,1.6,1.3],Centaur:[1.1,.9,1.34,1.3,1.16,1.35,1.35,1.2],Satyr:[.96,.82,1.2,1.2,1.06,1.18,1.15,1.15],Minotaur:[1,.96,1.56,1.5,1.36,1.7,1.85,1.5],Firbolg:[1.04,1.06,1.38,1.34,1.24,1.45,1.5,1.38],
  Lizardfolk:[.96,.86,1.28,1.24,1.14,1.28,1.4,1.2],Aarakocra:[.84,.72,1.16,1.12,1.16,.94,.95,.9],Harengon:[1,.82,1,1,1,.95,.95,1.18]};
+for(const [race,from] of Object.entries(BORROWS))TORSOS[race]=TORSOS[from];
 const FEMALE=[1.16,.84,.82,.78,.95,.68,.68,.88];
 const along=(knots,y)=>{let i=0;while(i<knots.length-2&&y>knots[i+1][0])i++;const [[a,u],[b,v]]=[knots[i],knots[i+1]];return u+(v-u)*Math.max(0,Math.min(1,(y-a)/(b-a)))};
 export function heroTorso(race,fem){const [hip,waist,chest,shoulder,depth,arm,neck,leg]=TORSOS[race].map((v,i)=>fem?v*FEMALE[i]:v); // y: 0 hips .. 5.25 neck
@@ -116,46 +123,168 @@ export function buildBoots(leather,cuff,trim){
  for(const s of [-1,1])boot(grp(pair,s*.62,0,0),leather,cuff,trim);
  return pair}
 export function buildHeldItem(hero,name){S={...hero};refs={orbs:[]};return item(name)}
-function item(name){const g=new THREE.Group(),B='#e8edf3';
- const diamond=(w,y,c)=>{const d=box(g,w,w,.6,MM(c),0,y);d.rotation.z=Math.PI/4;return d};
+function itemShaft(g,lo,hi,r=.6,col=WOOD){
+ T(g,[[lo,r*.8,r*.8],[lo+.25,r,r],[hi-.3,r*.9,r*.9],[hi,r*.7,r*.7]],{n:6,cols:[shade(col,-.25),col,shade(col,-.12)]});
+ for(const y of [-.7,0,.7])T(g,[[y-.1,r*1.04,r*1.04],[y+.1,r*1.04,r*1.04]],{n:6,cols:[LEATHER]})}
+// Keep the blade's mesh position above the effect cutoff, without moving its vertices.
+function itemBlade(g,rings,y=7){const m=T(g,rings,{n:4,metal:1,cols:[METAL,'#e8edf3',METAL,'#e8edf3']},0,y);m.geometry.translate(0,-y,0);return m}
+function itemBand(g,y,r,col=GOLD){return T(g,[[y-.16,r*.92,r*.92],[y,r,r],[y+.16,r*.92,r*.92]],{n:8,metal:1,cols:[col]})}
+function item(name){const g=new THREE.Group(),B='#e8edf3',dark=shade(LEATHER,-.35),iron=shade(METAL,-.3);
  switch(name){
- case'sword':sph(g,.95,MM(GOLD),0,-2.1,0,1,1,1,4);cyl(g,.65,.65,3,LEATHER,0,0,0,6);box(g,5,1.1,1.6,MM(GOLD),0,2);box(g,1.9,8.5,.6,MM(B),0,7);diamond(1.34,11.2,B);break;
- case'axe':{cyl(g,.6,.6,14,WOOD,0,4.5,0,6);const b=box(g,4.2,4.2,.9,MM(METAL),2.3,10);b.rotation.z=Math.PI/4;b.scale.set(1,.75,1);const sp=cone(g,.7,2,MM(METAL),-1.4,10,0,4);sp.rotation.z=Math.PI/2;break}
- case'mace':cyl(g,.6,.6,9,WOOD,0,2.5,0,6);add(g,new THREE.DodecahedronGeometry(2.3),MM(METAL),0,8.6);[[1,0,0],[-1,0,0],[0,1,0],[0,0,1],[0,0,-1]].forEach(([a,b,c])=>{const s=cone(g,.6,1.6,MM(METAL),a*2.4,8.6+b*2.4,c*2.4,4);s.lookAt(a*9,8.6+b*9,c*9);s.rotateX(Math.PI/2)});break;
- case'dagger':cyl(g,.5,.5,2.4,LEATHER,0,0,0,6);box(g,3,.9,1.2,MM(GOLD),0,1.5);box(g,1.3,4,.45,MM(B),0,3.9);diamond(.92,5.9,B);break;
- case'staff':cyl(g,.7,.8,24,WOOD,0,3,0,6);[0,1,2].forEach(i=>{const a=i/3*Math.PI*2,c=cone(g,.45,2.6,shade(WOOD,-.25),Math.cos(a)*1.4,16.4,Math.sin(a)*1.4,4);c.rotation.set(Math.sin(a)*.4,0,-Math.cos(a)*.4)});addGlow(add(g,new THREE.IcosahedronGeometry(1.6),glow(S.trim),0,16.8),S.trim,7);break;
- case'rod':cyl(g,.6,.6,11,'#2a2030',0,2.5,0,6);cyl(g,1.5,1,1,MM(GOLD),0,8,0,6);addGlow(add(g,new THREE.OctahedronGeometry(1.6),glow(S.trim),0,9.8),S.trim,7);break;
- case'bow':{const b=grp(g,0,0,-5.6);b.rotation.y=-Math.PI/2;const a=add(b,new THREE.TorusGeometry(7,.55,4,10,Math.PI*.9),WOOD);a.rotation.z=-Math.PI*.45;cyl(g,.12,.12,13.8,'#efe6d0',0,0,-4.5,4);cyl(g,.8,.8,2.6,LEATHER,0,0,1.4,6);break}
- case'shield':{const s=cyl(g,4.8,4.8,1.1,S.style==='plate'?S.top:S.trim,0,0,0,10);s.rotation.z=Math.PI/2;cyl(g,5.2,5.2,.8,MM(METAL),-.25,0,0,10).rotation.z=Math.PI/2;sph(g,1.5,MM(GOLD),.6,0,0,.6,1,1,6);break}
- case'book':box(g,2,4.6,3.6,'#5a2238');box(g,2.1,1.2,1.2,MM(GOLD));box(g,1.6,4.2,3.7,'#efe6d0',-.3);break;
- case'orb':refs.orbs.push(addGlow(add(g,new THREE.IcosahedronGeometry(1.8),glow(S.trim)),S.trim,9));break;
- case'greatsword':sph(g,1,MM(GOLD),0,-3.3,0,1,1,1,4);cyl(g,.65,.65,5,LEATHER,0,-.5,0,6);box(g,7,1.2,1.7,MM(GOLD),0,2.4);box(g,2.5,13,.65,MM(B),0,9.5);diamond(1.76,16,B);break;
- case'rapier':sph(g,.7,MM(GOLD),0,-1.8,0,1,1,1,4);cyl(g,.45,.45,2.8,LEATHER,0,0,0,6);add(g,new THREE.TorusGeometry(1.5,.28,4,10),MM(GOLD),0,1.5).rotation.x=Math.PI/2;box(g,.55,11,.35,MM(B),0,7);diamond(.4,12.5,B);break;
- case'hammer':cyl(g,.6,.65,15,WOOD,0,4.5,0,6);box(g,6.5,3.6,3.6,MM(METAL),0,11.5);box(g,1,4,4,MM(GOLD),0,11.5);break;
- case'flail':{cyl(g,.6,.6,7,WOOD,0,1.5,0,6);[0,1,2].forEach(i=>sph(g,.42,MM(METAL),i*.75,5.6+i*1.1,0));add(g,new THREE.IcosahedronGeometry(1.7),MM(shade(METAL,-.2)),3,9.4);[[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>cone(g,.45,1.2,MM(METAL),3+a*1.9,9.4+b*1.9,0,4).rotation.z=Math.atan2(-a,b));break}
- case'club':cyl(g,1.7,.55,12,shade(WOOD,-.1),0,4.5,0,6);[[1.4,8,0],[-1.2,9,.6],[0,7,-1.4]].forEach(([x,y,z])=>sph(g,.6,shade(WOOD,-.3),x,y,z));break;
- case'spear':case'trident':{cyl(g,.45,.5,25,WOOD,0,3,0,6);if(name==='spear'){cyl(g,.75,.75,.8,MM(GOLD),0,15.5,0,6);cone(g,1.2,5,MM(B),0,18.4,0,4)}else{box(g,5,.8,.8,MM(GOLD),0,15.6);[-2.2,0,2.2].forEach(x=>cone(g,.6,x?4:5.2,MM(B),x,x?17.8:18.6,0,4))}break}
- case'scythe':{cyl(g,.5,.55,24,'#3a2a20',0,3,0,6);const bl=add(g,new THREE.TorusGeometry(6,.5,3,10,Math.PI*.55),MM(B),-5.4,10.2);bl.rotation.z=.35;bl.scale.set(1,1,.5);cyl(g,.8,.8,1.2,MM(METAL),0,15,0,6);break}
- case'halberd':cyl(g,.45,.5,25,WOOD,0,3,0,6);box(g,4,3.6,.7,MM(METAL),1.9,14.5).rotation.z=.15;cone(g,.6,4,MM(B),0,18.5,0,4);break;
- case'glaive':cyl(g,.45,.5,25,WOOD,0,3,0,6);box(g,1.5,7.5,.45,MM(B),.5,18).rotation.z=-.12;cone(g,.75,2,MM(B),.2,22.6,0,4);break;
- case'pike':cyl(g,.42,.48,32,WOOD,0,7,0,6);cone(g,.9,3.4,MM(B),0,24.7,0,4);break;
- case'lance':cyl(g,.7,.5,28,WOOD,0,5,0,6);cone(g,1.5,6,MM(B),0,22,0,5);cyl(g,2.2,2.2,.5,MM(METAL),0,3,0,8);break;
- case'maul':cyl(g,.65,.7,16,WOOD,0,4.5,0,6);box(g,5.2,5.2,5.2,MM(METAL),0,12.4);box(g,5.6,1,5.6,MM(GOLD),0,12.4);break;
- case'scimitar':sph(g,.8,MM(GOLD),0,-2,0,1,1,1,4);cyl(g,.6,.6,3,LEATHER,0,0,0,6);box(g,4,1,1.5,MM(GOLD),0,2);add(g,new THREE.TorusGeometry(7,.55,3,10,Math.PI*.4),MM(B),-6.2,3).scale.z=.5;break;
- case'sickle':cyl(g,.5,.55,6,WOOD,0,1,0,6);add(g,new THREE.TorusGeometry(3.4,.4,3,10,Math.PI*.7),MM(B),-3.2,5.2).scale.z=.5;break;
- case'wand':cyl(g,.22,.38,6.5,'#3a2430',0,2,0,5);addGlow(add(g,new THREE.OctahedronGeometry(.7),glow(S.trim),0,5.8),S.trim,4);break;
- case'crossbow':{box(g,1.3,9,1.3,WOOD,0,2.5);const b=add(g,new THREE.TorusGeometry(4.2,.45,4,10,Math.PI*.7),MM(METAL),0,2.6);b.rotation.z=Math.PI*.15;cyl(g,.12,.12,7,'#efe6d0',0,5.2,0,4).rotation.z=Math.PI/2;break}
- case'towershield':box(g,1,12,7,S.top);box(g,.8,12.8,.7,MM(METAL),.3,0,3.5);box(g,.8,12.8,.7,MM(METAL),.3,0,-3.5);box(g,.8,.7,7.4,MM(METAL),.3,6.2);box(g,.8,.7,7.4,MM(METAL),.3,-6.2);sph(g,1.4,MM(GOLD),.8,0,0,.6,1,1,6);break;
- case'buckler':cyl(g,3,3,.9,MM(METAL),0,0,0,8).rotation.z=Math.PI/2;sph(g,1.2,MM(GOLD),.7,0,0,.7,1,1,6);break;
- case'torch':cyl(g,.45,.55,8,WOOD,0,2,0,6);cyl(g,.9,.7,1.2,'#2a2020',0,6.4,0,6);add(g,new THREE.ConeGeometry(1.1,3.4,5),glow('#ff8a1e'),0,8.6);addGlow(add(g,new THREE.ConeGeometry(.6,2.2,4),glow('#ffd95a'),0,8.3,.4),'#ff9a30',8);break;
- case'lantern':add(g,new THREE.TorusGeometry(1,.2,4,8),MM(METAL),0,.2);box(g,3,.6,3,MM(METAL),0,-1);box(g,3,.6,3,MM(METAL),0,-5);[[-1.3,-1.3],[1.3,-1.3],[-1.3,1.3],[1.3,1.3]].forEach(([x,z])=>box(g,.35,3.6,.35,MM(METAL),x,-3,z));addGlow(box(g,2,3.2,2,glow('#ffd36a'),0,-3),'#ffb347',8);break;
- case'potion':sph(g,1.5,glow(S.trim),0,.4,0,1,1,1,8);cyl(g,.55,.55,1.4,'#cfe8f0',0,2.2,0,6);cyl(g,.65,.65,.7,WOOD,0,3.2,0,6);break;
- case'tankard':cyl(g,1.5,1.3,3.6,WOOD,0,1,0,8);cyl(g,1.65,1.65,.45,MM(METAL),0,.2,0,8);cyl(g,1.65,1.65,.45,MM(METAL),0,2.2,0,8);sph(g,1.4,'#f4ecd8',0,2.9,0,1,.5,1);add(g,new THREE.TorusGeometry(1,.3,4,8),MM(METAL),1.7,1.2);break;
- case'skull':sph(g,1.7,'#e8dfc8',0,1.4,0,1,.95,1,8);box(g,1.8,1,1.6,'#d8cfb6',0,.1,.4);[-.6,.6].forEach(x=>sph(g,.45,glow(S.trim),x,1.5,1.45));break;
- case'banner':cyl(g,.4,.45,27,WOOD,0,4,0,6);cone(g,.7,1.8,MM(GOLD),0,18.3,0,4);box(g,7.4,.5,.5,MM(GOLD),3.4,16.8);box(g,6.4,8,.3,S.top,3.5,12.4);box(g,6.4,1,.34,S.trim,3.5,9);add(g,new THREE.OctahedronGeometry(1.5),S.trim,3.5,13.4).scale.z=.3;break;
- case'lute':sph(g,3,'#b07a3a',0,0,0,.95,1.1,.45,8);cyl(g,.8,.8,.3,'#2a1a10',0,.6,1.25,8).rotation.x=Math.PI/2;box(g,1.1,8,.8,WOOD,0,7);box(g,2,2.4,1,shade(WOOD,-.2),0,12);break;
+ case'sword':{
+  sph(g,.95,MM(GOLD),0,-2.1);
+  T(g,[[-1.5,.58,.58],[-1.3,.65,.65],[1.3,.65,.65],[1.5,.58,.58]],{n:6,cols:[dark,LEATHER,dark]});
+  for(const y of [-1.1,-.55,0,.55,1.1])T(g,[[y-.045,.67,.67],[y+.045,.67,.67]],{n:6,cols:[dark]});
+  const guard=grp(g,0,2);guard.rotation.z=Math.PI/2;
+  T(guard,[[-2.5,.38,.6],[-2.15,.55,.8],[-.7,.42,.65],[0,.55,.8],[.7,.42,.65],[2.15,.55,.8],[2.5,.38,.6]],{n:4,metal:1,cols:[GOLD]});
+  itemBlade(g,[[2.75,.95,.3],[3.25,.95,.3],[9.9,.84,.27],[11.2,.9475,.3],[12.1475,0,0]]);break}
+ case'greatsword':{
+  itemShaft(g,-3,2,.65,LEATHER);sph(g,1,MM(GOLD),0,-3.3);
+  const guard=grp(g,0,2.4);guard.rotation.z=Math.PI/2;
+  T(guard,[[-3.5,.25,.5],[-3,.55,.85],[-1,.4,.6],[0,.6,.85],[1,.4,.6],[3,.55,.85],[3.5,.25,.5]],{n:4,metal:1,cols:[GOLD]});
+  itemBlade(g,[[3,1.25,.325],[4.2,1.25,.325],[14.8,1.05,.28],[16,1.2445,.325],[17.2445,0,0]],9.5);break}
+ case'rapier':{
+  itemShaft(g,-1.4,1.4,.45,LEATHER);sph(g,.7,MM(GOLD),0,-1.8);
+  T(g,[[1.3,.48,.48],[1.5,1.78,1.69],[1.85,1.4,1.3],[2,.4,.4]],{n:8,metal:1,cols:[GOLD,iron,GOLD]});
+  const knuckle=grp(g);T(knuckle,[[-1.3,.12,.14,.3,0],[-.8,.14,.14,1.2,0],[.6,.14,.14,1.5,0],[1.6,.12,.14,.5,0]],{n:4,metal:1,cols:[GOLD]});
+  itemBlade(g,[[1.9,.275,.175],[2.8,.275,.175],[11.8,.2,.12],[12.7828,0,0]]);break}
+ case'dagger':{
+  itemShaft(g,-1.2,1,.5,LEATHER);
+  // The guard's vertices stay at y=1.5; only the blade has a mesh origin above y=1.
+  const guard=T(g,[[-1.5,.18,.35],[-1.1,.4,.6],[0,.32,.5],[1.1,.4,.6],[1.5,.18,.35]],{n:4,metal:1,cols:[GOLD]});guard.rotation.z=Math.PI/2;guard.geometry.translate(1.5,0,0);
+  itemBlade(g,[[1.85,.65,.225],[2.4,.65,.225],[5.7,.5,.17],[6.5505,0,0]],3.9);break}
+ case'axe':{
+  itemShaft(g,-2.5,11.5);itemBand(g,9.7,.7,iron);
+  T(g,[[7.5,.18,.08,4.4,0],[8.2,1.6,.22,3.2,0],[10,2.1,.45,2.8,0],[11.6,1.6,.22,3.2,0],[12.6,.15,.05,4.4,0]],{n:4,metal:1,cols:[B,METAL,METAL,B]});
+  T(g,[[-2.4,0,0],[-1.1,.6,.5],[.3,.65,.55]],{n:4,metal:1,cols:[B,iron]},0,10).rotation.z=-Math.PI/2;break}
+ case'mace':{
+  itemShaft(g,-2,7,.6);itemBand(g,6.7,.8);
+  T(g,[[6.3,.6,.6],[7,1.35,1.35],[10,1.35,1.35],[10.9,.6,.6],[11.8,0,0]],{n:6,metal:1,cols:[iron,METAL,METAL,B]});
+  for(let i=0;i<4;i++){const f=grp(g,0,8.6);f.rotation.y=i*Math.PI/2;T(f,[[-1.7,.18,.4,0,1],[-.8,.22,1.1,0,2.1],[.8,.22,1.1,0,2.1],[1.7,.14,.4,0,1]],{n:4,metal:1,cols:[iron,B,METAL]})}break}
+ case'hammer':case'maul':{
+  const maul=name==='maul',r=maul?2.6:1.8,h=maul?2.6:3.25,y=maul?12.4:11.5;
+  itemShaft(g,maul?-3.5:-3,maul?12.5:12,.65);
+  const head=grp(g,0,y);head.rotation.z=Math.PI/2;
+  T(head,[[-h,r*.82,r*.82],[-h+.35,r,r],[h-.35,r,r],[h,r*.82,r*.82]],{n:8,metal:1,cols:[B,iron,METAL]});
+  T(g,[[y-.5,r+.2,r+.2],[y+.5,r+.2,r+.2]],{n:8,metal:1,cols:[GOLD]});break}
+ case'flail':{
+  itemShaft(g,-2,5,.6);itemBand(g,4.8,.65);
+  for(let i=0;i<4;i++){const l=add(g,new THREE.TorusGeometry(.48,.14,4,6),MM(METAL),i*.7,5.3+i*.94);l.rotation.y=i%2*Math.PI/2;l.rotation.z=-.45}
+  sph(g,1.7,MM(iron),3,9.4);
+  for(const [x,y,z] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const s=cone(g,.45,1.2,MM(B),3+x*1.9,9.4+y*1.9,z*.9,4);s.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(x,y,z))}break}
+ case'club':
+  T(g,[[-1.5,.45,.5],[-1,.6,.55],[2,.7,.65],[5,1.1,1],[8.5,1.65,1.7],[10,1.5,1.5],[10.5,1.1,1.2]],{n:7,cols:[dark,WOOD,WOOD,shade(WOOD,-.1),WOOD,shade(WOOD,-.3)]});
+  for(const [x,y,z] of [[1.4,8,0],[-1.2,9,.6],[0,7,-1.4]])T(g,[[y-.5,.4,.35,x,z],[y,.5,.45,x,z],[y+.5,.15,.2,x,z]],{n:5,cols:[shade(WOOD,-.3),WOOD]});
+  for(const y of [-.6,0,.6])itemBand(g,y,.62,iron);break;
+ case'spear':case'trident':{
+  itemShaft(g,-9.5,15.5,.5);itemBand(g,15.5,name==='spear'?.75:.6);
+  if(name==='spear')itemBlade(g,[[15.8,.45,.4],[17.4,1.2,1.2],[19.2,.65,.65],[20.9,0,0]],18.4);
+  else{T(g,[[14.9,.5,.4],[15.8,2.5,.4],[16.3,2.5,.35]],{n:4,metal:1,cols:[GOLD]});for(const x of [-2.2,0,2.2])itemBlade(g,[[15.8,.4,.4,x,0],[17.2,.6,.6,x,0],[x?19.8:21.2,0,0,x,0]],18)}break}
+ case'scythe':
+  itemShaft(g,-9,15,.55,'#3a2a20');itemBand(g,15,.8,METAL);
+  itemBlade(g,[[13,.2,.12,.2,0],[14.7,1,.25,-.4,0],[16.1,1.7,.25,-2.4,0],[16.35,1.6,.2,-5.1,0],[15.5,.9,.12,-7.2,0],[14.2,0,0,-8.55,0]],14);break;
+ case'halberd':
+  itemShaft(g,-9.5,16,.5);itemBand(g,14.5,.6);
+  itemBlade(g,[[12.5,.2,.08,3.8,0],[13.3,1.6,.25,2.55,0],[15.6,1.7,.35,2.4,0],[16.5,.1,.05,3.8,0]],14.5);
+  itemBlade(g,[[16,.4,.4],[17.5,.6,.6],[20.5,0,0]],18.5);break;
+ case'glaive':
+  itemShaft(g,-9.5,15,.5);itemBand(g,14.5,.55);
+  itemBlade(g,[[14.2,.4,.3],[15.6,.7,.35,.25,0],[19,.9,.75,.8,0],[21.8,.55,.2,.65,0],[23.6,0,0,.2,0]],18);break;
+ case'pike':
+  itemShaft(g,-9,23,.48);itemBand(g,22.8,.5,iron);
+  itemBlade(g,[[23,.4,.4],[23.7,.9,.9],[26.4,0,0]],24.7);break;
+ case'lance':
+  itemShaft(g,-9,3,.5);T(g,[[3,.7,.7],[4,1.25,1.25],[10,1,1],[19,.45,.45]],{n:8,cols:[WOOD,WOOD,shade(WOOD,-.2)]});
+  T(g,[[2.75,.8,.8],[3,2.2,2.2],[3.25,2.2,2.2]],{n:8,metal:1,cols:[iron,METAL]});
+  itemBlade(g,[[19,1.5,1.5],[20,1.25,1.25],[25,0,0]],22);break;
+ case'scimitar':{
+  itemShaft(g,-1.5,1.5,.6,LEATHER);sph(g,.8,MM(GOLD),0,-2);
+  const guard=grp(g,0,2);guard.rotation.z=Math.PI/2;T(guard,[[-2,.2,.35],[-1.5,.5,.75],[0,.35,.6],[1.5,.5,.75],[2,.2,.35]],{n:4,metal:1,cols:[GOLD]});
+  itemBlade(g,[[3,.45,.23,.55,0],[4.6,.65,.27,.3,0],[7,.9,.25,-.5,0],[9,1,.2,-2.1,0],[10.18,0,0,-4.12,0]]);break}
+ case'sickle':
+  itemShaft(g,-2,4,.55);itemBand(g,3.8,.55,iron);
+  itemBlade(g,[[4,.35,.2],[6,.55,.22,-.25,0],[8,.7,.2,-1.2,0],[8.998,.6,.15,-3,0],[8,.45,.12,-4.6,0],[6.2,0,0,-5.43,0]],6);break;
+ case'staff':
+  T(g,[[-9,.55,.6],[-8.5,.8,.8],[-2,.7,.7],[7,.65,.7],[13,.8,.75],[15,.65,.6]],{n:7,cols:[shade(WOOD,-.3),WOOD,WOOD,shade(WOOD,-.12),WOOD]});
+  itemBand(g,13.8,.85);itemBand(g,-7.5,.8,iron);
+  for(let i=0;i<3;i++){const a=i*Math.PI*2/3;T(g,[[14,.3,.3,Math.cos(a)*.5,Math.sin(a)*.5],[15.5,.4,.4,Math.cos(a)*1.5,Math.sin(a)*1.5],[17.6,.12,.12,Math.cos(a)*1.4,Math.sin(a)*1.4]],{n:5,cols:[WOOD,shade(WOOD,-.25)]})}
+  addGlow(add(g,new THREE.IcosahedronGeometry(1.6),glow(S.trim),0,16.8),S.trim,7);break;
+ case'rod':
+  itemShaft(g,-3,8,.6,'#2a2030');itemBand(g,-2.5,.62);T(g,[[7.5,1,1],[8,1.5,1.5],[8.5,1.15,1.15]],{n:6,metal:1,cols:[iron,GOLD]});
+  addGlow(add(g,new THREE.OctahedronGeometry(1.6),glow(S.trim),0,9.8),S.trim,7);break;
+ case'wand':
+  T(g,[[-1.25,.3,.3],[-.9,.38,.38],[1,.3,.3],[4.8,.22,.22],[5.4,.3,.3]],{n:5,cols:[dark,'#3a2430','#3a2430',GOLD]});itemBand(g,-.6,.38);
+  addGlow(add(g,new THREE.OctahedronGeometry(.7),glow(S.trim),0,5.8),S.trim,4);break;
+ case'bow':{
+  const b=grp(g);T(b,[[-6.9,.12,.12,0,-4.5],[-7.45,.18,.2,0,-4],[-6.5,.3,.35,0,-3.6],[-4,.4,.55,0,-.6],[-1.3,.5,.65,0,1.4],[1.3,.5,.65,0,1.4],[4,.4,.55,0,-.6],[6.5,.3,.35,0,-3.6],[7.45,.18,.2,0,-4],[6.9,.12,.12,0,-4.5]],{n:6,cols:[B,WOOD,WOOD,WOOD,LEATHER,WOOD,WOOD,WOOD,B]});
+  cyl(g,.12,.12,13.8,'#efe6d0',0,0,-4.5,4);
+  for(const y of [-.8,0,.8])T(b,[[y-.09,.8,.8,0,1.4],[y+.09,.8,.8,0,1.4]],{n:6,cols:[dark]});break}
+ case'crossbow':{
+  T(g,[[-2,.45,.45],[-1.5,.65,.65],[2,.55,.55],[6.7,.45,.4],[7,.3,.3]],{n:4,cols:[dark,WOOD,WOOD,iron]});
+  const limbs=grp(g,0,2.6);limbs.rotation.z=Math.PI/2;
+  T(limbs,[[-4.14,.15,.18,2.6,0],[-3,.3,.35,1.3,0],[0,.4,.45,0,0],[3,.3,.35,1.3,0],[4.14,.15,.18,2.6,0]],{n:4,metal:1,cols:[METAL,iron,iron,METAL]});
+  cyl(g,.12,.12,8.28,'#efe6d0',0,5.2,0,4).rotation.z=Math.PI/2;
+  T(g,[[.5,.18,.12],[6.9,.18,.12]],{n:4,metal:1,cols:[METAL]},0,0,.5);cone(g,.15,.5,MM(B),0,7,.5,4);break}
+ case'shield':case'buckler':{
+  const buck=name==='buckler',r=buck?3:5.2,s=grp(g);s.rotation.z=-Math.PI/2;
+  T(s,[[buck?-.45:-.65,r*.88,r*.88],[-.25,r,r],[.35,r,r],[.55,r*.87,r*.87]],{n:8,metal:1,cols:[iron,METAL,METAL]});
+  T(s,[[.35,r*.85,r*.85],[.62,r*.82,r*.82],[.85,r*.3,r*.3]],{n:8,metal:buck?1:0,cols:[buck?METAL:S.style==='plate'?S.top:S.trim]});
+  sph(g,buck?1.2:1.5,MM(GOLD),buck?.7:.6,0,0,buck?.7:.6,1,1);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;sph(g,.16,MM(GOLD),.48,Math.sin(a)*r*.91,Math.cos(a)*r*.91)}break}
+ case'towershield':{
+  const outline=[[-6.55,.2,2.3],[-5.6,.5,3.85],[5.6,.5,3.85],[6.55,.2,3]];
+  T(g,outline,{n:4,metal:1,cols:[METAL]});
+  T(g,[[-6,.18,2.2],[-5.2,.3,3.5],[5.2,.3,3.5],[6,.18,2.8]],{n:4,cols:[S.top]},.45);
+  T(g,[[-5.5,.1,.15],[5.5,.1,.15]],{n:4,metal:1,cols:[GOLD]},.8);
+  sph(g,1.4,MM(GOLD),.8,0,0,.6,1,1);break}
+ case'book':{
+  for(const x of [-.95,.9])T(g,[[-2.3,.1,1.7],[-2.1,.15,1.85],[2.1,.15,1.85],[2.3,.1,1.7]],{n:4,cols:['#5a2238']},x);
+  box(g,1.6,4.2,3.5,'#efe6d0',-.15);
+  for(const y of [-1.4,-.7,0,.7,1.4])box(g,1.62,.035,3.51,'#c9bea5',-.15,y);
+  T(g,[[-2.3,.95,.25],[2.3,.95,.25]],{n:6,cols:['#5a2238']},0,0,-1.6);
+  box(g,2.1,.5,.85,MM(GOLD));sph(g,.4,MM(GOLD),1,0,0,.2,1,1);break}
+ case'orb':{
+  const orb=addGlow(add(g,new THREE.IcosahedronGeometry(1.8),glow(S.trim)),S.trim,9);refs.orbs.push(orb);
+  for(const a of [-.65,.65]){const ring=add(orb,new THREE.TorusGeometry(1.68,.1,4,8),MM(GOLD));ring.rotation.x=a;ring.rotation.y=.5}
+  break}
+ case'torch':
+  itemShaft(g,-2,6,.55);T(g,[[5.8,.7,.7],[6,.9,.9],[7,.9,.9]],{n:6,cols:['#2a2020',iron]});
+  add(g,tube([[6.9,.6,.6],[8.1,1.1,1.1,.1,0],[9.4,.65,.5,-.2,0],[10.3,0,0,.4,0]],{n:5,cols:['#ff8a1e']}),glow('#ff8a1e'));
+  addGlow(add(g,tube([[-1.1,.4,.4],[-.3,.6,.5],[1.1,0,0,-.2,0]],{n:4}),glow('#ffd95a'),0,8.3,.4),'#ff9a30',8);break;
+ case'lantern':{
+  add(g,new THREE.TorusGeometry(1,.2,4,8),MM(METAL),0,.2);
+  T(g,[[-5.3,1.15,1.15],[-5,1.5,1.5],[-4.7,1.3,1.3]],{n:4,metal:1,cols:[iron,METAL]});
+  T(g,[[-1.3,1.5,1.5],[-1,1.5,1.5],[-.7,.75,.75]],{n:4,metal:1,cols:[METAL,iron]});
+  for(const [x,z] of [[-1,-1],[1,-1],[-1,1],[1,1]])T(g,[[-4.8,.14,.14,x,z],[-1.2,.14,.14,x,z]],{n:4,metal:1,cols:[METAL]});
+  const light=T(g,[[-1.6,.75,.75],[-.8,1,1],[1.6,.75,.75]],{n:4,cols:['#ffd36a']},0,-3);light.material=glow('#ffd36a');addGlow(light,'#ffb347',8);break}
+ case'potion':
+  add(g,tube([[-1.1,.5,.5],[-.7,1.2,1.2],[.4,1.5,1.5],[1.5,.9,.9],[1.6,.5,.5]],{n:8}),glow(S.trim));
+  T(g,[[1.5,.5,.5],[2.6,.55,.55],[2.8,.65,.65]],{n:6,cols:['#cfe8f0']});
+  T(g,[[2.85,.55,.55],[3.4,.65,.65],[3.55,.5,.5]],{n:6,cols:[WOOD,shade(WOOD,-.25)]});itemBand(g,2.7,.6);
+  box(g,.9,.9,.08,'#efe6d0',0,.3,1.4).rotation.z=.2;break;
+ case'tankard':{
+  T(g,[[-.8,1.15,1.15],[-.5,1.3,1.3],[2.5,1.5,1.5],[2.8,1.4,1.4]],{n:8,cols:[shade(WOOD,-.3),WOOD,shade(WOOD,-.2)]});
+  itemBand(g,.2,1.65,METAL);itemBand(g,2.2,1.65,METAL);
+  sph(g,1.4,'#f4ecd8',0,2.9,0,1,.42,1);
+  T(g,[[.1,.2,.22,1.3,0],[.4,.24,.24,2.65,0],[2,.24,.24,2.65,0],[2.3,.2,.22,1.4,0]],{n:4,metal:1,cols:[METAL]});break}
+ case'skull':
+  T(g,[[.1,.7,.8,0,.25],[.7,1.3,1.35],[1.8,1.7,1.7],[2.7,1.25,1.25],[3.015,.5,.6]],{n:8,cols:[shade(BONE,-.15),BONE,BONE,shade(BONE,-.1)]});
+  for(const x of [-.6,.6]){sph(g,.6,shade(BONE,-.7),x,1.5,1.32,1,1,.4);sph(g,.24,glow(S.trim),x,1.5,1.5,1,1,.4)}
+  cone(g,.3,.6,shade(BONE,-.7),0,.8,1.4,3).rotation.z=Math.PI;
+  for(const x of [-.65,-.22,.22,.65])T(g,[[-.4,.16,.25,x,.6],[.35,.2,.35,x,.6]],{n:4,cols:[BONE]});break;
+ case'banner':{
+  itemShaft(g,-9.5,17.5,.45);cone(g,.7,1.8,MM(GOLD),0,18.3,0,4);
+  const cross=grp(g,3.4,16.8);cross.rotation.z=Math.PI/2;T(cross,[[-3.7,.2,.2],[-3.4,.25,.25],[3.4,.25,.25],[3.7,.2,.2]],{n:6,metal:1,cols:[GOLD]});
+  const cloth=grp(g,3.5,0);T(cloth,[[8.4,2.8,.1],[9,3.2,.17],[10,3.2,.12,0,.12],[13,3.2,.2,0,-.05],[16.4,3.2,.15]],{n:4,cols:[S.trim,S.top,S.top,S.top]});
+  add(cloth,new THREE.OctahedronGeometry(1.5),S.trim,0,13.4,.22).scale.z=.18;break}
+ case'lute':{
+  T(g,[[-3.3,.3,.25],[-2.7,1.8,1],[-1,2.85,1.35],[1.2,2.4,1.15],[2.4,1.15,.7],[3.3,.55,.45]],{n:8,cols:[shade(WOOD,-.2),'#b07a3a','#b07a3a',WOOD,WOOD]});
+  cyl(g,.8,.8,.15,'#2a1a10',0,.6,1.25,8).rotation.x=Math.PI/2;
+  T(g,[[3,.5,.4],[10.9,.5,.4],[11.5,1,.5],[13.2,.65,.35]],{n:4,cols:[WOOD,shade(WOOD,-.2),shade(WOOD,-.2)]});
+  box(g,1.7,.3,.2,dark,0,-1.6,1.25);
+  for(const x of [-.3,-.1,.1,.3])box(g,.035,13.6,.035,'#efe6d0',x,5.3,1.28);
+  for(const y of [11.5,12.3])for(const s of [-1,1])sph(g,.22,MM(GOLD),s*.9,y);break}
  }return g}
-
 
 export function buildHero(hero){
  S={...Object.fromEntries([...Object.entries(PARTS).map(([k,v])=>[k,v[0]]),...Object.keys(SLIDERS).map(k=>[k,1])]),...hero};const model=new THREE.Group();refs={orbs:[],fwd:[false,false],capeSegs:[]};jr=rng(hash(S.race+S.cls+S.skin+S.top));
@@ -174,7 +303,10 @@ export function buildHero(hero){
  T(model,shaped([[-.45,.86*w,.68*dw],[.3,1.42*w,.84*dw,0,-.05],[1.0,1.3*w,.8*dw],[1.4,1.24*w,.78*dw],[2.6,1.44*w,.88*dw,0,.08],[3.8,1.7*w,.96*dw,0,.12],[4.6,1.78*w,.88*dw,0,.04],[5.25,.46,.44]]),
   {n:7,cols:[bot,bot,beltC,shirt,shirt,shirt,bare?flesh:metal?METAL:trim]},0,hipY,0);
  const horse=S.legs==='centaur';
- box(model,.4,.36,.1,MM(GOLD),0,hipY+1.2,.84*dw*deep(1.2));
+ const ring=(rings,c,o={})=>T(model,shaped(rings),{n:7,dbl:1,cols:[c],cap0:false,cap1:false,...o},0,hipY,0);
+ if(!bare){ring([[.98,1.35*w,.85*dw],[1.42,1.29*w,.82*dw]],beltC);const z=.88*dw*deep(1.2);box(model,.62,.52,.1,MM(gold),0,hipY+1.2,z);box(model,.34,.28,.06,beltC,0,hipY+1.2,z+.05);box(model,.3,.07,.05,MM(gold),.05,hipY+1.2,z+.09);
+  if(!metal)ring([[4.82,1.38*w,.78*dw,0,.04],[5.12,.82*w,.6*dw,0,.02]],trim)}
+ else box(model,.4,.36,.1,MM(GOLD),0,hipY+1.2,.84*dw*deep(1.2));
  // animal legs keep the same hip and knee joints, so every pose still works
  const animalLeg=(x,z,s,kind)=>{const hip=grp(model,x,hipY,z),bird=kind==='talons',paw=kind==='paws',fur=kind==='goat'||kind==='centaur'||kind==='front'?hc:bird?'#d9a03a':sk,ld=dw*S.thick*(B?B.leg:1),t=bird?.72:1;
   const bend=kind==='front'?0:1;
@@ -205,16 +337,16 @@ export function buildHero(hero){
   else if(S.boots==='leather'&&plain)boot(grp(ank)),ank.scale.set(wl,1,wl);
   else T(ank,[[-.35,.28*wl,.24,0,-.2],[.25,.32*wl,.27,0,-.24],[1.0,.3*wl,.18,0,-.33],[1.4,.2*wl,.11,0,-.38]],{n:6,axis:'z',metal:lm,cols:[plain?bootC:legC]});
   return{hip,knee,s}});
- if(!horse&&(st==='cloth'||leathery||bare||hide||chain||st==='scale')){const L=bare?-1.1:st==='cloth'?-1.9:hide?-1.6:chain?-1.5:-1.0;T(model,shaped([[1.4,1.28*w,.82*dw],[.4,1.5*w,.95*dw],[L,1.66*w,1.04*dw]]),{n:7,dbl:1,cols:[bare?'#8a6a4a':hide?FUR:chain?shade(METAL,-.28):top],cap0:false,cap1:false},0,hipY,0)}
+ if(!horse&&(st==='cloth'||leathery||bare||hide||chain||st==='scale')){const L=bare?-1.1:st==='cloth'?-1.9:hide?-1.6:chain?-1.5:-1.0;T(model,shaped([[1.4,1.28*w,.82*dw],[.4,1.5*w,.95*dw],[L,1.66*w,1.04*dw]]),{n:7,dbl:1,cols:[bare?'#8a6a4a':hide?FUR:chain?shade(METAL,-.28):top],cap0:false,cap1:false},0,hipY,0);const up=.28/(.4-L);ring([[L+.28,(1.66-.16*up)*w*1.015,(1.04-.09*up)*dw*1.015],[L-.03,1.69*w,1.06*dw]],bare?'#6b4a2e':hide?shade(FUR,-.25):chain?shade(METAL,-.4):trim)}
  if(st==='coat'&&!horse){T(model,shaped([[4.7,1.84*w,.98*dw],[3.8,1.8*w,1.04*dw,0,.1],[1.4,1.36*w,.88*dw],[0,1.6*w,1.0*dw],[-thighL+.3,1.95*w,1.18*dw]]),{n:9,dbl:1,cols:[top],cap0:false,cap1:false},0,hipY,0);
-  [-1,1].forEach(s=>{box(model,.34,3.6,.16,trim,s*.5,hipY+3.1,1.12*dw*deep(3.1)).rotation.z=-s*.2;for(let k=0;k<3;k++)sph(model,.15,MM(GOLD),s*.28,hipY+1.9+k*.55,1.07*dw*deep(1.9+k*.55))})}
+  [-1,1].forEach(s=>{box(model,.34,3.6,.16,trim,s*.5,hipY+3.1,1.12*dw*deep(3.1)).rotation.z=-s*.2;for(let k=0;k<3;k++)sph(model,.15,MM(GOLD),s*.28,hipY+1.9+k*.55,1.07*dw*deep(1.9+k*.55))});ring([[-thighL+.68,1.9*w,1.15*dw],[-thighL+.27,1.98*w,1.21*dw]],trim)}
  if(st==='studded')for(let row=0;row<4;row++)for(let k=-2;k<=2;k++)sph(model,.14,MM(METAL),k*.52*w+(row%2)*.2,hipY+1.9+row*.65,(1.07-Math.abs(k)*.11)*dw*deep(1.9+row*.65));
  if(st==='scale')for(let row=0;row<5;row++)for(let k=-2;k<=2;k++){const sf=cone(model,.36*w,.75,MM(row%2?trim:shade(trim,-.25)),(k+(row%2?.25:-.25))*.55*w,hipY+1.7+row*.6,(1.05-Math.abs(k)*.12)*dw*deep(1.7+row*.6),4);sf.rotation.x=Math.PI;sf.scale.z=.3}
  if(chain){for(let k=0;k<9;k++){const y=1.6+k*.38,r=y<2.6?1.36:y<3.8?1.64:1.8;T(model,shaped([[y,r*w*1.03,.96*dw,0,.07],[y+.13,r*w*1.03,.96*dw,0,.07]]),{n:7,metal:1,cols:[METAL],cap0:false,cap1:false},0,hipY,0)}box(model,1.9*w,.5,.14,top,0,hipY+1.3,1.02*dw*deep(1.3))}
  if(hide&&!horse)for(let k=0;k<14;k++){const a=k/14*Math.PI*2;cone(model,.34,1,k%2?FUR:shade(FUR,-.2),Math.sin(a)*1.55*w,hipY-1.5,Math.cos(a)*1.0*dw*deep(-1.5),3).rotation.x=Math.PI}
  if(st==='robe'&&!horse)T(model,(B?shaped:r=>r)([[1.4,1.28*w,.82*dw],[0,1.55*w,.98*dw],[-hipY*.5,1.7*w,1.08*dw],[-hipY+.9,1.95*w,1.22*dw],[-hipY+.35,2.0*w,1.26*dw]]),{n:8,dbl:1,cols:[top,top,top,trim],cap0:false,cap1:false},0,hipY,0);
- if(metal){T(model,shaped([[1.25,1.32*w,.84*dw],[2.6,1.5*w,.96*dw,0,.08],[3.8,1.78*w,1.05*dw,0,.12],[4.6,1.86*w,.96*dw,0,.04],[5.2,.66,.56]]),{n:7,metal:1,cols:[METAL]},0,hipY,0);
-  if(!horse){box(model,1.36*w,3.2,.1,top,0,hipY-.3,.95*dw*deep(-.3));box(model,.3,3.2,.12,gold,0,hipY-.3,.96*dw*deep(-.3))}}
+ if(metal){ring([[1.2,1.36*w,.87*dw],[1.55,1.38*w,.89*dw,0,.02]],gold,{metal:1});ring([[4.85,1.6*w,.86*dw,0,.04],[5.22,.7,.6]],gold,{metal:1});T(model,shaped([[1.25,1.32*w,.84*dw],[2.6,1.5*w,.96*dw,0,.08],[3.8,1.78*w,1.05*dw,0,.12],[4.6,1.86*w,.96*dw,0,.04],[5.2,.66,.56]]),{n:7,metal:1,cols:[METAL]},0,hipY,0);
+  if(!horse){box(model,1.36*w,3.2,.1,top,0,hipY-.3,.95*dw*deep(-.3));box(model,.3,3.2,.12,gold,0,hipY-.3,.96*dw*deep(-.3));box(model,1.42*w,.24,.14,gold,0,hipY-1.85,.96*dw*deep(-.3))}}
  if(leathery||bare){const sp=box(model,.32,4.9,.1,bare?top:trim,0,hipY+3.0,1.1*dw*deep(3));sp.rotation.z=.66}
  if(st==='cloth'||leathery)box(model,.55,.65,.35,LEATHER,.95*w,hipY+1.0,.72*dw*deep(1)).rotation.y=-.4;
  // bone and metal arms replace sleeves, armour and hands; bare skin shows on muscular and clawed arms
@@ -231,9 +363,10 @@ export function buildHero(hero){
   else T(palm,[[.03,.2,.13],[-.35,.26*hw,.14],[-.8,.23*hw,.12],[-1.15,.12,.08]],{n:6,metal:armour||am?1:0,cols:[handC]});
   if(S.arms==='claws')[-.22,0,.22].forEach(x=>cone(palm,.09,.8,'#f1e8d4',x,-1.4,.08,3).rotation.x=Math.PI);
   const sw=Math.max(wa,.85);
-  if(['plate','pauldrons','spikes'].includes(shoulders)){sph(sh,.62*sw,MM(METAL),s*.1,.18,0,1.15,.8,1.1);sph(sh,.48*sw,MM(shade(METAL,.1)),s*.18,.5,0,1.1,.7,1.05);cyl(sh,.7*sw,.73*sw,.16,MM(gold),s*.1,-.1,0,7);
-   if(shoulders==='spikes')[[.1,1.4,0],[.65,1.05,.35],[.65,1.05,-.35]].forEach(([x,y,z])=>cone(sh,.2,.9,MM(METAL),s*x,y,z,4).rotation.z=-s*x*.8)}
-  else if(shoulders==='pad')sph(sh,.55*sw,trim,s*.1,.14,0,1.1,.6,1.05);
+  if(['plate','pauldrons','spikes'].includes(shoulders)){const plate=(y,x,r,h)=>T(sh,[[y,r*sw,r*.95*sw],[y+.14,r*1.02*sw,r*.97*sw],[y+h*.7,r*.78*sw,r*.76*sw],[y+h,r*.28*sw,r*.3*sw]],{n:8,metal:1,cols:[gold,METAL,shade(METAL,.12)]},s*x,0,0);
+   plate(-.42,.14,.68,.62);plate(-.12,.08,.73,.82);sph(sh,.13*sw,MM(gold),s*.1,.3,.7*sw);
+   if(shoulders==='spikes')[[.1,1.35,0],[.62,1.0,.35],[.62,1.0,-.35]].forEach(([x,y,z])=>{const g=grp(sh,s*x,y-.45,z);g.rotation.z=-s*x*.8;T(g,[[0,.22,.22],[.12,.22,.22]],{n:6,metal:1,cols:[gold]});cone(g,.17,.85,MM(METAL),0,.52,0,5)})}
+  else if(shoulders==='pad')T(sh,[[-.12,.6*sw,.58*sw],[.02,.61*sw,.59*sw],[.3,.45*sw,.44*sw],[.44,.16*sw,.16*sw]],{n:8,cols:[shade(trim,-.3),trim,shade(trim,.1)]},s*.1,0,0);
   else if(shoulders==='fur'){sph(sh,.75*sw,FUR,s*.05,.2,0,1.25,.8,1.3);for(let k=0;k<5;k++)sph(sh,.34*sw,shade(FUR,k%2?.2:-.15),s*(.2+Math.cos(k*1.3)*.5),.45+Math.sin(k*2)*.15,Math.sin(k*1.3)*.7)}
   else if(shoulders==='tuft'&&s<0)sph(sh,.65*sw,'#e2d7c6',s*.06,.18,0,1.2,.8,1.2);
   if(big){const BARK='#9a6b3a',DARK='#5c3b1e',LEAF='#7cc043'; // a game effect, not a creator choice: one arm swells into bark
@@ -263,7 +396,7 @@ export function buildHero(hero){
  const disc=(p,r,c,x,y,z,sx,sy,seg=8,th=Math.PI*2,ts=0)=>{const d=add(p,new THREE.CylinderGeometry(r,r,.012,seg,1,false,ts,th),c,x,y,z);d.rotation.x=Math.PI/2;d.scale.set(sx,1,sy);return d};
  const bearded=S.beard==='short'||S.beard==='long';
  // heroic heads are sculpted, so the same face sits wherever that head's surface is
- const F=heroic&&RACE_FACE[S.race+(fem?'.f':'')],eyeY=F?1.1:1.0,dragon=heroic&&['Dragonborn','Werewolf','Lizardfolk','Minotaur','Aarakocra'].includes(S.race); // muzzles and beaks have their own mouth
+ const F=heroic&&RACE_FACE[S.race+(fem?'.f':'')],eyeY=F?1.1:1.0,dragon=heroic&&['Dragonborn','Werewolf','Lizardfolk','Minotaur','Aarakocra','Kobold'].includes(S.race); // muzzles and beaks have their own mouth
  refs.eyes=[-1,1].map(s=>{const g=grp(head,s*.38,eyeY,F?F[0]+.035:.915);g.rotation.y=s*(F?.3:.42);
   if(fem&&heroic)box(g,.13,.032,.02,'#140d10',s*.15,.15,.03).rotation.z=s*.6; // lashes
   if(shape==='skull')disc(g,.27,'#140d10',0,0,.004,1,1);
@@ -286,7 +419,7 @@ export function buildHero(hero){
  else if(R.cat)cone(head,.12,.2,'#d98a9a',0,.92,1.08,3).rotation.x=Math.PI/2;
  else cone(head,R.nose?.3:.17,R.nose?.62:.42,R.nose?shade(sk,.04):sk,0,.95,R.nose?1.25:1.12,3).rotation.x=Math.PI/2;
  if(heroic){ // modelled ears, horns and tusks; the Ears and Horns choices still apply
-  const own={Human:['round'],Elf:['long'],Dwarf:['round'],Halfling:['small'],Gnome:['small'],'Half-Orc':['long',.62],Tiefling:['long',.55],Tabaxi:['cat'],Goliath:['round'],Aasimar:['round'],Goblin:['goblin'],Fairy:['long',.75],Dhampir:['long',.5],Werewolf:['cat',1.05],Centaur:['long',.45],Satyr:['goblin',.55],Minotaur:['goblin',.6],Firbolg:['goblin',.7]}[S.race];
+  const own={Human:['round'],Elf:['long'],Dwarf:['round'],Halfling:['small'],Gnome:['small'],'Half-Orc':['long',.62],Tiefling:['long',.55],Tabaxi:['cat'],Goliath:['round'],Aasimar:['round'],Goblin:['goblin'],Fairy:['long',.75],Dhampir:['long',.5],Werewolf:['cat',1.05],Centaur:['long',.45],Satyr:['goblin',.55],Minotaur:['goblin',.6],Firbolg:['goblin',.7],'Half-Elf':['long',.62],Dryad:['long',.75],Mermaid:['long',.75],Zombie:['round'],Demon:['goblin',.8]}[S.race];
   const [ear,size=1]=S.ears==='race'?own||[]:[{elf:'long'}[S.ears]||S.ears];
   if(ear&&ear!=='none'&&ear!=='rabbit'&&!(ear==='cat'&&covered))racePart(head,'ear.'+ear,heroC,v=>v.map((c,i)=>[.95,1.18,-.08][i]+(c-[.95,1.18,-.08][i])*size));
   if(horns==='tief'||horns==='drag')racePart(head,'horn.'+horns,{...heroC,horn:horns==='tief'?'#4a3238':heroC.horn});
@@ -329,11 +462,11 @@ export function buildHero(hero){
    r.forEach(q=>q[4]+=Math.max(0,front-.96))}
   [-1,1].forEach(s=>{T(head,[[1.15,.05,.1,s*.94,.12],[.75,.08,.2,s*.88,.26],[.36,.1,.28,s*.74,.4]],{n:5,cols:[hc]});T(head,[[.7,.1,.07,s*.1,front],[.58,.17,.09,s*.34,front-.01],[.4,.1,.07,s*.6,front-.08],[.22,.03,.03,s*.68,front-.14]],{n:6,cols:[shade(hc,.12)]})});
   T(head,r,{n:8,cols:[hc]})}
- if(S.face==='glasses'){[-1,1].forEach(s=>{const g=grp(head,s*.42,eyeY,1.07);g.rotation.y=s*.4;add(g,new THREE.TorusGeometry(.27,.045,4,10),MM(GOLD))});box(head,.3,.06,.05,MM(GOLD),0,eyeY+.06,1.17)}
+ if(S.face==='glasses'){[-1,1].forEach(s=>{const g=grp(head,s*.42,eyeY,1.07);g.rotation.y=s*.4;add(g,new THREE.TorusGeometry(.27,.045,4,10),MM(GOLD))});box(head,.3,.06,.05,MM(GOLD),0,eyeY+.06,1.17);[-1,1].forEach(s=>{box(head,.06,.07,1.05,MM(GOLD),s*.97,eyeY+.08,.55).rotation.y=s*.12;box(head,.12,.12,.08,MM(shade(GOLD,-.25)),s*.72,eyeY+.08,1.04)})}
  if(S.face==='monocle'){const g=grp(head,.4,eyeY,F?F[0]+.12:1.05);g.rotation.y=.42;add(g,new THREE.TorusGeometry(.29,.055,4,12),MM(GOLD));
   for(let k=1;k<=7;k++)sph(g,.045,MM(GOLD),.27+Math.sin(k/7*Math.PI)*.2,-k*.17,-k*.025)} // and its chain
- if(S.face==='eyepatch'){const g=grp(head,.4,eyeY,1.0);g.rotation.y=.42;disc(g,.28,'#17110f',0,0,.05,1,1);box(head,2.0,.1,.06,'#17110f',0,eyeY+.32,heroic?1.08:1.02).rotation.z=-.28}
- if(S.face==='mask')T(head,[[.05,.55,.55,0,.44],[.4,.86,.88,0,.24],[.82,1.0,1.09,0,.1]],{n:8,dbl:1,cols:[shade(top,-.35)],cap0:false,cap1:false});
+ if(S.face==='eyepatch'){const g=grp(head,.4,eyeY,1.0);g.rotation.y=.42;disc(g,.33,LEATHER,0,0,.045,1,1,6);disc(g,.26,'#17110f',0,0,.06,1,1,6);sph(g,.05,MM(GOLD),0,.3,.07);box(head,2.0,.1,.06,'#17110f',0,eyeY+.32,heroic?1.08:1.02).rotation.z=-.28}
+ if(S.face==='mask'){T(head,[[.05,.55,.55,0,.44],[.4,.86,.88,0,.24],[.82,1.0,1.09,0,.1]],{n:8,dbl:1,cols:[shade(top,-.35),shade(top,-.5)],cap0:false,cap1:false});T(head,[[.82,1.02,1.11,0,.1],[.95,1.03,1.12,0,.09]],{n:8,dbl:1,cols:[trim],cap0:false,cap1:false})}
  if(S.mark&&S.mark!=='none'){ // a face mark: where on the face, then what
   const at={cheek:[.55,.72,F?F[1]+.04:.86],forehead:[.28,1.5,F?F[0]+.04:.98],eye:[.38,eyeY,F?F[0]+.06:.95],nose:[0,.98,F?F[0]+.12:1.06],mouth:[.22,.56,F?F[2]+.05:1.06],ear:[1,1.05,-.05]}[S.markAt]||[.55,.72,.86];
   const g=grp(head,...at);if(S.markAt==='ear')g.rotation.y=Math.PI/2;else if(S.markAt==='cheek')g.rotation.y=.55;
@@ -345,30 +478,62 @@ export function buildHero(hero){
   else if(m==='extra'){g.position.y+=S.markAt==='eye'?.32:0;disc(g,.17,shade(S.eye,-.78),0,0,.02,.82,1.08);disc(g,.05,glow('#ffffff'),.03,.07,.03,1,1,6)}
   else if(m==='missing'){disc(g,S.markAt==='eye'?.3:.2,'#2a0f10',0,0,.04,1,1,8);box(g,.06,.7,.05,'#8a3a3a',.12,0,.06).rotation.z=.4} // a dark hollow where it was
  }
- if(S.neck==='scarf'){add(model,new THREE.TorusGeometry(.62,.28,5,9),trim,0,hipY+5.2,.05).rotation.x=Math.PI/2;box(model,.5,2,.16,trim,.5,hipY+4.2,1.12*dw*deep(4.2)).rotation.z=.18}
- if(S.neck==='apron'){box(model,2.4*w,3.6,.12,'#e8e0d0',0,hipY+2.1,1.08*dw*deep(2.1));box(model,.3,1.4,.1,'#e8e0d0',0,hipY+4.3,1.1*dw*deep(4.3));box(model,2.6*w,.25,.14,trim,0,hipY+1.2,1.1*dw*deep(1.2))}
- if(S.neck==='amulet'){add(model,new THREE.TorusGeometry(.8,.06,4,12),MM(GOLD),0,hipY+4.75,.35*dw).rotation.x=Math.PI/2-.75;addGlow(add(model,new THREE.OctahedronGeometry(.3),glow(S.eye),0,hipY+3.9,1.18*dw*deep(3.9)),S.eye,1.6)}
+ if(S.neck==='scarf'){const d=shade(trim,-.22);T(model,[[4.9,1.0,.8],[5.15,1.12,.92],[5.4,.82,.72],[5.62,.55,.52]],{n:8,cols:[d,trim,d],cap0:false,cap1:false,dbl:1},0,hipY,0);
+  const g=grp(model,.55,hipY+5.05,1.0*dw*deep(4.6));g.rotation.z=.16;T(g,[[0,.3,.12],[-1.1,.34,.1,0,.08],[-2,.38,.07,0,.06]],{n:4,cols:[trim,d]});T(g,[[-2,.38,.07,0,.06],[-2.2,.4,.07,0,.06]],{n:4,cols:[gold]})}
+ if(S.neck==='apron'){const c='#e8e0d0',d=shade(c,-.16),z=y=>1.1*dw*deep(y);
+  box(model,2.4*w,3.6,.12,c,0,hipY+2.1,z(2.1));box(model,2.46*w,.24,.16,d,0,hipY+.4,z(2.1));box(model,2.6*w,.28,.16,trim,0,hipY+1.3,z(2.1)+.02);
+  box(model,1.1*w,.8,.1,d,0,hipY+.95,z(2.1)+.09);box(model,1.16*w,.12,.12,trim,0,hipY+1.36,z(2.1)+.1);
+  [-1,1].forEach(s=>{box(model,.22,1.5,.1,d,s*.7*w,hipY+4.55,z(4.5)).rotation.z=s*.12;sph(model,.11,MM(GOLD),s*.66*w,hipY+3.85,z(3.8)+.06)})}
+ if(S.neck==='amulet'){const y=hipY+3.9,z=1.18*dw*deep(3.9);add(model,new THREE.TorusGeometry(.8,.05,4,12),MM(GOLD),0,hipY+4.75,.35*dw).rotation.x=Math.PI/2-.75;
+  add(model,new THREE.TorusGeometry(.36,.09,4,8),MM(GOLD),0,y,z);sph(model,.12,MM(GOLD),0,y+.48,z-.03);addGlow(add(model,new THREE.OctahedronGeometry(.3),glow(S.eye),0,y,z+.04),S.eye,1.6)}
+ const dk=(c,a=-.3)=>shade(c,a),band=(y,r,h,c,o={})=>T(head,[[y,r,r],[y+h,r,r]],{n:8,cols:[c],...o});
+ const shell=(grow,tilt,c)=>{if(heroic)return skullCap(head,fem,c,grow,HELMLINE);const hg=grp(head,0,1.2,0);hg.rotation.x=tilt;return T(hg,[[-.3,1.08,1.14,0,-.04],[.4,1.1,1.16],[.9,.94,1.02,0,-.06],[1.28,.4,.48,0,-.08]],{n:8,metal:1,dbl:1,cols:[METAL],cap0:false})};
+ const steel=()=>{shell(1.12,-.55,{metal:METAL,dbl:1});
+  if(heroic){rim(head,fem,{metal:gold,dbl:1},1.15,HELMLINE,.17);skullCap(head,fem,{metal:gold,dbl:1},1.155,p=>Math.min(.09-Math.abs(p.x),HELMLINE(p)))} // brow band and ridge
+  else{const g=grp(head,0,1.2,0);g.rotation.x=-.55;T(g,[[-.3,1.11,1.17,0,-.04],[-.1,1.12,1.18,0,-.03]],{n:8,metal:1,cols:[gold],cap0:false,cap1:false})}};
  switch(S.hat){
-  case'horned':{if(heroic)skullCap(head,fem,{metal:METAL,dbl:1},1.12,HELMLINE);else{const hg=grp(head,0,1.2,0);hg.rotation.x=-.5;T(hg,[[-.1,1.1,1.16,0,-.04],[.5,1.12,1.18],[1.0,.94,1.02,0,-.06],[1.35,.4,.48,0,-.08]],{n:8,metal:1,dbl:1,cols:[METAL],cap0:false})}
-   [-1,1].forEach(s=>{const g=grp(head,s*1.0,1.85,-.1);g.rotation.z=-s*1.1;cone(g,.3,1.1,'#efe2c4',0,.5,0,5);const g2=grp(g,0,.95,0);g2.rotation.z=s*.9;cone(g2,.17,.8,'#e2d0aa',0,.35,0,5)});break}
-  case'circlet':{const band=add(head,new THREE.TorusGeometry(1.04,.08,4,14),MM(GOLD),0,1.75);band.rotation.x=Math.PI/2;if(heroic)band.scale.setScalar(1.1)}addGlow(sph(head,.15,glow(S.eye),0,1.75,1.1),S.eye,.7);break;
-  case'feather':{const k=sph(head,1.1,top,0,2.1,-.1,1.15,.38,1.15,8);k.rotation.z=-.18;const f=cone(head,.32,2.6,trim,-.95,2.9,-.4,4);f.rotation.set(-.6,0,.65);f.scale.z=.25;break}
-  case'tophat':cyl(head,1.5,1.5,.14,'#1d161c',0,2.15,0,8);cyl(head,.88,.82,1.7,'#241b22',0,3.0,0,8);cyl(head,.87,.86,.3,trim,0,2.4,0,8);break;
-  case'bandana':{if(heroic)skullCap(head,fem,top,1.09,BANDLINE).material=DBL;else{const hg=grp(head,0,1.25,0);hg.rotation.x=-.35;T(hg,[[.28,1.07,1.13,0,-.05],[.7,1.0,1.07,0,-.04],[1.2,.5,.6,0,-.1]],{n:8,dbl:1,cols:[top],cap0:false})}[-.25,.25].forEach(x=>cone(head,.18,.9,top,x,1.35,-1.35,3).rotation.set(-2.3,0,x));break}
-  case'hood':{if(heroic)skullCap(head,fem,top,1.14,HOODLINE).material=DBL;else{const hg=grp(head,0,1.2,0);hg.rotation.x=-.45;T(hg,[[0,1.12,1.18,0,-.1],[.5,1.14,1.2,0,-.03],[1.0,.95,1.05,0,-.1],[1.35,.3,.4,0,-.4]],{n:8,dbl:1,cols:[top],cap0:false})}
-   T(model,[[5.35,.6,.6],[4.85,1.85*w,1.06*dw],[4.1,1.98*w,1.1*dw]],{n:7,dbl:1,cols:[top],cap0:false,cap1:false},0,hipY,0);break}
-  case'mushroom':sph(head,1.5,'#c8503a',0,2.1,0,1.25,.55,1.25,8);[[.6,.9,.5],[-.7,.95,-.2],[.1,1.1,-.8],[-.2,1.05,.9]].forEach(([x,y,z])=>sph(head,.24,'#f4ecd8',x*1.1,1.9+y*.4,z*1.1,1,.5,1,5));break;
-  case'wizard':cyl(head,2.1,2.1,.12,top,0,2.2,0,8);cyl(head,.95,1.0,.3,trim,0,2.35,0,8);cone(head,1.0,3.2,top,0,3.9,-.25,6).rotation.x=-.25;break;
-  case'helm':{if(heroic)skullCap(head,fem,{metal:METAL,dbl:1},1.12,HELMLINE);else{const hg=grp(head,0,1.2,0);hg.rotation.x=-.55;T(hg,[[-.3,1.08,1.14,0,-.04],[.4,1.1,1.16],[.9,.94,1.02,0,-.06],[1.28,.4,.48,0,-.08]],{n:8,metal:1,dbl:1,cols:[METAL],cap0:false})}
-   box(head,.16,.75,.14,MM(METAL),0,heroic?1.34:1.15,heroic?F[0]+.16:1.16);for(let k=0;k<3;k++)cone(head,.2,.6,trim,0,2.5-k*.15,-.2-k*.4,3).rotation.x=-.6-k*.3;break}
-  case'crown':add(head,new THREE.CylinderGeometry(.82,.86,.38,7,1,true),{metal:GOLD,dbl:1},0,2.25,0);for(let i=0;i<5;i++){const a=i/5*Math.PI*2+Math.PI/2;cone(head,.12,.35,MM(GOLD),Math.cos(a)*.82,2.6,Math.sin(a)*.82,3)}addGlow(sph(head,.12,glow('#e5484d'),0,2.25,.88),'#e5484d',.8);break;
-  case'cap':{const k=sph(head,1.05,top,0,2.15,-.05,1.1,.42,1.1,8);k.rotation.z=.2;cone(head,.1,1.6,trim,.8,2.7,-.3,3).rotation.z=-.6;break}
+  case'horned':{steel();[-1,1].forEach(s=>{const g=grp(head,s*1.0,1.85,-.1);g.rotation.z=-s*1.1;T(g,[[-.05,.36,.36],[.18,.36,.36]],{n:8,metal:1,cols:[gold]});T(g,[[.15,.29,.29],[.65,.22,.22]],{n:6,cols:['#efe2c4']});
+    const g2=grp(g,0,.65,0);g2.rotation.z=s*.55;T(g2,[[0,.22,.22],[.5,.15,.15],[1.05,.02,.02]],{n:6,cols:['#e2d0aa','#c9ad82']})});break}
+  case'helm':{steel();const z=heroic?F[0]+.16:1.16,y=heroic?1.34:1.15;T(head,[[y-.42,.06,.06,0,z],[y-.25,.12,.08,0,z],[y+.4,.09,.08,0,z-.01]],{n:6,metal:1,cols:[METAL,METAL]});break}
+  case'circlet':{const k=heroic?1.1:1;[[1.71,gold],[1.79,dk(gold,-.2)]].forEach(([y,c])=>{const r=add(head,new THREE.TorusGeometry(1.04,.05,4,14),MM(c),0,y);r.rotation.x=Math.PI/2;r.scale.setScalar(k)});
+   T(head,[[1.57,.02,.02],[1.75,.2,.08],[1.95,.02,.02]],{n:4,metal:1,cols:[gold]},0,0,1.06*k);addGlow(sph(head,.11,glow(S.eye),0,1.75,1.14*k),S.eye,.7);break}
+  case'feather':case'cap':{const g=grp(head,0,1.95,-.08);g.rotation.z=S.hat==='cap'?.2:-.18;
+   T(g,[[0,1.06,1.1],[.14,1.08,1.12]],{n:8,cols:[trim]});T(g,[[.1,1.2,1.24],[.3,1.24,1.28],[.55,.9,.95],[.66,.3,.34]],{n:8,cols:[dk(top),top,dk(top,.1)]});
+   const q=grp(g,S.hat==='cap'?.95:-.95,.25,-.2);q.rotation.set(-.6,0,S.hat==='cap'?-.6:.65);sph(q,.14,MM(GOLD),0,0,0);
+   const L=S.hat==='cap'?.75:1.25;T(q,[[0,.04,.03],[.6*L,.24,.04],[1.5*L,.19,.035],[2.1*L,.02,.02]],{n:4,cols:[trim,dk(trim,.25),trim]});T(q,[[0,.04,.05],[1.9*L,.015,.05]],{n:4,cols:[dk(trim,-.4)]});break}
+  case'tophat':{T(head,[[2.06,1.45,1.45],[2.14,1.55,1.55],[2.22,1.45,1.45]],{n:10,cols:['#1d161c','#2e2430']});
+   T(head,[[2.2,.88,.88],[2.9,.82,.82],[3.7,.93,.93],[3.82,.8,.8]],{n:10,cols:['#241b22','#2e2430','#1d161c']});
+   T(head,[[2.22,.91,.91],[2.55,.89,.89]],{n:10,cols:[trim],cap0:false,cap1:false});box(head,.34,.3,.08,MM(GOLD),0,2.38,.89);box(head,.16,.13,.05,trim,0,2.38,.93);break}
+  case'bandana':{if(heroic){skullCap(head,fem,top,1.09,BANDLINE).material=DBL;rim(head,fem,dk(top),1.11,BANDLINE,.2).material=DBL}else{const hg=grp(head,0,1.25,0);hg.rotation.x=-.35;T(hg,[[.28,1.07,1.13,0,-.05],[.7,1.0,1.07,0,-.04],[1.2,.5,.6,0,-.1]],{n:8,dbl:1,cols:[top],cap0:false});T(hg,[[.28,1.1,1.16,0,-.05],[.45,1.08,1.14,0,-.05]],{n:8,dbl:1,cols:[dk(top)],cap0:false,cap1:false})}
+   sph(head,.2,dk(top),0,1.35,-1.3);[-1,1].forEach(s=>{const g=grp(head,s*.12,1.3,-1.35);g.rotation.set(-2.5,0,s*.35);T(g,[[0,.08,.05],[.55,.2,.05],[1.0,.02,.02]],{n:4,cols:[top,dk(top)]})});break}
+  case'hood':{if(heroic){skullCap(head,fem,top,1.14,HOODLINE).material=DBL;skullCap(head,fem,trim,1.165,p=>Math.min(HOODLINE(p),.13-HOODLINE(p))).material=DBL}else{const hg=grp(head,0,1.2,0);hg.rotation.x=-.45;T(hg,[[0,1.12,1.18,0,-.1],[.5,1.14,1.2,0,-.03],[1.0,.95,1.05,0,-.1],[1.35,.3,.4,0,-.4]],{n:8,dbl:1,cols:[top],cap0:false});T(hg,[[0,1.15,1.21,0,-.1],[.14,1.16,1.22,0,-.09]],{n:8,dbl:1,cols:[trim],cap0:false,cap1:false})}
+   T(model,[[5.35,.6,.6],[4.85,1.85*w,1.06*dw],[4.1,1.98*w,1.1*dw]],{n:7,dbl:1,cols:[top,dk(top,-.18)],cap0:false,cap1:false},0,hipY,0);
+   T(model,[[4.22,1.97*w,1.11*dw],[4.02,2.01*w,1.13*dw]],{n:7,dbl:1,cols:[trim],cap0:false,cap1:false},0,hipY,0);sph(model,.2,MM(GOLD),0,hipY+4.55,1.12*dw*deep(4.5));break}
+  case'mushroom':{T(head,[[1.86,.75,.75],[1.98,1.86,1.86],[2.14,1.92,1.92],[2.55,1.5,1.5],[2.92,.75,.75],[3.02,.2,.2]],{n:10,cols:['#efe2c4','#9a3426','#c8503a','#c8503a','#d8664a']});[[.6,.9,.5],[-.7,.95,-.2],[.1,1.1,-.8],[-.2,1.05,.9]].forEach(([x,y,z])=>sph(head,.24,'#f4ecd8',x*1.1,1.9+y*.85,z*1.15,1,.5,1,5));break}
+  case'wizard':{T(head,[[2.12,2.0,2.0],[2.2,2.15,2.15],[2.3,1.95,1.95]],{n:10,cols:[dk(top),top]});band(2.26,1.02,.32,trim);
+   T(head,[[2.55,1.0,1.0],[3.5,.66,.66,0,-.08],[4.5,.36,.36,0,-.28],[5.2,.2,.2,.1,-.6],[5.45,.02,.02,.3,-1.0]],{n:8,cols:[top,dk(top,-.1),top,dk(top,-.15)]});
+   box(head,.34,.3,.1,MM(GOLD),0,2.42,1.0);box(head,.14,.12,.05,glow(S.eye),0,2.42,1.06);break}
+  case'crown':{add(head,new THREE.CylinderGeometry(.82,.86,.38,10,1,true),{metal:GOLD,dbl:1},0,2.25,0);
+   [2.06,2.44].forEach(y=>{add(head,new THREE.TorusGeometry(y<2.2?.87:.83,.055,4,10),MM(shade(GOLD,-.25)),0,y,0).rotation.x=Math.PI/2});
+   for(let i=0;i<5;i++){const a=i/5*Math.PI*2+Math.PI/2,x=Math.cos(a)*.82,z=Math.sin(a)*.82;T(head,[[2.42,.17,.09],[2.62,.09,.07],[2.86,.01,.01]],{n:4,metal:1,cols:[gold]},x,0,z);sph(head,.075,MM('#f4ecd8'),x,2.88,z)}
+   addGlow(sph(head,.12,glow('#e5484d'),0,2.25,.88),'#e5484d',.8);break}
  }
  const back=-1.04*dw*(B?B.z(3.8):S.torso==='broad'?1.08:1);
  if(S.cape==='cape'||S.cape==='long'){const cc=metal?top:shade(top,-.18),long=S.cape==='long',len=long?hipY+4:tail?4:hipY+2.4,n=2,sh=len/n,cw=(long?4.2:3.5)*w;let p=refs.cape=grp(model,0,shY+.2,back);
-  for(let i=0;i<n;i++){box(p,cw,sh,.1,cc,0,-sh/2);p=grp(p,0,-sh,0);refs.capeSegs.push(p)}box(refs.cape,cw+.05,.22,.12,trim,0,.11)}
- if(S.cape==='quiver'){const q=grp(model,.5*w,hipY+3,back-.55);q.rotation.z=-.5;cyl(q,.7,.55,4,LEATHER,0,0,0,7);cyl(q,.75,.75,.35,trim,0,1.9,0,7);[[-.3,0],[.25,.2],[0,-.3],[.35,-.2]].forEach(([x,z])=>{cyl(q,.08,.08,1.6,WOOD,x,2.6,z,4);cone(q,.24,.7,trim,x,3.5,z,3)})}
- if(S.cape==='backpack'){box(model,2.5*w,3,1.5,LEATHER,0,hipY+2.7,back-.65);box(model,2.6*w,.9,1.6,shade(LEATHER,-.2),0,hipY+4,back-.65);cyl(model,.65,.65,3*w,trim,0,hipY+4.9,back-.6,8).rotation.z=Math.PI/2;box(model,.5,.6,.2,MM(GOLD),0,hipY+3.4,back-1.45)}
+  const half=k=>cw/2*(.88+.14*k);
+  for(let i=0;i<n;i++){const a=half(i),b=half(i+1);T(p,[[0,a,.09],[-sh,b,.14]],{n:4,cols:[cc]});
+   [-.5,.5].forEach(f=>T(p,[[0,.03,.13,a*f],[-sh,.2,.17,b*f]],{n:4,cols:[shade(cc,-.18)]}));
+   if(i===n-1)T(p,[[-sh+.3,b*.98,.17],[-sh-.02,b*1.01,.17]],{n:4,cols:[trim]});p=grp(p,0,-sh,0);refs.capeSegs.push(p)}
+  T(refs.cape,[[-.02,cw/2*.92,.17],[.24,cw/2*.8,.14]],{n:4,cols:[trim]});[-1,1].forEach(s=>sph(refs.cape,.2,MM(GOLD),s*cw*.34,.1,.14))}
+ if(S.cape==='quiver'){const q=grp(model,.5*w,hipY+3,back-.55),dark=shade(LEATHER,-.35);q.rotation.z=-.5;
+  T(q,[[-2,.42,.42],[-1.75,.56,.56],[1.6,.72,.72]],{n:8,cols:[dark,LEATHER]});[[-1.75,.6],[1.55,.79]].forEach(([y,r])=>T(q,[[y,r,r],[y+.32,r+.02,r+.02]],{n:8,cols:[trim],cap0:false,cap1:false}));T(q,[[-.15,.68,.68],[.1,.69,.69]],{n:8,cols:[dark],cap0:false,cap1:false});
+  [[-.3,0],[.25,.2],[0,-.3],[.35,-.2]].forEach(([x,z])=>{cyl(q,.07,.07,1.6,WOOD,x,2.5,z,4);[0,Math.PI/2].forEach(a=>{const f=grp(q,x,3.0,z);f.rotation.y=a;T(f,[[0,.05,.02],[.25,.22,.02],[.8,.16,.02],[.95,.02,.02]],{n:4,cols:[trim,shade(trim,.25),trim]})})})}
+ if(S.cape==='backpack'){const dark=shade(LEATHER,-.3),z=back-.7;
+  T(model,[[1.15,1.05*w,.6],[1.45,1.3*w,.82],[3.6,1.28*w,.8],[4.15,1.05*w,.62]],{n:8,cols:[dark,LEATHER,shade(LEATHER,-.12)]},0,hipY,z);
+  T(model,[[3.15,1.34*w,.87],[3.4,1.36*w,.89],[4.2,1.1*w,.67]],{n:8,cols:[trim,dark]},0,hipY,z);
+  [-1,1].forEach(s=>{box(model,.24,2.3,.08,dark,s*.62*w,hipY+2.5,z-.84);box(model,.36,.3,.08,MM(GOLD),s*.62*w,hipY+2.9,z-.9)});
+  const roll=grp(model,0,hipY+4.7,z+.1);roll.rotation.z=Math.PI/2;T(roll,[[-1.6*w,.45,.45],[-1.5*w,.6,.6],[1.5*w,.6,.6],[1.6*w,.45,.45]],{n:8,cols:[shade(trim,-.3),trim,shade(trim,-.3)]});
+  [-.8,.8].forEach(x=>T(roll,[[x*w-.13,.64,.64],[x*w+.13,.64,.64]],{n:8,cols:[dark],cap0:false,cap1:false}))}
  if(S.cape==='fairywings')[-1,1].forEach(s=>{const wing=grp(model,s*.5*w,hipY+3.8,back-.25);wing.rotation.y=s*.4;
   [[.75,7,2.1,'#bfeaff'],[2.15,4.8,1.5,'#e8c8ff']].forEach(([a,len,wide,c])=>{const f=add(wing,new THREE.OctahedronGeometry(1),glow(c),s*Math.sin(a)*len/2,Math.cos(a)*len/2,0);f.scale.set(wide/2,len/2,.07);f.rotation.z=-s*a})});
  if(S.cape==='featherwings'||S.cape==='batwings')[-1,1].forEach(s=>{const wing=grp(model,s*.7*w,hipY+3.8,back-.2);wing.rotation.y=s*.45;

@@ -2,6 +2,9 @@
 
 ## 2026-12-17
 
+- All 30 races start with a sculpted head; eight borrow the closest one (Elf, Human, Tiefling, Dragonborn) for head and heroic torso, which also stops the heroic torso crashing for them.
+- Held items, hats, shoulder pieces, capes, packs, face and neck wear and outfits redone to match the faceted gloves and boots. Wings unchanged.
+- Not checked on screen here (syntax check only).
 - Blockfolk synced from GeezWorldsmith: hands 1.4x bigger, faceted gloves and boots (`gloves: leather`, `boots: leather`). Not checked on screen here.
 
 ## 2026-12-11
