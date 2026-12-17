@@ -1,6 +1,6 @@
 // Blockcreature monsters (blockcreature.html): the choices, presets, and the check every saved or pasted code goes through.
 export const MONSTER_PARTS = { // the first choice is the default
-  body: ["blob", "orb", "squid", "beast", "brute", "serpent", "bug", "lion"],
+  body: ["blob", "orb", "squid", "beast", "brute", "serpent", "bug", "lion", "ooze"],
   head: ["auto", "beast", "dragon", "skull", "bird", "pharaoh"],
   mouth: ["none", "smile", "fangs", "beak", "maw", "tentacles"],
   limbs: ["none", "legs", "spider", "tentacles", "paws"],
@@ -21,7 +21,7 @@ export const MONSTER_COLORS = { skin: "#5a8a4a", accent: "#c9b46a", glow: "#ffd2
 
 export const PRESETS = {
   Squishy: { body: "squid", mouth: "beak", limbs: "tentacles", count: 8, eyes: 6, back: "fins", markings: "runes", float: "yes", aura: "yes", skin: "#6a35b0", accent: "#9a6ad0", glow: "#9dff4a" },
-  Slime: { body: "blob", mouth: "smile", markings: "spots", aura: "yes", eyeSize: 1.2, skin: "#4ac98a", accent: "#a8f0c8", glow: "#e8fff0" },
+  Slime: { body: "ooze", mouth: "none", arms: "claws", headSize: 0.75, eyeSize: 1.2, aura: "yes", size: 1.2, skin: "#22a05c", accent: "#7ae8b0", glow: "#d8ff8a" },
   "Floating eye": { body: "orb", mouth: "maw", arms: "none", limbs: "tentacles", count: 6, limbLen: 0.7, eyes: 1, eyeSize: 1.4, horns: "spikes", float: "yes", skin: "#8a3a4a", accent: "#c97a6a", glow: "#ffe14a" },
   "Dire wolf": { body: "beast", head: "beast", mouth: "fangs", limbs: "legs", count: 4, back: "spines", tail: "tail", skin: "#4a4650", accent: "#8a8490", glow: "#ff5a3a" },
   "Giant spider": { body: "bug", mouth: "fangs", limbs: "spider", count: 8, eyes: 8, markings: "stripes", skin: "#2a2430", accent: "#b8343a", glow: "#ff3a3a" },
