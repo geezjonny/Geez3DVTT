@@ -1,0 +1,233 @@
+<!doctype html>
+<meta charset="utf-8"><title>Blockitem</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1a1f;color:#ddd;font:12px system-ui;user-select:none}
+canvas{display:block}
+#bar{position:fixed;inset:0 0 auto 0;display:flex;background:#26242c;border-bottom:1px solid #3a3742;z-index:3}
+.menu{position:relative}
+.menu>button{border:0;background:none;color:inherit;font:inherit;padding:4px 9px;cursor:pointer}
+.menu.open>button,.menu>button:hover{background:#3a3742}
+.drop{display:none;position:absolute;top:100%;left:0;min-width:170px;max-height:80vh;overflow:auto;background:#26242c;border:1px solid #3a3742;padding:2px 0}
+.menu.open .drop{display:block}
+.drop button{display:flex;justify-content:space-between;gap:16px;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:3px 10px 3px 20px;cursor:pointer;white-space:nowrap;position:relative}
+.drop button:hover{background:#e0a84e;color:#1b1a1f}
+.drop button.on::before{content:"✓";position:absolute;left:6px}
+.drop button:disabled{opacity:.4;pointer-events:none}
+.drop hr{border:0;border-top:1px solid #3a3742;margin:2px 0}
+.win{position:fixed;background:#26242c;border:1px solid #3a3742;z-index:2}
+.win[hidden]{display:none}
+.win header{display:flex;justify-content:space-between;padding:2px 8px;cursor:move;background:#3a3742;touch-action:none}
+.win header button{border:0;background:none;color:inherit;cursor:pointer;padding:0}
+#shapeWin{left:10px;top:34px}
+#shape{display:block;width:260px;height:400px;resize:both;touch-action:none}
+#shape polygon{fill:#e0a84e33;stroke:#e0a84e;stroke-width:.12}
+#shape circle{fill:#e0a84e;cursor:grab}
+#shape line{stroke:#555;stroke-width:.06}
+#lookWin{right:10px;top:34px;width:190px}
+#lookWin label{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 8px}
+#lookWin input[type=range]{width:110px;accent-color:#e0a84e}
+#card{position:fixed;right:10px;bottom:10px;max-width:280px;background:#e8d5a4;color:#120a04;border:2px solid #6b4f2a;border-radius:6px;padding:8px 10px;font:12px Georgia,serif}
+#card b{font-size:15px}
+#card[hidden]{display:none}
+#card p{margin:4px 0 0}
+#says{position:fixed;left:10px;bottom:10px;background:#000c;padding:5px 10px;opacity:0;transition:opacity .4s;pointer-events:none}
+dialog{background:#26242c;color:inherit;border:1px solid #3a3742}
+dialog input{background:#1b1a1f;color:inherit;border:1px solid #3a3742;padding:3px 6px;width:260px;user-select:text}
+</style>
+<div id="bar"></div>
+<div class="win" id="shapeWin"><header>Shape<button aria-label="Close">×</button></header>
+  <svg id="shape" viewBox="-11 -23 22 28" aria-label="Head outline: drag a point, click a line to add one, double-click a point to remove it">
+    <title>Drag a point · click a line to add one · double-click a point to remove it</title></svg></div>
+<div class="win" id="lookWin"><header>Colours and size<button aria-label="Close">×</button></header></div>
+<div id="card" hidden></div>
+<div id="says" role="status"></div>
+<dialog id="props"><form method="dialog"><label>Name <input id="name" maxlength="60"></label> <button>OK</button></form></dialog>
+<input type="file" id="file" accept=".json" hidden>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { FORMS, GUARDS, POMMELS, MATERIALS, SLIDERS, COLORS, PRESETS, MAX_POINTS, cleanItem, fromPreset, rollItem, cardOf, empower, reshape } from "./js/vtt/blockitem-data.js";
+import { buildItem, freeItem } from "./js/vtt/blockitem.js";
+import { CARDS } from "./js/vtt/cards.js";
+
+const $ = s => document.querySelector(s), cap = s => s[0].toUpperCase() + s.slice(1);
+let sayTimer;
+const say = text => { $("#says").textContent = text; $("#says").style.opacity = 1; clearTimeout(sayTimer); sayTimer = setTimeout(() => $("#says").style.opacity = 0, 4000); };
+const stored = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { say("Could not save in this browser. Use File > Export."); return false; } };
+const mine = () => { const list = stored("blockitem-saved"); return Array.isArray(list) ? list : []; };
+
+let S; try { S = cleanItem(stored("blockitem-draft")); } catch { S = fromPreset("Sword"); }
+let last = JSON.stringify(S), past = [], future = [];
+
+// ---- 3D ----
+const renderer = new THREE.WebGLRenderer({antialias:true}); document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .1, 1000);
+scene.background = new THREE.Color("#1b1a1f");
+scene.add(new THREE.HemisphereLight(0xfff4e0, 0x403848, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 3, 4); scene.add(sun);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.mouseButtons = {LEFT:null, MIDDLE:THREE.MOUSE.PAN, RIGHT:THREE.MOUSE.ROTATE};
+let model;
+function frame(){
+  const box = new THREE.Box3().setFromObject(model.group.children[0]);
+  const top = box.max.y, low = Math.min(box.min.y, -S.grip - 2), h = Math.max(top - low, (box.max.x - box.min.x) * 1.3, 8);
+  orbit.target.set(0, (top + low) / 2, 0); camera.position.set(0, (top + low) / 2, h * 2.4); orbit.update();
+}
+function build(){
+  if(model){ scene.remove(model.group); freeItem(model.group); }
+  model = buildItem(S); scene.add(model.group);
+}
+const fit = () => { renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); };
+addEventListener("resize", fit); fit();
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches, clock = new THREE.Clock();
+renderer.setAnimationLoop(() => { model.tick(still ? 0 : clock.getElapsedTime()); renderer.render(scene, camera); });
+
+// ---- state ----
+function commit(){
+  S = cleanItem(S);
+  const now = JSON.stringify(S);
+  if(now !== last){ past.push(last); if(past.length > 100) past.shift(); future = []; last = now; store("blockitem-draft", S); }
+}
+function show(){ build(); drawShape(); drawLook(); drawCard(); }
+function change(item, reframe){ if(item) S = item; commit(); show(); if(reframe) frame(); }
+function step(from, to){
+  if(!from.length) return;
+  to.push(last); last = from.pop(); S = cleanItem(JSON.parse(last)); store("blockitem-draft", S); show();
+}
+const undo = () => step(past, future), redo = () => step(future, past);
+
+// ---- menus ----
+const set = (k, v) => change({...S, [k]: v});
+function download(){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], {type:"application/json"}));
+  a.download = (S.name || "item").replace(/[^\w-]+/g, "_") + ".json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function keep(){
+  if(!S.name.trim()) return say("Name it first: Edit > Properties.");
+  if(store("blockitem-saved", [...mine().filter(i => i.name !== S.name), S])) say(`Saved ${S.name}.`);
+}
+const choice = (key, list) => list.map(v => [cap(v), () => set(key, v), {on: S[key] === v}]);
+const MENUS = {
+  File: () => [["New", () => change(fromPreset("Sword"), true)], ["Open…", () => { $("#file").value = ""; $("#file").click(); }], ["Save to My Items", keep], ["Export JSON", download]],
+  Edit: () => [["Undo", undo, {key:"Ctrl+Z", off:!past.length}], ["Redo", redo, {key:"Ctrl+Y", off:!future.length}], null, ["Properties…", () => { $("#name").value = S.name; $("#props").showModal(); }]],
+  Roll: () => [["Roll an item", () => change(rollItem(), true)], ["Roll the look only", () => { const r = rollItem(); change({...S, metal:r.metal, wrap:r.wrap, accent:r.accent, material:r.material}); }], ["Roll an effect only", () => change(empower(S, rollItem().card))]],
+  Shape: () => [...Object.keys(PRESETS).map(n => [n, () => change(reshape(S, n), true)]), null,
+    ...Object.entries(FORMS).map(([k, label]) => [label, () => set("form", k), {on:S.form === k}])],
+  Parts: () => [...choice("guard", GUARDS).map(([l, ...r]) => ["Guard: " + l, ...r]), null, ...choice("pommel", POMMELS).map(([l, ...r]) => ["Pommel: " + l, ...r])],
+  Material: () => choice("material", MATERIALS),
+  Effect: () => [["None", () => set("card", -1), {on:S.card < 0}], null, ...CARDS.map((c, i) => [c.power, () => change(empower(S, i)), {on:S.card === i}])],
+  "My Items": () => mine().length ? [...mine().map(i => [i.name, () => { try { change(cleanItem(i), true); } catch(e) { say(e.message); } }]), null,
+    ["Remove current from list", () => { if(store("blockitem-saved", mine().filter(i => i.name !== S.name))) say("Removed."); }, {off:!mine().some(i => i.name === S.name)}]] : [["Nothing saved yet", () => {}, {off:true}]],
+  View: () => [["Shape window", () => $("#shapeWin").hidden = !$("#shapeWin").hidden, {on:!$("#shapeWin").hidden}], ["Colours and size window", () => $("#lookWin").hidden = !$("#lookWin").hidden, {on:!$("#lookWin").hidden}], ["Centre item", frame]],
+};
+const closeMenus = () => document.querySelectorAll(".menu.open").forEach(m => m.classList.remove("open"));
+function openMenu(menu, items){
+  closeMenus();
+  const drop = menu.lastChild; drop.textContent = "";
+  for(const item of items()){
+    if(!item){ drop.append(document.createElement("hr")); continue; }
+    const [label, act, {on, off, key} = {}] = item, b = document.createElement("button"), t = document.createElement("span");
+    t.textContent = label; b.append(t); if(key) b.append(Object.assign(document.createElement("span"), {textContent:key}));
+    b.className = on ? "on" : ""; b.disabled = !!off; b.onclick = () => { closeMenus(); act(); }; drop.append(b);
+  }
+  menu.classList.add("open");
+}
+for(const [name, items] of Object.entries(MENUS)){
+  const menu = document.createElement("div"), head = document.createElement("button"), drop = document.createElement("div");
+  menu.className = "menu"; head.textContent = name; drop.className = "drop"; menu.append(head, drop); $("#bar").append(menu);
+  head.onclick = () => menu.classList.contains("open") ? closeMenus() : openMenu(menu, items);
+  head.onpointerenter = () => { if($(".menu.open")) openMenu(menu, items); };
+}
+addEventListener("pointerdown", e => { if(!e.target.closest(".menu")) closeMenus(); if(e.button === 1) e.preventDefault(); }, true);
+addEventListener("contextmenu", e => e.preventDefault());
+addEventListener("keydown", e => {
+  if(e.key === "Escape"){ if($(".menu.open")) closeMenus(); else if(!$("#props").open) document.querySelectorAll(".win").forEach(w => w.hidden = true); return; }
+  if(!(e.ctrlKey || e.metaKey) || e.target.matches("input[type=text],input:not([type])")) return;
+  const k = e.key.toLowerCase();
+  if(k === "z" || k === "y"){ e.preventDefault(); k === "z" ? undo() : redo(); }
+});
+$("#props").onclose = () => set("name", $("#name").value);
+$("#file").onchange = async () => {
+  const f = $("#file").files[0]; if(!f) return;
+  try { if(f.size > 65536) throw new Error("That file is too big."); change(cleanItem(JSON.parse(await f.text())), true); }
+  catch(e) { say("Could not open: " + e.message); }
+};
+
+// ---- floating windows ----
+for(const win of document.querySelectorAll(".win")){
+  const bar = win.querySelector("header");
+  bar.querySelector("button").onclick = () => win.hidden = true;
+  bar.onpointerdown = e => {
+    if(e.button !== 0 || e.target.closest("button")) return;
+    const r = win.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    bar.setPointerCapture(e.pointerId);
+    bar.onpointermove = m => Object.assign(win.style, {left:Math.max(0, m.clientX - dx) + "px", top:Math.max(22, m.clientY - dy) + "px", right:"auto"});
+    bar.onpointerup = () => bar.onpointermove = null;
+  };
+}
+
+// ---- shape editor (y is drawn upward) ----
+const svg = $("#shape"), NS = "http://www.w3.org/2000/svg";
+const node = (tag, attrs) => { const n = document.createElementNS(NS, tag); for(const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+function drawShape(){
+  [...svg.children].slice(1).forEach(c => c.remove());
+  const all = S.form === "side" ? S.outline : [...S.outline, ...[...S.outline].reverse().map(([x, y]) => [-x, y])];
+  svg.append(node("line", {x1:0, y1:-23, x2:0, y2:5}), node("line", {x1:-11, y1:0, x2:11, y2:0}),
+    node("polygon", {points:all.map(([x, y]) => `${x},${-y}`).join(" ")}),
+    ...S.outline.map(([x, y], i) => node("circle", {cx:x, cy:-y, r:.45, "data-i":i})));
+}
+const at = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, -p.y].map(v => Math.round(v * 10) / 10); };
+let drag = null;
+svg.addEventListener("pointerdown", e => {
+  if(e.button !== 0) return;
+  if(e.target.dataset.i !== undefined) drag = +e.target.dataset.i;
+  else {                                                     // on a line: a new point between its two ends
+    const [x, y] = at(e), px = S.form === "side" ? x : Math.abs(x), pts = S.outline;
+    let best = null, dist = 1;
+    for(let i = 0; i < pts.length; i++){
+      const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+      if(S.form !== "side" && i === pts.length - 1) break;
+      const t = Math.max(0, Math.min(1, ((px-ax)*(bx-ax) + (y-ay)*(by-ay)) / ((bx-ax)**2 + (by-ay)**2 || 1)));
+      const d = Math.hypot(px - ax - t*(bx-ax), y - ay - t*(by-ay));
+      if(d < dist){ dist = d; best = i; }
+    }
+    if(best === null || pts.length >= MAX_POINTS) return;
+    S.outline.splice(best + 1, 0, [px, y]); drag = best + 1; build(); drawShape();
+  }
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener("pointermove", e => {
+  if(drag === null) return;
+  const [x, y] = at(e);
+  S.outline[drag] = [x, y]; S = cleanItem(S); build(); drawShape();
+});
+svg.addEventListener("pointerup", () => { if(drag !== null){ drag = null; commit(); } });
+svg.addEventListener("pointercancel", () => { if(drag !== null){ drag = null; commit(); } });
+svg.addEventListener("dblclick", e => {                       // the circle under the pointer was redrawn, so look it up by place
+  const i = document.elementFromPoint(e.clientX, e.clientY)?.dataset.i;
+  if(i !== undefined && S.outline.length > 3){ S.outline.splice(+i, 1); change(); }
+});
+
+// ---- colours and size ----
+const inputs = {};
+for(const [k, attrs] of [...Object.keys(COLORS).map(k => [k, {type:"color"}]), ...Object.entries(SLIDERS).map(([k, [min, max]]) => [k, {type:"range", min, max, step:.1}])]){
+  const label = document.createElement("label"), input = Object.assign(document.createElement("input"), attrs);
+  label.append({metal:"Head", wrap:"Grip", accent:"Trim", glow:"Glow", thick:"Thickness", grip:"Grip length"}[k], input); $("#lookWin").append(label); inputs[k] = input;
+  input.oninput = () => { S[k] = attrs.type === "range" ? +input.value : input.value; build(); };
+  input.onchange = () => { commit(); frame(); };
+}
+function drawLook(){ for(const [k, input] of Object.entries(inputs)) input.value = S[k]; }
+function drawCard(){
+  const card = cardOf(S), el = $("#card");
+  el.hidden = !card; el.textContent = ""; if(!card) return;
+  el.append(Object.assign(document.createElement("b"), {textContent:S.name || "Unnamed item"}));
+  for(const [label, text] of [["Power", card.power], ["Affects", card.affects], ["Stats", card.stats], ["Curse", card.curse], ["", card.backstory]])
+    if(text) el.append(Object.assign(document.createElement("p"), {textContent:label ? `${label}: ${text}` : text}));
+}
+
+show(); frame();
+</script>
