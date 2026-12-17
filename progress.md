@@ -2,6 +2,9 @@
 
 ## 2026-12-17
 
+- Blockcreature parts: upright figure body, material skins (stone, metal, wood, fire, water, ghost, gel), animal heads, hooves and a horse tail.
+- Monster list menu with 236 compendium monsters (`monsterlist-data.js`); new Zombie; armoured Skeleton that holds gear; upright monsters have Main hand and Off hand.
+- Left: upright humanoids and giants look much alike; no birds, fish or swarms. When the Skeleton becomes a playable Blockfolk, change its face a bit.
 - Blockcreature: sculpted four-legged body, legs and dragon neck; a wolf head; a new face per body type; a bulging eyeball on the Floating eye.
 - Slime is now a see-through humanoid ooze (new `ooze` body) with two dot eyes, and a playable Blockfolk race drawn as the same model (keeps skin colour, height and held items only).
 - Fixed `blockfolk.html` not starting (no rows for Gloves and Boots).

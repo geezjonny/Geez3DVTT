@@ -1,7 +1,7 @@
 // Blockfolk's faceted low-poly heroes, built in code. blockfolk.html poses them; the table uses them as token minis.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { RACES, SCALE, UPI, PARTS, SLIDERS } from "./blockfolk-data.js";
+import { RACES, SCALE, UPI, PARTS, SLIDERS, cleanHero } from "./blockfolk-data.js";
 import { buildCreature, moveCreature, clipped, oozeHand } from "./blockcreature.js";
 import { cleanCreature, PRESETS } from "./blockcreature-data.js";
 import { RACE_PARTS, RACE_FACE } from "./raceparts-data.js";
@@ -419,8 +419,8 @@ export function buildHero(hero){
   disc(g,.025,glow('#ffffff'),s*-.04,-.06,.026,1,1,6)}                             // small sparkle
   if(S.hat!=='helm'&&S.hat!=='horned'&&!shroom)box(g,.2,.045,.02,S.hair==='bald'||covered?shade(S.skin,-.4):S.hairC,s*.02,.32,F?F[3]-F[0]+.015:.02).rotation.z=s*.18} // short soft brow
   return g});
- if(!bearded&&!noFace&&!dragon&&!thrall&&!shroom)[-1,1].forEach(s=>{const c=grp(head,s*.52,.72,F?F[1]+.025:.83);c.rotation.y=s*.55;disc(c,.13,mix(S.skin,'#ff7f86',.42),0,0,.01,1.25,.62)}); // blush
- if(!bearded&&!beast&&!noFace&&!dragon&&!(heroic&&S.race==='Harengon')){const m=grp(head,0,.56,F?F[2]+.03:1.035);disc(m,.08,'#5a2a2e',0,0,.012,1.3,1,8,thrall?Math.PI*2:Math.PI,-Math.PI/2)} // tiny smile (a thrall's mouth hangs open)
+ if(!bearded&&!noFace&&!dragon&&!thrall&&!shroom&&!S.grim)[-1,1].forEach(s=>{const c=grp(head,s*.52,.72,F?F[1]+.025:.83);c.rotation.y=s*.55;disc(c,.13,mix(S.skin,'#ff7f86',.42),0,0,.01,1.25,.62)}); // blush
+ if(!bearded&&!beast&&!noFace&&!dragon&&!S.grim&&!(heroic&&S.race==='Harengon')){const m=grp(head,0,.56,F?F[2]+.03:1.035);disc(m,.08,'#5a2a2e',0,0,.012,1.3,1,8,thrall?Math.PI*2:Math.PI,-Math.PI/2)} // tiny smile (a thrall's mouth hangs open)
  // the mind flayer's hold: a ring over the head, easy to spot from above
  if(thrall){const hold=add(head,new THREE.TorusGeometry(.95,.1,4,14),glow('#a45cff'),0,3.1);hold.rotation.x=Math.PI/2}
  if(beast){T(head,[[.3,.62,.42,0,.62],[.9,.56,.4,0,.6],[1.5,.4,.3,0,.58],[1.85,.22,.18,0,.58]],{n:6,axis:'z',cols:[sk]});if(shape==='beast')sph(head,.17,'#2a1a1a',0,.7,1.86)}
@@ -579,9 +579,9 @@ export function buildHero(hero){
   if(tail==='bull')sph(p,.34,shade(hc,-.2),0,0,.1);
   if(tail==='tief')cone(p,.35,.6,shade(sk,-.3),0,0,-.25,3).rotation.x=-Math.PI/2}
  [[S.main,0],[S.off,1]].forEach(([it,i])=>{if(it==='none')return;const A=refs.arms[i],s=A.s;
-  if(it==='lute'){const l=item('lute');l.scale.setScalar(.38);l.position.set(0,hipY+2.4,1.05*dw);l.rotation.z=.95;model.add(l);return}
-  if(['shield','towershield','buckler'].includes(it)){const sh=item(it);sh.scale.setScalar(.42);sh.position.set(s*(.42*Math.max(wa/1.24,.8)+.25),-1.25*al,0);if(s<0)sh.rotation.y=Math.PI;A.el.add(sh);return}
-  const g=item(it);g.scale.setScalar(['sword','greatsword','rapier','axe','mace','hammer','flail','club','staff','spear','trident','scythe','banner','halberd','glaive','pike','lance','maul','scimitar','sickle'].includes(it)?.45:.38);A.hand.add(g);
+  if(it==='lute'){const l=item('lute');l.userData.gear=true;l.scale.setScalar(.38);l.position.set(0,hipY+2.4,1.05*dw);l.rotation.z=.95;model.add(l);return}
+  if(['shield','towershield','buckler'].includes(it)){const sh=item(it);sh.userData.gear=true;sh.scale.setScalar(.42);sh.position.set(s*(.42*Math.max(wa/1.24,.8)+.25),-1.25*al,0);if(s<0)sh.rotation.y=Math.PI;A.el.add(sh);return}
+  const g=item(it);g.userData.gear=true;g.scale.setScalar(['sword','greatsword','rapier','axe','mace','hammer','flail','club','staff','spear','trident','scythe','banner','halberd','glaive','pike','lance','maul','scimitar','sickle'].includes(it)?.45:.38);A.hand.add(g);
   if(S.stringSpark&&it==='bow'){g.children.filter(c=>c.isMesh&&c.position.z<0).forEach(c=>c.removeFromParent()); // a game effect: the bowstring is a bolt of lightning
    const jag=rng(5),up=new THREE.Vector3(0,1,0);
    for(let frame=0;frame<3;frame++){const bolt=grp(g,0,0,-4.5);bolt.userData.live={frame};
@@ -711,19 +711,167 @@ function slimeHero(hero) {
   }
   return m;
 }
+// An upright monster is a Blockfolk figure wearing the monster's choices, so it walks, fights and waves like a hero.
+function figureHero(c) {
+  const bones = c.head === "skull", corpse = c.head === "zombie";
+  return { ...cleanHero({ race: "Human", cls: "Monk", style: corpse ? "cloth" : "bare", shoulders: "none", skin: c.skin, top: c.accent, bot: c.accent, trim: c.accent, head: bones ? "skull" : "heroic", torso: "heroic",
+    arms: bones ? "bone" : c.arms === "claws" ? "claws" : "muscular", legs: bones ? "bone" : "normal", hair: "bald", main: c.main, off: c.off, hat: "none", cape: c.back,
+    horns: { horns: "drag", spikes: "tief", antlers: "antlers" }[c.horns] || "none", tail: c.tail === "none" ? "none" : "tief", build: c.bulk, headSize: c.headSize, armLen: c.limbLen, legLen: c.limbLen }),
+    eyeGlow: c.glow, grim: true };
+}
+// A skeleton's own bones, hung on the figure's joints so every pose still works. It crouches: knees out, back hunched,
+// skull thrust forward, in what is left of its war gear.
+function skeletonize(model, r, bone, cloth, eyes) {
+  const old = [], dim = shade(bone, -0.2), dark = "#160d14", rust = "#6e4a36", iron = "#565a5e", leather = "#43281c";
+  const held = (o) => !!o && (o.userData.gear || held(o.parent));
+  model.traverse((o) => { if ((o.isMesh || o.isSprite) && !held(o)) old.push(o); });
+  old.forEach((o) => o.removeFromParent());
+  const rod = (p, a, b, t0, t1 = t0, hex = bone) => {
+    const from = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(from), m = cyl(p, t1, t0, d.length(), hex, 0, 0, 0, 6);
+    m.position.copy(from).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  };
+  const [L] = r.legs, DROP = 1.25, hipY = L.hip.position.y - DROP, thigh = -L.knee.position.y, shin = L.hip.position.y - thigh - 0.55, top = r.neck.position.y - DROP;
+  const LEAN = 0.3, lean = (y) => (y - hipY) * LEAN; // how far forward the back has curled at height y
+  const chest = grp(model, 0, hipY, 0); chest.rotation.x = Math.atan(LEAN);
+
+  for (let y = 0.4; y < top - hipY + 0.1; y += 0.44) { cyl(chest, 0.34, 0.38, 0.32, bone, 0, y, -0.5, 6); cone(chest, 0.16, 0.55, dim, 0, y, -0.95, 4).rotation.x = -Math.PI / 2; }
+  // [height above the hips, half width, half depth, how far round toward the breastbone]
+  for (const [h, rx, rz, stop] of [[4.6, 1.2, 0.82, 0.22], [4.08, 1.66, 1.05, 0.2], [3.56, 1.82, 1.15, 0.2], [3.04, 1.74, 1.12, 0.3], [2.52, 1.48, 1, 0.9]]) for (const side of [-1, 1]) {
+    const pts = Array.from({ length: 7 }, (_, i) => { const a = Math.PI - (Math.PI - stop) * i / 6; return [side * rx * Math.sin(a), h - 0.5 * (i / 6) ** 2, rz * Math.cos(a) + rz - 0.6]; });
+    for (let i = 0; i < 6; i++) rod(chest, pts[i], pts[i + 1], 0.19, 0.17);
+  }
+  rod(chest, [0, 4.5, 1.36], [0, 2.7, 1.42], 0.28, 0.16); // breastbone
+  for (const side of [-1, 1]) {
+    const wing = [[side * 0.25, 0.55, -0.55], [side * 1.25, 1.2, -0.3], [side * 1.45, 0.55, 0.3], [side * 0.25, -0.2, 0.45]];
+    for (let i = 0; i < 3; i++) rod(chest, wing[i], wing[i + 1], 0.34, 0.26); // hip bone
+    rod(model, [side * 0.3, hipY + 0.3, 0], [side * Math.abs(L.hip.position.x), hipY, 0], 0.3, 0.26);
+  }
+  box(chest, 0.7, 0.85, 0.36, dim, 0, 0.35, -0.5); // sacrum
+  // a sword belt and torn strips of cloth
+  cyl(chest, 1.42, 1.5, 0.5, leather, 0, 0.55, 0, 8).scale.z = 0.72; box(chest, 0.7, 0.6, 0.2, rust, 0, 0.55, 1.08);
+  for (const [x, z, len, w] of [[0, 1.05, 2.7, 0.85], [-1.05, 0.75, 1.7, 0.6], [1.1, 0.7, 2.1, 0.65], [0, -1.05, 2.3, 1.1]]) {
+    box(chest, w, len * 0.6, 0.09, cloth, x, 0.4 - len * 0.3, z);
+    cone(chest, w * 0.5, len * 0.5, cloth, x + w * 0.1, 0.4 - len * 0.82, z, 3).rotation.z = Math.PI;
+  }
+  rod(chest, [-1.3, 4.7, 0.7], [1.2, 1.0, 1.3], 0.16, 0.16, leather); // a rotten baldric
+
+  r.legs.forEach(({ hip, knee, s }) => {
+    hip.position.x *= 1.4; hip.position.y = hipY;
+    knee.position.set(s * 0.95, -thigh * 0.9, 1.75);
+    const foot = [s * 0.45, -(hipY - 0.55 - thigh * 0.9), -1.5];
+    sph(hip, 0.46, bone); rod(hip, [0, 0, 0], knee.position.toArray(), 0.32, 0.25); sph(knee, 0.46, bone); sph(knee, 0.24, dim, 0, 0, 0.42);
+    rod(knee, [0, 0, 0], foot, 0.27, 0.18);
+    const boot = foot.map((n, i) => n * [0.55, 0.55, 0.55][i]);
+    rod(knee, boot, foot, 0.5, 0.42, leather); rod(knee, boot.map((n, i) => n * 0.92), boot, 0.6, 0.55, rust);
+    box(knee, 0.85, 0.5, 1.5, leather, foot[0], foot[1] - 0.15, foot[2] + 0.4);
+  });
+  r.arms.forEach(({ sh, el, wr, s }) => {
+    const upper = -el.position.y;
+    sh.position.set(sh.position.x * 1.08, sh.position.y - DROP - 0.45, lean(sh.position.y - DROP));
+    rod(model, [0, sh.position.y + 0.25, lean(sh.position.y) + 0.7], sh.position.toArray(), 0.22, 0.2); // collarbone
+    el.position.set(s * 1.05, -upper * 0.9, -0.5);
+    wr.position.set(-s * 0.1, -upper * 0.66, 1.75);
+    const w = wr.position;
+    sph(sh, 0.48, bone); rod(sh, [0, 0, 0], el.position.toArray(), 0.27, 0.22); sph(el, 0.34, bone);
+    for (const x of [-0.17, 0.17]) rod(el, [x, 0, 0], [w.x + x, w.y, w.z], 0.14, 0.11);
+    rod(el, [w.x * 0.45, w.y * 0.45, w.z * 0.45], [w.x * 0.85, w.y * 0.85, w.z * 0.85], 0.36, 0.34, leather); // a rotten bracer
+    box(wr, 0.5, 0.45, 0.32, bone, 0, -0.25, 0);
+    for (const x of [-0.18, 0, 0.18]) { rod(wr, [x, -0.4, 0], [x * 1.4, -0.95, 0.2], 0.09); rod(wr, [x * 1.4, -0.95, 0.2], [x * 1.4, -1.15, 0.55], 0.08, 0.03); }
+    if (s > 0) { // one battered shoulder plate
+      sph(sh, 1.05, rust, 0, 0.12, 0, 1.2, 0.75, 1.25, 8); sph(sh, 0.82, iron, s * 0.35, -0.35, 0, 1.1, 0.55, 1.2, 8);
+      cone(sh, 0.24, 1, iron, s * 0.35, 1, 0, 4).rotation.z = -s * 0.45;
+    }
+  });
+  r.neck.position.set(0, top - 0.45, lean(top) + 0.2);
+  for (const y of [0.1, 0.4, 0.7]) cyl(r.neck, 0.28, 0.32, 0.26, bone, 0, y, -0.1, 6);
+  const head = r.head; head.position.z += 0.45; head.rotation.set(0.14, 0, -0.1); // cocked, chin down
+  sph(head, 1.06, bone, 0, 1.45, -0.12, 1, 0.92, 1.05, 8);
+  for (const side of [-1, 1]) {
+    box(head, 0.72, 0.24, 0.3, dim, side * 0.4, 1.36, 0.87).rotation.z = side * 0.42; // scowling brow
+    sph(head, 0.31, glow(dark), side * 0.4, 1.06, 0.83, 1.15, 0.8, 0.45, 8).rotation.z = side * 0.35;
+    sph(head, 0.085, glow(eyes), side * 0.34, 1.02, 1);
+    box(head, 0.3, 0.3, 0.45, bone, side * 0.64, 0.72, 0.52).rotation.y = side * 0.4; // cheekbone
+    box(head, 0.18, 0.95, 0.34, dim, side * 0.66, 0.22, 0.12).rotation.x = -0.15; // hinge of the jaw
+    cone(head, 0.07, 0.4, "#e8dfc0", side * 0.3, 0.4, 0.86, 4).rotation.z = Math.PI; // fangs
+    cone(head, 0.065, 0.3, "#e8dfc0", side * 0.27, -0.14, 0.92, 4);
+  }
+  cone(head, 0.15, 0.3, glow(dark), 0, 0.77, 0.9, 3);
+  box(head, 0.95, 0.34, 0.6, bone, 0, 0.66, 0.46); box(head, 0.82, 0.62, 0.45, glow(dark), 0, 0.2, 0.36); // muzzle and a gaping mouth
+  box(head, 0.92, 0.22, 0.66, dim, 0, -0.34, 0.54).rotation.x = 0.1; // dropped jaw
+  for (let i = -2; i <= 2; i++) { box(head, 0.11, 0.17, 0.08, "#e8dfc0", i * 0.14, 0.46, 0.77); if (i % 2 === 0) box(head, 0.11, 0.15, 0.08, "#e8dfc0", i * 0.13, -0.2, 0.86); }
+  // a dented iron cap, knocked askew
+  const cap = grp(head, 0, 1.78, -0.15); cap.rotation.set(-0.12, 0, 0.16);
+  add(cap, new THREE.SphereGeometry(1.14, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.46), iron);
+  cyl(cap, 1.17, 1.2, 0.26, rust, 0, 0.14, 0, 8); box(cap, 0.17, 0.75, 0.14, rust, 0, -0.2, 1.14);
+}
+// A walking corpse: arms reaching, head lolling, jaw hung open, shirt torn down to the ribs.
+function zombify(r, skin, cloth, eyes) {
+  const rot = shade(skin, -0.3), dark = "#1c1016", bone = "#cdc2a0", gore = "#5e1f22", X = new THREE.Vector3(1, 0, 0);
+  // turn what hangs on a joint about that joint, leaving the joint itself free for the pose
+  const raise = (joint, angle, keep) => joint.children.forEach((o) => { o.position.applyAxisAngle(X, angle); if (o !== keep) o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(X, angle)); });
+  r.arms.forEach(({ sh, el }, i) => { const angle = i ? -0.95 : -1.35; raise(sh, angle, el); raise(el, angle); });
+
+  const head = r.head, old = [];
+  head.traverse((o) => { if (o.isMesh || o.isSprite) old.push(o); }); old.forEach((o) => o.removeFromParent());
+  r.neck.position.z += 0.45; r.neck.position.y -= 0.25; head.rotation.set(0.18, 0, 0.32);
+  sph(head, 1, skin, 0, 1.36, -0.08, 1, 0.98, 1, 8);
+  box(head, 1.25, 0.55, 0.8, skin, 0, 0.78, 0.32); box(head, 0.75, 0.5, 0.45, glow(dark), 0.04, 0.34, 0.42); // cheeks and a slack mouth
+  box(head, 0.92, 0.24, 0.72, rot, 0.08, 0.02, 0.45).rotation.z = -0.12; // the jaw, hanging crooked
+  for (const [x, y] of [[-0.24, 0.5], [0.02, 0.52], [0.3, 0.48], [-0.14, 0.17], [0.22, 0.14]]) box(head, 0.11, 0.16, 0.08, bone, x, y, 0.76);
+  for (const side of [-1, 1]) {
+    box(head, 0.72, 0.24, 0.3, rot, side * 0.4, 1.38, 0.82).rotation.z = side * 0.3; // heavy brow
+    sph(head, 0.3, glow(dark), side * 0.39, 1.08, 0.8, 1.1, 0.75, 0.45, 8); sph(head, side < 0 ? 0.075 : 0.05, glow(eyes), side * 0.37, 1.06, 0.95);
+  }
+  cone(head, 0.13, 0.25, rot, 0, 0.84, 0.92, 3);
+  sph(head, 0.36, gore, 0.62, 1.8, 0.28, 1, 0.6, 1); sph(head, 0.2, bone, 0.68, 1.85, 0.4, 1, 0.6, 1); // a split in the skull
+  for (const [x, y, z] of [[-0.55, 2.15, -0.1], [-0.2, 2.32, -0.35], [-0.75, 1.75, -0.5], [0.15, 2.2, -0.6]]) cone(head, 0.16, 0.7, "#2e2a22", x, y, z, 3).rotation.z = 0.4; // what is left of the hair
+
+  const hipY = r.legs[0].hip.position.y, body = r.neck.parent;
+  sph(body, 0.62, gore, -0.75, hipY + 2.7, 0.78, 1, 1.25, 0.35);
+  for (let i = 0; i < 3; i++) box(body, 0.9, 0.14, 0.14, bone, -0.78, hipY + 2.3 + i * 0.4, 1.02).rotation.z = 0.15;
+  for (const [x, z, len] of [[-0.9, 0.95, 1.6], [-0.2, 1.05, 0.9], [0.8, 0.95, 2], [0.2, -0.9, 1.4], [-1, -0.75, 1]]) cone(body, 0.36, len, cloth, x, hipY + 0.2 - len / 2, z, 3).rotation.z = Math.PI;
+}
+// What a monster is made of. Recoloured in two tones that keep the light and dark of the original; eyes are left alone.
+const STUFF = { stone: ["#45454c", "#bdbab0"], metal: ["#333b49", "#dde5ee"], wood: ["#3f2410", "#bd8a52"], water: ["#0f4a78", "#8fe0ff"], ghost: ["#6f98a8", "#f2ffff"] };
+function surface(model, material) {
+  if (!material || material === "flesh") return;
+  const meshes = [];
+  model.updateMatrixWorld(true);
+  model.traverse((o) => { if (o.isMesh && !o.material.isMeshBasicMaterial) meshes.push(o); });
+  const box = new THREE.Box3().setFromObject(model), at = new THREE.Vector3(), c = new THREE.Color();
+  for (const o of meshes) {
+    if (material === "fire") { // glows, darkest at the feet
+      const up = (o.getWorldPosition(at).y + (o.geometry.computeBoundingBox(), o.geometry.boundingBox.getCenter(new THREE.Vector3()).y) * o.scale.y - box.min.y) / (box.max.y - box.min.y || 1);
+      o.material = glow(up < 0.3 ? "#d8321a" : up < 0.65 ? "#ff7a1a" : up < 0.85 ? "#ffaa2a" : "#ffd84a");
+      continue;
+    }
+    if (STUFF[material]) {
+      const [deep, high] = STUFF[material].map(lin);
+      o.geometry = o.geometry.clone();
+      const a = o.geometry.attributes.color;
+      for (let i = 0; i < a.count; i++) { c.copy(deep).lerp(high, Math.min(1, Math.sqrt(0.3 * a.getX(i) + 0.6 * a.getY(i) + 0.1 * a.getZ(i)))); a.setXYZ(i, c.r, c.g, c.b); }
+    }
+    if (material === "water" || material === "ghost" || material === "gel") gel(o);
+  }
+}
 // A figure built once: merged whole for standing still, and merged per joint for moving.
 function template(hero) {
   const key = JSON.stringify(hero);
   if (heroes.has(key)) return heroes.get(key);
-  const beast = hero.creature ? buildCreature(hero, kit()) : hero.race === "Slime" ? slimeHero(hero) : null, { model, refs: r } = beast ? { model: beast.model, refs: {} } : buildHero(hero);
+  const upright = hero.creature && hero.body === "figure", size = upright ? hero.size : 1;
+  const beast = hero.creature && !upright ? buildCreature(hero, kit()) : hero.race === "Slime" ? slimeHero(hero) : null, { model, refs: r } = beast ? { model: beast.model, refs: {} } : buildHero(upright ? figureHero(hero) : hero);
+  if (upright && hero.head === "skull") skeletonize(model, r, hero.skin, hero.accent, hero.glow);
+  if (upright && hero.head === "zombie") zombify(r, hero.skin, hero.accent, hero.glow);
+  if (hero.creature) surface(model, hero.material);
   if (beast) model.scale.setScalar(beast.sc); else { const { y } = applyPose(r, "idle", 0); if (r.guardian) model.position.y = y * r.sc; } // bent knees: drop to stay on the ground
+  if (size !== 1) model.scale.multiplyScalar(size);
   model.updateMatrixWorld(true);
   const joints = beast ? [model, ...beast.limbs.map((l) => l.node)] : [model, ...r.legs.flatMap((l) => [l.hip, l.knee]), ...r.arms.flatMap((a) => [a.sh, a.el]), r.neck, ...(r.back || []).flatMap((l) => [l.hip, l.knee])], owned = joints.map(() => []), all = [], live = new Map(); // live: groups marked userData.live stay separate so they can move
   model.traverse((o) => { if (!o.isMesh) return; let p = o, own = null; while (!joints.includes(p)) { if (p.userData.live) own = p; p = p.parent; } if (own) live.set(own, [...(live.get(own) || []), o]); else owned[joints.indexOf(p)].push(o); all.push(o); });
   const fit = new THREE.Matrix4().makeScale(SIZE, SIZE, SIZE);
   const out = {
     creature: beast && { limbs: beast.limbs.map(({ kind, side, phase, node }) => ({ kind, side, phase, rest: node.rotation.clone() })), floating: beast.floating, aura: beast.aura },
-    height: (beast ? beast.height : r.H) * SIZE, sc: beast ? beast.sc : r.sc, fwd: r.fwd, thrall: r.thrall, guardian: r.guardian, pulse: !beast && hero.crystal && '#2fbfff', sides: beast ? [] : r.arms.map((a) => a.s),
+    height: (beast ? beast.height : r.H * size) * SIZE, sc: beast ? beast.sc : r.sc * size, fwd: r.fwd, thrall: r.thrall, guardian: r.guardian, pulse: !beast && hero.crystal && '#2fbfff', sides: beast ? [] : r.arms.map((a) => a.s),
     still: bake(owned.flat(), (o) => fit.clone().multiply(o.matrixWorld)),
     live: [...live].map(([g, meshes]) => { let j = g; while (!joints.includes(j)) j = j.parent; const inv = g.matrixWorld.clone().invert();
       return { move: g.userData.live, joint: joints.indexOf(j), stand: fit.clone().multiply(g.matrixWorld), hang: j.matrixWorld.clone().invert().multiply(g.matrixWorld), parts: bake(meshes, (o) => inv.clone().multiply(o.matrixWorld)) }; }),
