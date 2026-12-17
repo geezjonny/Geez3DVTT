@@ -2,6 +2,7 @@
 
 ## 2026-12-17
 
+- Every race: torso, legs and neck 25% deeper (`DEEP`), head 15% bigger (`HEAD`). Still slim from the side; could go to 40%. Not checked on screen here.
 - Mushroomkin redone: floppy cap, chubby face, scarf, ragged tunic, pack with toadstools; any size from Small to giant (default Medium).
 - New `toadstool` hat: on a Mushroomkin it gives a lean, normal-height body with glowing cracks (with dark skin, claws and talons).
 - Creator height slider follows the race's range. Tests updated for the sculpted-head default (two had been failing since the last ship); all 197 pass. Looks not checked on screen here.
