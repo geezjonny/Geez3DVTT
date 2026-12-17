@@ -653,6 +653,8 @@ export function applyPose(r,pose,t){const [A,B]=r.arms,[L0,L1]=r.legs;
  const free=r.fwd[0]&&!r.fwd[1]?B:A,toFace=a=>{if(r.fwd[r.arms.indexOf(a)])return;a.sh.rotation.set(-1.15,0,-a.s*.12);a.el.rotation.set(-1.75,0,0)}; // a hand holding a blade stays down
  if(pose==='walk'){const w=Math.sin(t*5);L0.hip.rotation.x=w*.5;L1.hip.rotation.x=-w*.5;L0.knee.rotation.x=Math.max(0,w)*.9;L1.knee.rotation.x=Math.max(0,-w)*.9;
   A.sh.rotation.x+=-w*.4;B.sh.rotation.x+=w*.4;A.el.rotation.x-=.2;B.el.rotation.x-=.2;y=Math.abs(Math.cos(t*5))*.18;cw=.35}
+ else if(pose==='run'){const w=Math.sin(t*8);L0.hip.rotation.x=w*.9;L1.hip.rotation.x=-w*.9;L0.knee.rotation.x=.3+Math.max(0,w)*1.3;L1.knee.rotation.x=.3+Math.max(0,-w)*1.3; // longer strides, arms pumping, leaning in
+  A.sh.rotation.x+=-w*.9;B.sh.rotation.x+=w*.9;A.el.rotation.x=-1.4;B.el.rotation.x=-1.4;y=Math.abs(Math.cos(t*8))*.4;tilt=.22;cw=.5}
  else if(pose==='attack'){const p=(t*1.3)%1,a=p<.6?-2.4*Math.sin(p/.6*Math.PI/2):-2.4+2.9*Math.min(1,(p-.6)/.25);A.sh.rotation.x=-.25+a;A.el.rotation.x=-.5;L0.hip.rotation.x=.25;L1.hip.rotation.x=-.3;L0.knee.rotation.x=.3;cw=.1}
  else if(pose==='wave'){A.sh.rotation.set(0,0,-2.55);A.el.rotation.set(0,0,-.5+Math.sin(t*7)*.4)}
  else if(pose==='cheer'){const w=Math.sin(t*5);[A,B].forEach(a=>{a.sh.rotation.set(-2.9,0,a.s*.25);a.el.rotation.set(-.2,0,0)});y=Math.max(0,w)*.6;cw=.15}

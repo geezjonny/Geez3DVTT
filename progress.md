@@ -2,6 +2,7 @@
 
 ## 2026-12-17
 
+- Blockfolk `run` pose (longer strides, arms pumping, leaning in), from GeezQuest's player figure. Not seen in this repo's pages.
 - Blockcreature parts: upright figure body, material skins (stone, metal, wood, fire, water, ghost, gel), animal heads, hooves and a horse tail.
 - Monster list menu with 236 compendium monsters (`monsterlist-data.js`); new Zombie; armoured Skeleton that holds gear; upright monsters have Main hand and Off hand.
 - Left: upright humanoids and giants look much alike; no birds, fish or swarms. When the Skeleton becomes a playable Blockfolk, change its face a bit.
