@@ -32,7 +32,7 @@ export const RACES={
  'Half-Elf':{skins:HUM,h:1.03,w:.95,ears:'elf',hair:'long',face:'heroic'},
  Demon:{skins:['#b83a2a','#8a2a3a','#6a2a5a','#4a3a4a','#c9503a'],h:1.12,w:1.1,ears:'goblin',horns:'tief',tail:'tief',glow:1,hair:'bald',face:'heroic'},
  Changeling:{skins:['#d8d8dc','#c8c8d0','#b8b8c4','#e0dcd8','#a8a8b4'],ears:'none',hair:'short',face:'heroic'},
- Mushroomkin:{skins:['#d8c8a8','#c87a6a','#a8825a','#e8e0d0','#b89aa8'],h:.65,w:1.05,head:1.1,ears:'none',hair:'bald',hat:'mushroom',face:'heroic'}
+ Mushroomkin:{heights:[.5,3],skins:['#d8c8a8','#c87a6a','#a8825a','#e8e0d0','#b89aa8','#4a2c26'],w:1.05,head:1.1,ears:'none',hair:'bald',hat:'mushroom',style:'leather',cape:'backpack',neck:'scarf',boots:'leather',shoulders:'none',top:'#8a7a58',bot:'#5a4a34',trim:'#9a4a36',face:'heroic'}
 };
 export const CLASSES={
  Fighter:{top:'#8a2f2f',bot:'#4a3a2a',trim:'#c4cad3',style:'plate',main:'sword',off:'shield',hat:'none',cape:'cape'},
@@ -49,7 +49,7 @@ export const CLASSES={
  Warlock:{top:'#2a1a33',bot:'#1a1020',trim:'#7cf2c0',style:'cloth',main:'rod',off:'book',hat:'hood',cape:'cape'}
 };
 export const HAIRS=['bald','short','long','mohawk','bun','braids'],BEARDS=['none','stubble','short','long'];
-export const HATS=['none','hood','wizard','helm','horned','crown','circlet','cap','feather','tophat','bandana','mushroom'],STYLES=['cloth','leather','studded','hide','chain','scale','plate','robe','coat','bare'],CAPES=['none','cape','long','quiver','backpack','featherwings','batwings','fairywings'];
+export const HATS=['none','hood','wizard','helm','horned','crown','circlet','cap','feather','tophat','bandana','mushroom','toadstool'],STYLES=['cloth','leather','studded','hide','chain','scale','plate','robe','coat','bare'],CAPES=['none','cape','long','quiver','backpack','featherwings','batwings','fairywings'];
 export const ITEMS=['none','sword','greatsword','rapier','dagger','axe','mace','hammer','flail','club','spear','trident','scythe','halberd','glaive','pike','lance','maul','scimitar','sickle','staff','rod','wand','bow','crossbow','shield','towershield','buckler','book','orb','lute','torch','lantern','potion','tankard','skull','banner'];
 // body parts and extras: the first choice is the default ('race' and 'auto' follow the race or outfit)
 export const PARTS={alt:['normal','thrall'],sex:['male','female'],head:['normal','round','square','long','skull','beast','bird','heroic'],torso:['normal','slim','broad','belly','heroic'],arms:['normal','muscular','bone','claws','metal'],legs:['normal','bone','metal','hooves','peg','goat','paws','talons','centaur','fish'],
@@ -59,7 +59,7 @@ export const HAIRC=['#2a1d14','#5a3a22','#8a5a2a','#c98a3a','#e8d08a','#c94a2a',
 export const EYES=['#3a6ab0','#4a8a3a','#6b4a2a','#c9a03a','#d94a4a','#a64ac9','#e8e8e8','#1c1c1c'];
 export const SY1=['Bal','Thor','Ely','Mor','Kae','Vex','Lun','Dra','Bri','Gim','Zan','Ori','Fen','Syl','Ruk','Ash','Tam','Quill'];
 export const SY2=['dric','wyn','ra','gar','iel','ix','ora','ek','mir','ana','os','ith','bek','elle'];
-export const SCALE={Human:[1,1],Elf:[.95,1.06],Dwarf:[.85,.78],Halfling:[.545,.9],Gnome:[.61,.85],'Half-Orc':[1.06,1],Tiefling:[1,1],Dragonborn:[1.1,1],Tabaxi:[1.05,1.04],Goliath:[1.3,1],Aasimar:[1.02,1],Goblin:[.63,.85],Fairy:[.5,1],Dhampir:[1,1.02],Werewolf:[1.1,1],Centaur:[1.08,1],Satyr:[.96,.98],Minotaur:[1.2,.96],Firbolg:[1.24,1.06],Lizardfolk:[1.08,1],Aarakocra:[.96,1.02],Harengon:[.86,1.04],Zombie:[1,1],Kobold:[.6,.88],Dryad:[1.02,1.05],Mermaid:[1,1],Demon:[1.12,1],Changeling:[1,1],Mushroomkin:[.65,.9],'Half-Elf':[.98,1.03]};
+export const SCALE={Human:[1,1],Elf:[.95,1.06],Dwarf:[.85,.78],Halfling:[.545,.9],Gnome:[.61,.85],'Half-Orc':[1.06,1],Tiefling:[1,1],Dragonborn:[1.1,1],Tabaxi:[1.05,1.04],Goliath:[1.3,1],Aasimar:[1.02,1],Goblin:[.63,.85],Fairy:[.5,1],Dhampir:[1,1.02],Werewolf:[1.1,1],Centaur:[1.08,1],Satyr:[.96,.98],Minotaur:[1.2,.96],Firbolg:[1.24,1.06],Lizardfolk:[1.08,1],Aarakocra:[.96,1.02],Harengon:[.86,1.04],Zombie:[1,1],Kobold:[.6,.88],Dryad:[1.02,1.05],Mermaid:[1,1],Demon:[1.12,1],Changeling:[1,1],Mushroomkin:[1.15,.9],'Half-Elf':[.98,1.03]};
 export const UPI=17.85/68; // model units per inch (base human = 5'8")
 
 const HEX=/^#[0-9a-f]{6}$/i;
@@ -68,10 +68,10 @@ export function cleanHero(c){
  if(c&&c.creature)return cleanCreature(c); // a monster (blockcreature.html)
  if(!c||!Object.hasOwn(RACES,c.race)||!Object.hasOwn(CLASSES,c.cls))throw new Error('That code is missing a valid race or class.');
  const R=RACES[c.race],K=CLASSES[c.cls],n={race:c.race,cls:c.cls,name:String(c.name||'').slice(0,40)};
- for(const [k,list,d] of [['hair',HAIRS,R.hair],['beard',BEARDS,R.beard||'none'],['hat',HATS,R.hat||K.hat],['main',ITEMS,K.main],['off',ITEMS,K.off],['style',STYLES,K.style],['cape',CAPES,R.cape||K.cape]])n[k]=list.includes(c[k])?c[k]:d;
- for(const [k,d] of [['skin',R.skins[0]],['hairC',HAIRC[0]],['eye',EYES[0]],['top',K.top],['bot',K.bot],['trim',K.trim]])n[k]=HEX.test(c[k])?c[k]:d;
- for(const [k,list] of Object.entries(PARTS))n[k]=list.includes(c[k])?c[k]:(k==='legs'&&R.legs)||(k==='head'&&R.face)||(k==='mark'&&R.mark)||list[0];
- for(const [k,[lo,hi]] of Object.entries(SLIDERS)){const v=Number(c[k]??1);n[k]=Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):1}
+ for(const [k,list,d] of [['hair',HAIRS,R.hair],['beard',BEARDS,R.beard||'none'],['hat',HATS,R.hat||K.hat],['main',ITEMS,K.main],['off',ITEMS,K.off],['style',STYLES,R.style||K.style],['cape',CAPES,R.cape||K.cape]])n[k]=list.includes(c[k])?c[k]:d;
+ for(const [k,d] of [['skin',R.skins[0]],['hairC',HAIRC[0]],['eye',EYES[0]],['top',R.top||K.top],['bot',R.bot||K.bot],['trim',R.trim||K.trim]])n[k]=HEX.test(c[k])?c[k]:d;
+ for(const [k,list] of Object.entries(PARTS))n[k]=list.includes(c[k])?c[k]:(k==='legs'&&R.legs)||(k==='head'&&R.face)||(k==='mark'&&R.mark)||(k==='neck'&&R.neck)||(k==='boots'&&R.boots)||(k==='shoulders'&&R.shoulders)||list[0];
+ for(const [k,[lo,hi]] of Object.entries(SLIDERS)){const v=Number(c[k]??1),[min,max]=k==='height'&&R.heights||[lo,hi];n[k]=Number.isFinite(v)?Math.min(max,Math.max(min,v)):1}
  return n}
 // what a new hero of this race, class and body starts with
 const startOf=({race,cls,sex})=>{const h=cleanHero({race,cls,sex});if(sex==='female')h.beard='none';return h};
