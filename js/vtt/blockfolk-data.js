@@ -2,18 +2,18 @@
 import { cleanCreature } from './blockcreature-data.js';
 export const HUM=['#f1c7a5','#d9a27c','#b97a52','#8a5636','#5c3a24'];
 export const RACES={
- Human:{skins:HUM,hair:'short'},
- Elf:{skins:['#f6dcc4','#e8bf9a','#c9a07a','#a7b8c9','#8c6b8f'],h:1.08,w:.88,head:.95,ears:'elf',hair:'long'},
- Dwarf:{skins:['#f0c2a0','#d6a07a','#b07a52','#8a5a3a','#6b4a3a'],h:.7,w:1.22,head:1.05,hair:'short',beard:'long'},
- Halfling:{skins:HUM,h:.6,w:.95,head:1.05,ears:'small',hair:'short'},
- Gnome:{skins:HUM,h:.55,w:.9,head:1.15,ears:'small',nose:1,hair:'mohawk',beard:'short'},
- 'Half-Orc':{skins:['#8fae6b','#7a9a5a','#6b8a6b','#9aa07a','#5f7a4f'],h:1.1,w:1.25,tusks:1,hair:'mohawk'},
- Tiefling:{skins:['#c94a4a','#a53a5a','#7a3a8a','#d98a7a','#5a6ab0'],horns:'tief',tail:'tief',glow:1,hair:'long'},
- Dragonborn:{skins:['#b83a2a','#2e7d4f','#2f5fb0','#d9a83a','#c9ced6'],h:1.12,w:1.15,snout:1,horns:'drag',tail:'drag',scales:1,hair:'bald'},
- Tabaxi:{skins:['#d9a05a','#e8d6b8','#6b5a4a','#3a3434','#c97a3a'],h:1.02,w:.9,ears:'cat',tail:'cat',cat:1,hair:'bald'},
- Goliath:{skins:['#a7a8a2','#8f948f','#b6a99a','#7a7f86','#c9c2b6'],h:1.25,w:1.3,head:.95,marks:1,hair:'bald'},
- Aasimar:{skins:['#f6e2cf','#e0bfa0','#c9926a','#9a6a4a','#d9d6e8'],halo:1,glow:1,hair:'long'},
- Goblin:{skins:['#7aa64a','#9ab84a','#c2a04a','#6b8a3a','#a0b07a'],h:.55,w:.9,head:1.2,ears:'goblin',hair:'bald'},
+ Human:{skins:HUM,hair:'short',face:'heroic'},
+ Elf:{skins:['#f6dcc4','#e8bf9a','#c9a07a','#a7b8c9','#8c6b8f'],h:1.08,w:.88,head:.95,ears:'elf',hair:'long',face:'heroic'},
+ Dwarf:{skins:['#f0c2a0','#d6a07a','#b07a52','#8a5a3a','#6b4a3a'],h:.7,w:1.22,head:1.05,hair:'short',beard:'long',face:'heroic'},
+ Halfling:{skins:HUM,h:.6,w:.95,head:1.05,ears:'small',hair:'short',face:'heroic'},
+ Gnome:{skins:HUM,h:.55,w:.9,head:1.15,ears:'small',nose:1,hair:'mohawk',beard:'short',face:'heroic'},
+ 'Half-Orc':{skins:['#8fae6b','#7a9a5a','#6b8a6b','#9aa07a','#5f7a4f'],h:1.1,w:1.25,tusks:1,hair:'mohawk',face:'heroic'},
+ Tiefling:{skins:['#c94a4a','#a53a5a','#7a3a8a','#d98a7a','#5a6ab0'],horns:'tief',tail:'tief',glow:1,hair:'long',face:'heroic'},
+ Dragonborn:{skins:['#b83a2a','#2e7d4f','#2f5fb0','#d9a83a','#c9ced6'],h:1.12,w:1.15,snout:1,horns:'drag',tail:'drag',scales:1,hair:'bald',face:'heroic'},
+ Tabaxi:{skins:['#d9a05a','#e8d6b8','#6b5a4a','#3a3434','#c97a3a'],h:1.02,w:.9,ears:'cat',tail:'cat',cat:1,hair:'bald',face:'heroic'},
+ Goliath:{skins:['#a7a8a2','#8f948f','#b6a99a','#7a7f86','#c9c2b6'],h:1.25,w:1.3,head:.95,marks:1,hair:'bald',face:'heroic'},
+ Aasimar:{skins:['#f6e2cf','#e0bfa0','#c9926a','#9a6a4a','#d9d6e8'],halo:1,glow:1,hair:'long',face:'heroic'},
+ Goblin:{skins:['#7aa64a','#9ab84a','#c2a04a','#6b8a3a','#a0b07a'],h:.55,w:.9,head:1.2,ears:'goblin',hair:'bald',face:'heroic'},
  // face / legs / cape: what a new hero of that race starts with
  Fairy:{skins:['#f6dcc4','#d9f0c8','#c8d8f6','#f2c8e0','#b97a52'],h:.9,w:.82,head:1.2,ears:'elf',hair:'long',face:'heroic',cape:'fairywings'},
  Dhampir:{skins:['#e8e0e4','#d6c8cc','#bfb0b8','#a89aa8','#8a7580'],ears:'elf',hair:'long',face:'heroic'},
@@ -25,14 +25,14 @@ export const RACES={
  Lizardfolk:{skins:['#4a7a3a','#6b8a4a','#2e6b5a','#8a8a4a','#5a5a3a'],h:1.08,w:1.12,ears:'none',tail:'drag',snout:1,scales:1,hair:'bald',face:'heroic',legs:'talons'},
  Aarakocra:{skins:['#4a6ab0','#b0483a','#d9c8a8','#6b5a4a','#2e7d6f'],h:.98,w:.9,ears:'none',snout:1,hair:'bald',face:'heroic',legs:'talons',cape:'featherwings'},
  Harengon:{skins:['#d9c4a8','#a8886a','#f0ece4','#6b5a50','#c9905a'],h:.92,w:.95,ears:'rabbit',tail:'bunny',hair:'bald',face:'heroic',legs:'paws'},
- Zombie:{skins:['#9a9ea0','#8a8e92','#a8a8a4','#7a7e82','#b0b0ac'],hair:'short',mark:'bitten'},
- Kobold:{skins:['#a8542e','#7a4a2e','#b8683a','#6b4a3a','#8a5a3a'],h:.6,w:.85,head:1.15,ears:'none',horns:'drag',tail:'drag',snout:1,scales:1,hair:'bald'},
- Dryad:{skins:['#8fae6b','#6b8a4a','#a07a52','#7a6a3a','#9ab87a'],h:1.02,w:.9,ears:'elf',horns:'antlers',hair:'long'},
- Mermaid:{skins:['#6ab0c8','#8ad0c0','#a0c8d8','#7a9ad0','#5ac0a8'],w:.92,ears:'elf',legs:'fish',hair:'long',glow:1},
- 'Half-Elf':{skins:HUM,h:1.03,w:.95,ears:'elf',hair:'long'},
- Demon:{skins:['#b83a2a','#8a2a3a','#6a2a5a','#4a3a4a','#c9503a'],h:1.12,w:1.1,ears:'goblin',horns:'tief',tail:'tief',glow:1,hair:'bald'},
- Changeling:{skins:['#d8d8dc','#c8c8d0','#b8b8c4','#e0dcd8','#a8a8b4'],ears:'none',hair:'short'},
- Mushroomkin:{skins:['#d8c8a8','#c87a6a','#a8825a','#e8e0d0','#b89aa8'],h:.65,w:1.05,head:1.1,ears:'none',hair:'bald',hat:'mushroom'}
+ Zombie:{skins:['#9a9ea0','#8a8e92','#a8a8a4','#7a7e82','#b0b0ac'],hair:'short',mark:'bitten',face:'heroic'},
+ Kobold:{skins:['#a8542e','#7a4a2e','#b8683a','#6b4a3a','#8a5a3a'],h:.6,w:.85,head:1.15,ears:'none',horns:'drag',tail:'drag',snout:1,scales:1,hair:'bald',face:'heroic'},
+ Dryad:{skins:['#8fae6b','#6b8a4a','#a07a52','#7a6a3a','#9ab87a'],h:1.02,w:.9,ears:'elf',horns:'antlers',hair:'long',face:'heroic'},
+ Mermaid:{skins:['#6ab0c8','#8ad0c0','#a0c8d8','#7a9ad0','#5ac0a8'],w:.92,ears:'elf',legs:'fish',hair:'long',glow:1,face:'heroic'},
+ 'Half-Elf':{skins:HUM,h:1.03,w:.95,ears:'elf',hair:'long',face:'heroic'},
+ Demon:{skins:['#b83a2a','#8a2a3a','#6a2a5a','#4a3a4a','#c9503a'],h:1.12,w:1.1,ears:'goblin',horns:'tief',tail:'tief',glow:1,hair:'bald',face:'heroic'},
+ Changeling:{skins:['#d8d8dc','#c8c8d0','#b8b8c4','#e0dcd8','#a8a8b4'],ears:'none',hair:'short',face:'heroic'},
+ Mushroomkin:{skins:['#d8c8a8','#c87a6a','#a8825a','#e8e0d0','#b89aa8'],h:.65,w:1.05,head:1.1,ears:'none',hair:'bald',hat:'mushroom',face:'heroic'}
 };
 export const CLASSES={
  Fighter:{top:'#8a2f2f',bot:'#4a3a2a',trim:'#c4cad3',style:'plate',main:'sword',off:'shield',hat:'none',cape:'cape'},
