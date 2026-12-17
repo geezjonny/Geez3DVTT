@@ -105,6 +105,8 @@ textarea{width:100%;height:180px;font:13px ui-monospace,monospace;border-radius:
       <h2>Face mark</h2><div class="chips" id="c-mark"></div>
       <h2>Mark at</h2><div class="chips" id="c-markAt"></div>
       <h2>Shoulders</h2><div class="chips" id="c-shoulders"></div>
+      <h2>Gloves</h2><div class="chips" id="c-gloves"></div>
+      <h2>Boots</h2><div class="chips" id="c-boots"></div>
       <h2>Back</h2><div class="chips" id="c-cape"></div>
       <h2>Main hand</h2><div class="chips" id="c-main"></div>
       <h2>Off hand</h2><div class="chips" id="c-off"></div>
@@ -127,7 +129,7 @@ window.addEventListener('error',e=>{const v=document.getElementById('view');if(!
 import * as THREE from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { RACES, CLASSES, HAIRS, BEARDS, HATS, STYLES, CAPES, ITEMS, HAIRC, EYES, SY1, SY2, UPI, PARTS, SLIDERS, cleanHero, switchHero, randomHero } from "./js/vtt/blockfolk-data.js";
-import { buildHero, tex, applyPose } from "./js/vtt/blockfolk.js";
+import { buildHero, makeMini, forgetMini, tex, applyPose } from "./js/vtt/blockfolk.js";
 import { EMOTES } from "./js/vtt/acts.js";
 import { creatorStore, say, onUndoKey, NO_ROOM, designFiles } from "./js/vtt/creator.js";
 const $=s=>document.querySelector(s);
@@ -137,6 +139,8 @@ const query=new URLSearchParams(location.search),token=query.get('token'); // op
 const brickHero=query.has('brick')?(await import('./js/vtt/brickhero.js').catch(()=>({}))).brickHero:null;
 if(brickHero){$('#look').textContent=' Faceted version';$('#look').href=location.pathname;$('#look').hidden=false}
 else fetch('./js/vtt/brickhero.js',{method:'HEAD'}).then(r=>$('#look').hidden=!r.ok).catch(()=>{});
+const looks=[new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide}),new THREE.MeshBasicMaterial({vertexColors:true})];
+let shown=null; // the hero drawn as a mini, so its cached shapes can be let go
 let S=cleanHero({race:'Dwarf',cls:'Fighter',name:'Brannoc Ironvein',hairC:'#c94a2a',eye:'#3a6ab0'}),refs={},mini=null;
 try{S=cleanHero(token?JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1))))):store.draft())}catch(e){} // carry on where the last visit stopped
 const past=(token?creatorStore('blockfolk-token'):store).history(S); // a token's edits leave your own draft alone
@@ -170,8 +174,9 @@ const blob=new THREE.Mesh(new THREE.PlaneGeometry(6.5,5),new THREE.MeshBasicMate
 
 
 function build(){
- if(model){root.remove(model);model.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
+ if(model){root.remove(model);if(shown){forgetMini(shown);shown=mini=null}else model.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
  if(brickHero){mini=brickHero(S);model=mini.group;const k=14;model.scale.setScalar(k);refs={H:mini.height*k,blob:1}} // table squares -> this stage's units
+ else if(S.race==='Slime'){shown={...S};mini=makeMini(shown,looks);model=mini.group;const k=17.85/1.15;model.scale.setScalar(k);refs={H:mini.height*k,body:mini.height*k,blob:5}} // the monster's own shape
  else({model,refs}=buildHero(S));
  root.add(model);blob.scale.set(refs.blob,refs.blob,1)}
 let zoom=1,yaw=-.35,pose='idle',boost=0,drag=null;

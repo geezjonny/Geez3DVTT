@@ -32,6 +32,7 @@ export const RACES={
  'Half-Elf':{skins:HUM,h:1.03,w:.95,ears:'elf',hair:'long',face:'heroic'},
  Demon:{skins:['#b83a2a','#8a2a3a','#6a2a5a','#4a3a4a','#c9503a'],h:1.12,w:1.1,ears:'goblin',horns:'tief',tail:'tief',glow:1,hair:'bald',face:'heroic'},
  Changeling:{skins:['#d8d8dc','#c8c8d0','#b8b8c4','#e0dcd8','#a8a8b4'],ears:'none',hair:'short',face:'heroic'},
+ Slime:{skins:['#22a05c','#2a9ac0','#6ab02a','#b06ad8','#e07aa8','#e0a83a'],w:1.1,ears:'none',hair:'bald',glow:1,style:'bare',cape:'none',shoulders:'none',face:'heroic',top:'#22805a',bot:'#22805a',trim:'#7ae8b0'},
  Mushroomkin:{heights:[.5,3],skins:['#d8c8a8','#c87a6a','#a8825a','#e8e0d0','#b89aa8','#4a2c26'],w:1.05,head:1.1,ears:'none',hair:'bald',hat:'mushroom',style:'leather',cape:'backpack',neck:'scarf',boots:'leather',shoulders:'none',top:'#8a7a58',bot:'#5a4a34',trim:'#9a4a36',face:'heroic'}
 };
 export const CLASSES={
@@ -59,7 +60,7 @@ export const HAIRC=['#2a1d14','#5a3a22','#8a5a2a','#c98a3a','#e8d08a','#c94a2a',
 export const EYES=['#3a6ab0','#4a8a3a','#6b4a2a','#c9a03a','#d94a4a','#a64ac9','#e8e8e8','#1c1c1c'];
 export const SY1=['Bal','Thor','Ely','Mor','Kae','Vex','Lun','Dra','Bri','Gim','Zan','Ori','Fen','Syl','Ruk','Ash','Tam','Quill'];
 export const SY2=['dric','wyn','ra','gar','iel','ix','ora','ek','mir','ana','os','ith','bek','elle'];
-export const SCALE={Human:[1,1],Elf:[.95,1.06],Dwarf:[.85,.78],Halfling:[.545,.9],Gnome:[.61,.85],'Half-Orc':[1.06,1],Tiefling:[1,1],Dragonborn:[1.1,1],Tabaxi:[1.05,1.04],Goliath:[1.3,1],Aasimar:[1.02,1],Goblin:[.63,.85],Fairy:[.5,1],Dhampir:[1,1.02],Werewolf:[1.1,1],Centaur:[1.08,1],Satyr:[.96,.98],Minotaur:[1.2,.96],Firbolg:[1.24,1.06],Lizardfolk:[1.08,1],Aarakocra:[.96,1.02],Harengon:[.86,1.04],Zombie:[1,1],Kobold:[.6,.88],Dryad:[1.02,1.05],Mermaid:[1,1],Demon:[1.12,1],Changeling:[1,1],Mushroomkin:[1.15,.9],'Half-Elf':[.98,1.03]};
+export const SCALE={Slime:[1,1],Human:[1,1],Elf:[.95,1.06],Dwarf:[.85,.78],Halfling:[.545,.9],Gnome:[.61,.85],'Half-Orc':[1.06,1],Tiefling:[1,1],Dragonborn:[1.1,1],Tabaxi:[1.05,1.04],Goliath:[1.3,1],Aasimar:[1.02,1],Goblin:[.63,.85],Fairy:[.5,1],Dhampir:[1,1.02],Werewolf:[1.1,1],Centaur:[1.08,1],Satyr:[.96,.98],Minotaur:[1.2,.96],Firbolg:[1.24,1.06],Lizardfolk:[1.08,1],Aarakocra:[.96,1.02],Harengon:[.86,1.04],Zombie:[1,1],Kobold:[.6,.88],Dryad:[1.02,1.05],Mermaid:[1,1],Demon:[1.12,1],Changeling:[1,1],Mushroomkin:[1.15,.9],'Half-Elf':[.98,1.03]};
 export const UPI=17.85/68; // model units per inch (base human = 5'8")
 
 const HEX=/^#[0-9a-f]{6}$/i;

@@ -36,8 +36,11 @@ export function clipped(geometry, ...keeps) {
   return new THREE.BufferGeometry().setFromPoints(points.map((p) => p.clone()));
 }
 
+// where an ooze's big hand ends up, from its shoulder; side -1 is the figure's right
+export const oozeHand = (s, ll) => [s * 3.2 * ll, (s > 0 ? -4.2 : -5.4) * ll, (s > 0 ? 3.2 : 1.6) * ll];
+
 export function buildCreature(c, kit) {
-  const { grp, sph, cyl, cone, box, add, T, glow, shade, random, MM, GOLD } = kit;
+  const { grp, sph, cyl, cone, box, add, T, glow, gel, shade, random, MM, GOLD } = kit;
   const rnd = random(29), model = new THREE.Group(), limbs = [];
   const { skin, accent, bulk: k, limbLen: ll } = c, dark = shade(skin, -0.3), pale = shade(skin, 0.28);
   const joint = (parent, kind, x, y, z, side = 1, phase = 0) => { const g = grp(parent, x, y, z); g.rotation.order = "YXZ"; limbs.push({ node: g, kind, side, phase }); return g; };
@@ -45,6 +48,29 @@ export function buildCreature(c, kit) {
   const rod = (p, a, b, r0, r1, hex, segments = 6) => {
     const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), d = to.clone().sub(from), m = cyl(p, r1, r0, d.length(), hex, 0, 0, 0, segments);
     m.position.copy(from).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return m;
+  };
+
+  // one continuous tube: a ring around each [x, y, z, radius] of the path, joined band by band, pale underneath
+  const sweep = (path, hexOf, parent = body) => {
+    const mids = path.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    let side = null;
+    const rings = path.map(([, , , r], i) => {
+      const ahead = mids[Math.min(i + 1, mids.length - 1)].clone().sub(mids[Math.max(i - 1, 0)]).normalize();
+      side ||= new THREE.Vector3(0, 1, 0).cross(ahead);
+      side.addScaledVector(ahead, -side.dot(ahead)).normalize(); // carried along, so the tube never twists
+      const top = ahead.clone().cross(side);
+      return Array.from({ length: 8 }, (_, j) => { const a = j / 8 * Math.PI * 2; return mids[i].clone().addScaledVector(side, Math.cos(a) * r * k).addScaledVector(top, Math.sin(a) * r * k); });
+    });
+    for (let i = 0; i + 1 < rings.length; i++) {
+      const hide = [], belly = [], rising = mids[i + 1].y - mids[i].y > 0.6 * mids[i + 1].distanceTo(mids[i]);
+      const under = new THREE.Vector3(0, rising ? 0 : -1, rising ? 1 : 0);
+      for (let j = 0; j < 8; j++) {
+        const a = rings[i][j], b = rings[i][(j + 1) % 8], d = rings[i + 1][j], e = rings[i + 1][(j + 1) % 8];
+        const out = a.clone().add(b).add(d).add(e).multiplyScalar(0.25).sub(mids[i].clone().add(mids[i + 1]).multiplyScalar(0.5)).normalize();
+        (out.dot(under) > 0.75 ? belly : hide).push(a, b, e, a, e, d);
+      }
+      for (const [points, hex] of [[hide, hexOf(i)], [belly, pale]]) if (points.length) add(parent, new THREE.BufferGeometry().setFromPoints(points), hex);
+    }
   };
 
   // a Blockbench part (art/sphinx.bbmodel) hung on its joint: sized by s, moved by [x, y, z]
@@ -77,8 +103,11 @@ export function buildCreature(c, kit) {
     shell([[0, 4.6, 4.6], [0.8, 5.4, 5.2], [2.6, 4.7, 4.5], [4.6, 3.4, 3.2], [6.0, 1.7, 1.6], [6.5, 0.15, 0.15]], 10, [dark, skin, skin, pale, pale]);
     B = { rx: 5.2 * k, rz: 5 * k, top: 6.4, mid: 2.4, front: { y: 2.7, z: 0, rx: 5 * k, ry: 4.2, rz: 4.8 * k }, headAt: [0, 7.4, 0], rear: [1.4, -4.8 * k], back: [[6, -1], [4.6, -3.2 * k], [3, -4.4 * k], [1.6, -5 * k]] };
   } else if (c.body === "beast") {
-    T(body, [[-5.2, 1.0, 1.1, 0, 2.6], [-4, 2.3, 2.4, 0, 2.7], [-1, 2.1, 2.0, 0, 2.6], [2, 2.8, 2.9, 0, 3.0], [4.2, 1.6, 1.8, 0, 3.4]].map(([z, x, y, ox, oy]) => [z, x * k, y * k, ox, oy]), { n: 8, axis: "z", cols: [skin, skin, skin, pale] });
-    B = { rx: 2.6 * k, rz: 5 * k, top: 3 + 2.8 * k, mid: 2.8, headAt: [0, 5.6, 5.4], rear: [3.1, -5], back: [[2.9 + 2 * k, -3.6], [2.6 + 2 * k, -1.4], [3 + 2.5 * k, 0.8], [3 + 2.7 * k, 2.6]] };
+    // [z, half width, half height, middle y]: round haunches, tucked waist, deep chest
+    const rings = [[-5.3, 0.6, 0.7, 3.2], [-4.6, 1.7, 1.7, 3], [-3.4, 2.3, 2.2, 2.8], [-1.8, 1.7, 1.8, 3.1], [-0.4, 1.7, 1.9, 3], [1.2, 2.5, 2.7, 2.7], [2.8, 2.7, 3, 2.7], [4.1, 2.1, 2.4, 3.2], [5, 1.1, 1.3, 3.9]];
+    T(body, rings.map(([z, x, y, cy]) => [z, x * k, y * k, 0, cy]), { n: 10, axis: "z", cols: [skin] });
+    T(body, rings.slice(2, 8).map(([z, x, y, cy]) => [z, x * 0.62 * k, 0.5 * k, 0, cy - y * k + 0.36 * k]), { n: 8, axis: "z", cols: [pale] });
+    B = { rx: 2.6 * k, rz: 5 * k, top: 2.7 + 3 * k, mid: 2.8, headAt: [0, 5.6, 5.4], rear: [3.1, -5], back: [[2.8 + 2.1 * k, -3.6], [3 + 1.8 * k, -1.4], [2.8 + 2.5 * k, 0.8], [2.7 + 2.9 * k, 2.6]] };
   } else if (c.body === "lion") {
     const oy = at("body")[1], y = (n) => oy - 4.6 + (n - oy) * k; // modelled standing 4.6 off the ground; bulk grows it round its spine
     piece(body, "body", [k, k, 1], [0, y(oy), 0]);
@@ -87,28 +116,17 @@ export function buildCreature(c, kit) {
   } else if (c.body === "brute") {
     shell([[0, 2.0, 1.7], [1.6, 2.6, 2.3, 0, 0.3], [4.2, 3.9, 2.8, 0, 0.1], [6.2, 4.1, 2.6, 0, -0.2], [7.6, 1.6, 1.4]], 8, [accent, skin, skin, skin]);
     B = { rx: 3.9 * k, rz: 2.6 * k, top: 7.6, mid: 3.6, headAt: [0, 8.6, 1.4], rear: [1, -2.2 * k], back: [[7.2, -2 * k], [5.8, -2.8 * k], [4, -2.8 * k], [2.2, -2.4 * k]] };
+  } else if (c.body === "ooze") { // a hunched giant of jelly pouring up out of its own puddle
+    sph(body, 4.4, dark, 0, 0.2, -0.3, k, 0.14, k, 8);
+    for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 3.2 + rnd() * 2.6; sph(body, 0.25 + rnd() * 0.55, i % 3 ? skin : pale, Math.sin(a) * r * k, 0.35 + (i % 5 ? 0 : rnd() * 2), Math.cos(a) * r * k, 1, 0.7, 1); }
+    sweep([[4.2, 0.4, -1.4, 0.2], [3.4, 0.6, 1.6, 0.7], [0.6, 1.1, 2.6, 1.2], [-2.2, 2, 1.3, 1.6], [-1.7, 3.4, -0.9, 1.7], [-0.2, 4.6, -0.8, 1.8], [0, 6, -0.3, 1.7]], () => skin);
+    T(body, [[5.4, 1.6, 1.4, -0.3], [6.8, 1.8, 1.5, 0], [8.4, 2.9, 2.2, 0.2], [10, 3.9, 2.5, 0.2], [11.3, 3.4, 2.1, -0.1], [12.2, 1.4, 1.2, 0.2]].map(([y, x, z, oz]) => [y, x * k, z * k, 0, oz]), { n: 10, cols: [dark, skin, skin, skin, pale] });
+    sph(body, 1.2, glow(shade(c.glow, -0.3)), 0, 9.4, 0.3, 0.8, 1.1, 0.7, 8); // the core, seen through the jelly
+    for (const [x, y, z, r] of [[-2.6, 11.8, 0.4, 0.8], [2.2, 12, -0.5, 0.95], [-0.8, 11.9, -1.6, 0.7], [3.4, 9, 1.2, 0.45], [-3, 8.2, 1, 0.5]]) sph(body, r * k, pale, x * k, y, z);
+    B = { rx: 3.9 * k, rz: 2.5 * k, top: 12.4, mid: 8, headAt: [0, 13, 1.1], rear: [6, -2 * k], back: [[11.6, -1.8 * k], [10.2, -2.3 * k], [8.6, -2 * k], [7, -1.5 * k]] };
   } else if (c.body === "serpent") {
     const path = Array.from({ length: 40 }, (_, i) => { const t = i / 39; if (t < 0.7) { const a = t / 0.7 * Math.PI * 3 - Math.PI * 2.4, r = 4.6 - t * 3; return [Math.cos(a) * r, 0.5 + t * 2.6, Math.sin(a) * r, 0.5 + t * 1.8]; } const u = (t - 0.7) / 0.3; return [Math.cos(Math.PI * 0.6) * 2.5 * (1 - u), 2.3 + u * 6.2, Math.sin(Math.PI * 0.6) * 2.5 * (1 - u) + u * 1.2, 1.8 - u * 0.4]; });
-    // one continuous body: a ring around each point of the path, joined band by band
-    const mids = path.map(([x, y, z]) => new THREE.Vector3(x, y, z));
-    let side = null;
-    const rings = path.map(([, , , r], i) => {
-      const ahead = mids[Math.min(i + 1, mids.length - 1)].clone().sub(mids[Math.max(i - 1, 0)]).normalize();
-      side ||= new THREE.Vector3(0, 1, 0).cross(ahead);
-      side.addScaledVector(ahead, -side.dot(ahead)).normalize(); // carried along, so the body never twists
-      const top = ahead.clone().cross(side);
-      return Array.from({ length: 8 }, (_, j) => { const a = j / 8 * Math.PI * 2; return mids[i].clone().addScaledVector(side, Math.cos(a) * r * k).addScaledVector(top, Math.sin(a) * r * k); });
-    });
-    for (let i = 0; i + 1 < rings.length; i++) {
-      const hide = [], belly = [], rising = mids[i + 1].y - mids[i].y > 0.6 * mids[i + 1].distanceTo(mids[i]);
-      const under = new THREE.Vector3(0, rising ? 0 : -1, rising ? 1 : 0);
-      for (let j = 0; j < 8; j++) {
-        const a = rings[i][j], b = rings[i][(j + 1) % 8], d = rings[i + 1][j], e = rings[i + 1][(j + 1) % 8];
-        const out = a.clone().add(b).add(d).add(e).multiplyScalar(0.25).sub(mids[i].clone().add(mids[i + 1]).multiplyScalar(0.5)).normalize();
-        (out.dot(under) > 0.75 ? belly : hide).push(a, b, e, a, e, d);
-      }
-      for (const [points, hex] of [[hide, i % 5 ? skin : c.markings === "stripes" ? accent : dark], [belly, pale]]) if (points.length) add(body, new THREE.BufferGeometry().setFromPoints(points), hex);
-    }
+    sweep(path, (i) => (i % 5 ? skin : c.markings === "stripes" ? accent : dark));
     for (const i of [0, path.length - 1]) sph(body, path[i][3] * k, skin, ...path[i].slice(0, 3), 1, 1, 1, 8);
     B = { rx: 4.8 * k, rz: 4.8 * k, top: 8.5, mid: 3, headAt: [0, 9.6, 1.8], rear: [0.6, -4], back: [[8, -0.4], [6.2, -0.2], [4.4, -0.4], [3, -1.6]] };
   } else { // bug
@@ -122,11 +140,15 @@ export function buildCreature(c, kit) {
   const ownHead = !!B.front && c.head === "auto"; // squid, orb and blob wear their face on the body
   const dragon = c.head === "dragon";
   if (dragon && c.body !== "serpent") { // a dragon carries its head out on a neck
-    const [hx, hy, hz] = B.headAt, bend = [0, hy + 1.2, hz - 0.8];
-    rod(body, [0, hy - 2.3, hz - 2.5], bend, 1.9 * k, 1.4 * k, skin); sph(body, 1.4 * k, skin, ...bend, 1, 1, 1, 8);
-    rod(body, bend, [0, hy + 4, hz + 0.9], 1.4 * k, 1.1 * c.headSize, skin);
+    const [hx, hy, hz] = B.headAt;
     B.headAt = [hx, hy + 4.2, hz + 1.4];
-  }
+    if (c.body === "beast") sweep([[0, 3.4, 3, 2], [0, 5.3, 4.8, 1.5], [0, 7.3, 5.3, 1.15], [0, 9, 5.9, c.headSize], [0, 9.8, 6.6, 0.9 * c.headSize]], () => skin);
+    else {
+      const bend = [0, hy + 1.2, hz - 0.8];
+      rod(body, [0, hy - 2.3, hz - 2.5], bend, 1.9 * k, 1.4 * k, skin); sph(body, 1.4 * k, skin, ...bend, 1, 1, 1, 8);
+      rod(body, bend, [0, hy + 4, hz + 0.9], 1.4 * k, 1.1 * c.headSize, skin);
+    }
+  } else if (c.body === "beast" && c.head !== "auto") sweep([[0, 3.2, 3.2, 1.9], [0, 4.5, 4.5, 1.5], [0, 5.5, 5.3, 1.2]], () => skin);
   let head, F, headTop;
   if (ownHead) { head = body; F = B.front; headTop = [0, B.top - 0.6, B.front.z]; }
   else {
@@ -134,17 +156,33 @@ export function buildCreature(c, kit) {
     head = joint(model, "head", hx, lift + hy, hz);
     const kind = c.head;
     if (kind === "skull") { sph(head, r, BONE, 0, 0, 0, 1, 1, 1, 8); box(head, r * 1.1, r * 0.55, r * 0.8, shade(BONE, -0.08), 0, -r * 0.85, r * 0.35); }
-    else if (!dragon && kind !== "pharaoh") sph(head, r, skin, 0, 0, 0, 1, 0.92, 1, 8);
+    else if (!dragon && kind !== "pharaoh" && kind !== "beast") sph(head, r, skin, 0, 0, 0, 1, 0.92, 1, 8);
     if (kind === "pharaoh") {
       const hs = c.headSize, origin = at("head");
       piece(head, "head", [hs, hs, hs]);
       // shortcut: a modelled face has its two eyes or none; model more eye parts if a head needs more
       if (c.eyes) for (const name of ["eye.r", "eye.l"]) piece(grp(head, ...at(name).map((n, i) => (n - origin[i]) * hs)), name, Array(3).fill(hs * c.eyeSize));
     }
-    if (kind === "beast") {
-      T(head, [[r * 0.4, r * 0.72, r * 0.5, 0, -r * 0.3], [r * 1.2, r * 0.52, r * 0.38, 0, -r * 0.38], [r * 1.65, r * 0.3, r * 0.24, 0, -r * 0.4]], { n: 6, axis: "z", cols: [skin, pale] });
-      sph(head, r * 0.17, DARK, 0, -r * 0.24, r * 1.68);
-      for (const s of [-1, 1]) cone(head, r * 0.3, r * 0.9, dark, s * r * 0.72, r * 0.85, -r * 0.15, 3).rotation.z = -s * 0.45;
+    if (kind === "beast") { // a hunter's head: long muzzle, heavy brow, slanted slit eyes
+      // [z, half width, half height, middle y] in head radii
+      const loft = (rings, hex) => T(head, rings.map(([z, x, y, cy]) => [z * r, x * r, y * r, 0, cy * r]), { n: 8, axis: "z", cols: [hex] });
+      loft([[-0.9, 0.45, 0.45, 0.05], [-0.4, 0.88, 0.8, 0.05], [0.2, 0.9, 0.74, 0.05], [0.65, 0.66, 0.52, -0.04], [1, 0.42, 0.33, -0.2], [1.6, 0.32, 0.26, -0.25], [1.95, 0.22, 0.18, -0.26]], skin);
+      loft([[0.1, 0.55, 0.2, -0.55], [0.8, 0.34, 0.15, -0.62], [1.7, 0.18, 0.1, -0.6]], pale);
+      sph(head, r * 0.17, DARK, 0, -r * 0.16, r * 1.96, 1.2, 0.85, 1, 6);
+      for (const s of [-1, 1]) {
+        cone(head, r * 0.3, r * 1.05, dark, s * r * 0.58, r, -r * 0.3, 4).rotation.z = -s * 0.3;
+        cone(head, r * 0.16, r * 0.7, accent, s * r * 0.57, r * 0.94, -r * 0.14, 3).rotation.z = -s * 0.3;
+        for (const [y, len] of [[-0.15, 0.9], [-0.5, 0.7]]) cone(head, r * 0.3, r * len, skin, s * r * 0.95, r * y, -r * 0.2, 4).rotation.z = -s * 2; // cheek ruff
+        box(head, r * 0.6, r * 0.16, r * 0.34, dark, s * r * 0.38, r * 0.34, r * 0.76).rotation.set(0.25, s * 0.45, s * 0.38);
+        if (c.mouth === "fangs" || c.mouth === "maw") for (const [z, x, len] of [[1.65, 0.19, 0.42], [1.25, 0.27, 0.24], [0.95, 0.33, 0.2]]) cone(head, r * 0.07, r * len, BONE, s * r * x, -r * (0.42 + len / 2), r * z, 3).rotation.x = Math.PI;
+      }
+      for (let i = 0; i < c.eyes; i++) { // pairs under the brow; an odd one sits on the forehead
+        const middle = i === c.eyes - 1 && c.eyes % 2, s = middle ? 0 : i % 2 ? 1 : -1, row = Math.floor(i / 2), size = r * 0.34 * c.eyeSize * (row ? 0.7 : 1);
+        const eye = grp(head, s * r * (0.4 + row * 0.12), r * (middle ? 0.6 : 0.13 + row * 0.27), r * (middle ? 0.62 : 0.86 - row * 0.3));
+        eye.rotation.set(middle ? -0.7 : 0, s * 0.55, s * 0.32);
+        add(eye, new THREE.CircleGeometry(size * 0.55, 6), glow(c.glow), 0, 0, r * 0.04).scale.y = 0.5;
+        add(eye, new THREE.PlaneGeometry(size * 0.12, size * 0.48), glow(DARK), 0, 0, r * 0.05);
+      }
     }
     if (dragon) {
       const colors = { skin, accent, dark, glow: glow(c.glow), bone: BONE };
@@ -173,12 +211,37 @@ export function buildCreature(c, kit) {
     if (kind === "pharaoh") { F = { y: 0, z: 0, rx: r * 0.72, ry: r * 0.9, rz: r * 0.76 }; headTop = [0, r, 0]; }
   }
   const faceZ = (x, y) => F.z + F.rz * Math.sqrt(Math.max(0.05, 1 - (x / F.rx) ** 2 - ((y - F.y) / F.ry) ** 2));
-  if (c.eyes && !dragon && c.head !== "pharaoh") for (const [fx, fy, size] of eyeSpots(c.eyes)) {
+  if (c.eyes && !dragon && !["pharaoh", "beast"].includes(c.head)) for (const [fx, fy, size] of eyeSpots(c.eyes)) {
     const muzzle = !ownHead && c.head !== "auto" && c.head !== "skull";
     const r = F.rx * 0.24 * size * c.eyeSize * (c.eyes > 5 ? 1.18 : 1) * (ownHead ? 1 : 1.05), x = fx * F.rx * 0.88, y = F.y + (fy + (muzzle ? 0.22 : 0)) * F.ry * 0.82;
     const eye = grp(head, x, y, faceZ(x, y) - r * 0.28); eye.rotation.set(-Math.max(0, fy) * 0.35, Math.asin(Math.max(-1, Math.min(1, x / F.rx))), 0);
-    sph(eye, r, dark, 0, 0, 0, 1, 1, 0.6, 8); sph(eye, r * 0.82, glow(c.glow), 0, 0, r * 0.28, 1, 1, 0.55, 8);
-    sph(eye, r * 0.48, glow(DARK), 0, 0, r * 0.6, 1, 1, 0.45, 8); sph(eye, r * 0.16, glow("#ffffff"), -r * 0.2, r * 0.22, r * 0.84, 1, 1, 0.6, 8);
+    const ball = (hex, q, at = 0, sx = 1, sy = 1, sz = 0.6) => sph(eye, r * q, hex, 0, 0, r * at, sx, sy, sz, 8);
+    const glint = (at) => sph(eye, r * 0.13, glow("#ffffff"), -r * 0.18, r * 0.22, r * at, 1, 1, 0.6, 6);
+    if (c.body === "squid") { ball(dark, 1); ball(glow(c.glow), 0.82, 0.28, 1, 1, 0.55); ball(glow(DARK), 0.48, 0.6, 1, 1, 0.45); glint(0.84); }
+    else if (c.body === "blob") { gel(ball(dark, 0.8, 0.35, 0.8, 1.15), shade(skin, -0.75)); glint(0.85); } // two see-through drops in the jelly
+    else if (c.body === "ooze") ball(glow(c.glow), 0.25, 0.45); // two small dots
+    else if (c.body === "bug") { ball(glow(shade(c.glow, -0.4)), 0.68, 0.25, 1, 1, 0.9); glint(0.9); } // a cluster of beads
+    else if (c.body === "orb") { // one watchful eye under heavy lids
+      eye.position.z -= r * 0.22; // sunk in its socket, still bulging enough to read side-on
+      ball("#e8ddc8", 0.98, 0.1, 1, 1, 1); ball(glow(c.glow), 0.66, 0.68, 1, 1, 0.6); ball(glow(DARK), 0.42, 1.03, 0.35, 1.2, 0.3); sph(eye, r * 0.07, glow("#ffffff"), -r * 0.16, r * 0.2, r * 1.19);
+      for (const [from, len, tip] of [[0, 0.34, 0.5], [0.74, 0.26, -0.35]]) add(eye, new THREE.SphereGeometry(r * 1.1, 10, 4, 0, Math.PI * 2, Math.PI * from, Math.PI * len), skin, 0, 0, r * 0.12).rotation.x = tip;
+    } else { // a narrow glare in a dark socket
+      const s = Math.sign(x);
+      ball(glow(DARK), 0.85, 0.2, 1.1, 0.75, 0.5);
+      eye.rotation.z = s * 0.3;
+      add(eye, new THREE.CircleGeometry(r * 0.62, 6), glow(c.glow), 0, 0, r * 0.66).scale.y = 0.45;
+      add(eye, new THREE.PlaneGeometry(r * 0.14, r * 0.46), glow(DARK), 0, 0, r * 0.67);
+    }
+  }
+  const brutish = c.body === "brute" && c.head === "auto", spidery = c.body === "bug" && c.head === "auto";
+  if (brutish) { // heavy brow, broad nose, a jaw that juts past it
+    const r = F.rx;
+    for (const s of [-1, 1]) {
+      box(head, r * 0.85, r * 0.26, r * 0.45, shade(skin, -0.12), s * r * 0.38, r * 0.4, r * 0.8).rotation.set(0.2, s * 0.35, s * 0.28);
+      cone(head, r * 0.24, r * 0.8, skin, s * r * 1.15, r * 0.05, 0, 4).rotation.z = -s * 1.35;
+    }
+    sph(head, r * 0.24, shade(skin, -0.1), 0, -r * 0.1, r * 0.95, 1.3, 0.9, 0.9, 6);
+    sph(head, r * 0.82, skin, 0, -r * 0.55, r * 0.28, 1.15, 0.62, 1, 8);
   }
   if (c.mouth === "tentacles") { // a mind flayer's face: a beard of writhing feelers
     const w = F.rx, y = dragon ? -w * 0.3 : F.y - F.ry * 0.4, z = dragon ? w * 2.1 : c.head === "beast" ? w * 1.4 : faceZ(0, y);
@@ -204,9 +267,22 @@ export function buildCreature(c, kit) {
         rod(g, from, to, w * 0.21 * (1 - (j - 1) / 5.5), w * 0.21 * (1 - j / 5.5), j > 3 ? shade(accent, 0.3) : accent); from = to;
       }
     }
-  } else if (c.mouth !== "none" && (!dragon || c.mouth === "smile" || c.mouth === "beak")) {
+  } else if (brutish && c.mouth === "fangs") { // an underbite: tusks standing up from the lower lip
+    const r = F.rx;
+    box(head, r * 1.15, r * 0.1, r * 0.2, DARK, 0, -r * 0.42, r * 1.02);
+    for (const s of [-1, 1]) {
+      cone(head, r * 0.15, r * 0.65, BONE, s * r * 0.48, -r * 0.18, r * 1.1, 4).rotation.z = -s * 0.2;
+      cone(head, r * 0.07, r * 0.22, BONE, s * r * 0.17, -r * 0.33, r * 1.12, 3);
+    }
+  } else if (spidery && c.mouth === "fangs") { // two thick jaws with hooked fangs
+    const r = F.rx;
+    for (const s of [-1, 1]) {
+      sph(head, r * 0.34, dark, s * r * 0.34, -r * 0.6, r * 0.82, 1, 1.4, 1, 8);
+      cone(head, r * 0.13, r * 0.75, BONE, s * r * 0.3, -r * 1.25, r * 0.9, 4).rotation.z = Math.PI - s * 0.3;
+    }
+  } else if (c.mouth !== "none" && (!(dragon || c.head === "beast") || c.mouth === "smile" || c.mouth === "beak")) {
     const snouted = !ownHead && c.head === "beast";
-    const y = F.y - F.ry * (snouted ? 0.55 : 0.5), z = dragon ? F.rz * 2.45 : snouted ? F.rz * 1.2 : faceZ(0, y), w = F.rx * (snouted ? 0.35 : 0.45);
+    const y = F.y - F.ry * (snouted ? 0.55 : c.body === "blob" ? 0.3 : 0.5), z = dragon ? F.rz * 2.45 : snouted ? F.rz * 1.97 : c.body === "blob" ? faceZ(0, y) + F.rz * 0.09 : faceZ(0, y), w = F.rx * (snouted ? 0.35 : 0.45);
     if (c.mouth === "smile") add(head, new THREE.TorusGeometry(w * 0.6, w * 0.09, 4, 8, Math.PI), DARK, 0, y + w * 0.2, z + 0.05).rotation.z = Math.PI;
     if (c.mouth === "beak") cone(head, w * 0.5, w, "#f0c46a", 0, y, z + w * 0.15, 4).rotation.x = Math.PI * 0.72;
     if (c.mouth === "fangs") { box(head, w * 1.3, w * 0.12, w * 0.2, DARK, 0, y, z); for (const s of [-1, 1]) cone(head, w * 0.17, w * 0.75, "#f8f2e2", s * w * 0.45, y - w * 0.38, z + 0.05, 3).rotation.x = Math.PI; }
@@ -278,6 +354,15 @@ export function buildCreature(c, kit) {
       } else if (c.limbs === "spider") {
         const knee = [s * 3.4 * ll, 2.6 * ll, spread * 3.6], foot = [s * 6.2 * ll, ground, spread * 7.5];
         rod(g, [0, 0, 0], knee, 0.55 * k, 0.35 * k, skin); sph(g, 0.45 * k, accent, ...knee); rod(g, knee, foot, 0.35 * k, 0.08, dark);
+      } else if (c.body === "beast") { // a hunting animal's legs: shoulder and elbow in front, haunch, knee and hock behind
+        const t = k * Math.min(1.3, Math.sqrt(4 / c.count));
+        // [y, half width, half depth, out, forward]
+        const rings = spread > 0 && pairs > 1
+          ? [[1.2, 0.5, 0.8, 0, -0.1], [0.3, 1, 1.35, 0, 0], [-0.9, 0.85, 1.05, 0.15, -0.1], [ground * 0.45, 0.55, 0.65, 0.2, -0.35], [ground * 0.75, 0.42, 0.45, 0.25, 0.05], [ground + 0.5, 0.45, 0.5, 0.25, 0.25]]
+          : [[1.1, 0.5, 0.9, 0, 0], [0.1, 1.05, 1.6, 0, 0.1], [-1.3, 0.85, 1.25, 0.15, 0.55], [ground * 0.45, 0.55, 0.7, 0.2, 0.95], [ground * 0.72, 0.38, 0.42, 0.25, -0.55], [ground + 0.5, 0.42, 0.45, 0.25, 0]];
+        T(g, rings.map(([y, x, z, out, fwd]) => [y, x * t, z * t, s * out, fwd]), { n: 8, cols: [skin] });
+        T(g, [[-0.55, 0.4, 0.3, 0.35], [0.2, 0.75, 0.5, 0.5], [1, 0.8, 0.42, 0.42], [1.45, 0.55, 0.25, 0.28]].map(([z, x, y, up]) => [z, x * t, y, s * 0.25, ground + up]), { n: 8, axis: "z", cols: [shade(skin, -0.18)] });
+        for (const x of [-0.45, 0, 0.45]) cone(g, 0.16 * t, 0.65, BONE, s * 0.25 + x * t, ground + 0.22, 1.6, 3).rotation.x = Math.PI / 2 + 0.3;
       } else {
         const t = k * Math.min(1.3, Math.sqrt(4 / c.count)), knee = [s * 0.35, ground * 0.5, 0.5], foot = [s * 0.4, ground + 0.4, 0.1];
         rod(g, [0, 0.3, 0], knee, 1.25 * t, 0.8 * t, skin); rod(g, knee, foot, 0.8 * t, 0.55 * t, skin);
@@ -287,6 +372,14 @@ export function buildCreature(c, kit) {
     }
   }
   if (c.arms !== "none") for (const s of [-1, 1]) {
+    if (c.body === "ooze") { // heavy pouring arms that swell into big dripping hands
+      const g = joint(model, "arm", s * 3.3 * k, lift + 10.4, 0, s), hand = oozeHand(s, ll);
+      sweep([[0, 0, 0, 1.6], [s * 1.6 * ll, -1 * ll, -0.2, 1.25], [s * 2.6 * ll, -2.8 * ll, 0, 0.85], [s * 3 * ll, -4.2 * ll, hand[2] * 0.6, 1.2], [...hand, 1.35]], () => skin, g);
+      sph(g, 1.45 * k, skin, ...hand, 1, 0.9, 1, 8);
+      for (const [x, fwd] of [[-1, 0.8], [0, 1.6], [1, 0.9]]) { const tip = [hand[0] + x * 1.5 * k, hand[1] - 1.9, hand[2] + fwd]; rod(g, hand, tip, 0.65 * k, 0.22, skin); sph(g, 0.3, pale, ...tip); }
+      for (const [x, y, z, r] of [[1.8, -3.4, 0, 0.4], [2.4, -5.9, 0.6, 0.3], [3.2, -8.4, 1.8, 0.22]]) sph(g, r, pale, s * x * ll, y * ll, z * ll, 0.8, 1.6, 0.8);
+      continue;
+    }
     const y = c.body === "brute" ? 5.8 : Math.min(B.mid + 0.6, 4), z = c.body === "beast" || c.body === "bug" ? 2.8 : 0.4;
     const g = joint(model, "arm", s * B.rx * 0.92, lift + y, z, s), reach = (c.body === "brute" ? 1 : 0.8) * ll;
     const elbow = [s * 1.8 * reach, -2.4 * reach, 0.6], hand = [s * 2.0 * reach, -4.6 * reach, 2.6 * reach];
@@ -322,6 +415,8 @@ export function buildCreature(c, kit) {
       }
     }
   }
+
+  if (c.body === "ooze") model.traverse((o) => { if (o.isMesh && !o.material.isMeshBasicMaterial) gel(o); }); // all jelly but what glows
 
   const height = lift + (ownHead ? B.top : Math.max(B.top, B.headAt[1] + 2.2 * c.headSize)) + (c.horns === "none" ? 0 : 2) + (c.tail === "stinger" ? 1.5 : 0);
   return { model, limbs, sc: c.size, height: height * c.size, floating, aura: c.aura === "yes" ? c.glow : null };

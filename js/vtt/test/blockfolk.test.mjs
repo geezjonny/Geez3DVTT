@@ -21,7 +21,7 @@ test("the female body and heroic head are kept, and every sculpted race has both
   const h = cleanHero({ race: "Elf", cls: "Wizard", sex: "female", head: "heroic" });
   assert.deepEqual([h.sex, h.head, cleanHero({ race: "Elf", cls: "Wizard" }).sex], ["female", "heroic", "male"]);
   // these have no sculpt of their own; blockfolk.js lends them a neighbour's
-  const borrowed = ["Zombie", "Kobold", "Dryad", "Mermaid", "Half-Elf", "Demon", "Changeling", "Mushroomkin"];
+  const borrowed = ["Zombie", "Kobold", "Dryad", "Mermaid", "Half-Elf", "Demon", "Changeling", "Mushroomkin", "Slime"];
   for (const race of Object.keys(RACES).filter((r) => !borrowed.includes(r))) {
     for (const name of ["head." + race, "head." + race + ".f"]) {
       assert.equal(RACE_FACE[name.slice(5)]?.filter(Number.isFinite).length, 4, name);

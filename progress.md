@@ -2,6 +2,10 @@
 
 ## 2026-12-17
 
+- Blockcreature: sculpted four-legged body, legs and dragon neck; a wolf head; a new face per body type; a bulging eyeball on the Floating eye.
+- Slime is now a see-through humanoid ooze (new `ooze` body) with two dot eyes, and a playable Blockfolk race drawn as the same model (keeps skin colour, height and held items only).
+- Fixed `blockfolk.html` not starting (no rows for Gloves and Boots).
+- Left: the dragon head and chest rework was undone (too much). Not checked: animations, the table, the brick look.
 - Blockitem item creator (`blockitem.html`, `js/vtt/blockitem*.js`, `js/vtt/cards.js`), copied from GeezWorldsmith: shape, craft and roll items; FX follow what the item does.
 - Left: not wired to tokens, loot or the table.
 - Every race: torso, legs and neck 25% deeper (`DEEP`), head 15% bigger (`HEAD`). Still slim from the side; could go to 40%. Not checked on screen here.

@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RACES, SCALE, UPI, PARTS, SLIDERS } from "./blockfolk-data.js";
-import { buildCreature, moveCreature, clipped } from "./blockcreature.js";
+import { buildCreature, moveCreature, clipped, oozeHand } from "./blockcreature.js";
+import { cleanCreature, PRESETS } from "./blockcreature-data.js";
 import { RACE_PARTS, RACE_FACE } from "./raceparts-data.js";
 
 const BONE='#e8dfc8',FUR='#8a6a4a';
@@ -19,6 +20,8 @@ const MK=(o)=>new THREE.MeshStandardMaterial(Object.assign({vertexColors:true,fl
 const BASE=MK({}),DBL=MK({side:THREE.DoubleSide}),METALM=MK({roughness:.3,metalness:.7}),METALD=MK({roughness:.3,metalness:.7,side:THREE.DoubleSide});
 const cache={};
 const glow=hex=>cache['g'+hex]||(cache['g'+hex]=new THREE.MeshBasicMaterial({color:hex}));
+const GEL=MK({transparent:true,opacity:.85,roughness:.25,userData:{gel:true}}); // see-through, wet-looking
+const gel=(mesh,hex)=>{if(hex)mesh.geometry=solid(mesh.geometry,hex);mesh.material=GEL;return mesh};
 const MM=hex=>({metal:hex});
 const haloT=tex(64,64,x=>{const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64)});
 haloT.magFilter=haloT.minFilter=THREE.LinearFilter;
@@ -58,7 +61,7 @@ function racePart(p,name,colors,fit=v=>v,muzzle){const {v,f}=RACE_PARTS[name];
    const mid=a=>(v[t[0]*3+a]+v[t[1]*3+a]+v[t[2]*3+a])/3,out=muzzle&&(slot==='skin'||slot==='shade')&&mid(2)>112&&mid(1)<115?nose:pos;
    for(const k of t){const [x,y,z]=fit([v[k*3]/100,v[k*3+1]/100,v[k*3+2]/100]);out.push(s*x,y,z)}}
   for(const [points,hex] of [[pos,colors[slot]],[nose,muzzle]])if(points.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));add(p,g,hex)}}}
-const BORROWS={'Half-Elf':'Elf',Dryad:'Elf',Mermaid:'Elf',Changeling:'Human',Zombie:'Human',Mushroomkin:'Human',Demon:'Tiefling',Kobold:'Dragonborn'};
+const BORROWS={'Half-Elf':'Elf',Dryad:'Elf',Mermaid:'Elf',Changeling:'Human',Zombie:'Human',Mushroomkin:'Human',Slime:'Human',Demon:'Tiefling',Kobold:'Dragonborn'};
 // races with no sculpt of their own borrow the closest head, until they get one
 for(const [race,from] of Object.entries(BORROWS))
  for(const f of ['','.f']){RACE_PARTS['head.'+race+f]=RACE_PARTS['head.'+from+f];RACE_FACE[race+f]=RACE_FACE[from+f]}
@@ -682,24 +685,37 @@ export function applyPose(r,pose,t){const [A,B]=r.arms,[L0,L1]=r.legs;
 
 // ---- minis for the table: a human about 1.15 squares tall ----
 const SIZE = 1.15 / (68 * UPI), heroes = new Map();
-// One geometry for lit faces and one for glowing ones; `at` places each mesh.
+// One geometry each for lit, glowing and gel faces; `at` places each mesh.
 function bake(meshes, at) {
-  const lit = [], glowing = [];
+  const lit = [], glowing = [], sheer = [];
   for (const o of meshes) {
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), glows = o.material.isMeshBasicMaterial;
     g.deleteAttribute("uv");
     if (glows) { const c = o.material.color; g.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3)); }
-    (glows ? glowing : lit).push(g.applyMatrix4(at(o)));
+    (o.material.userData.gel ? sheer : glows ? glowing : lit).push(g.applyMatrix4(at(o)));
   }
-  return [lit, glowing].map((list) => { if (!list.length) return null; const g = mergeGeometries(list); list.forEach((x) => x.dispose()); g.userData.shared = true; return g; });
+  return [lit, glowing, sheer].map((list) => { if (!list.length) return null; const g = mergeGeometries(list); list.forEach((x) => x.dispose()); g.userData.shared = true; return g; });
 }
 // what a monster is built from
-const kit = () => { jr = rng(11); return { grp, sph, cyl, cone, box, add, T, glow, shade, random: rng, MM, GOLD }; };
+const kit = () => { jr = rng(11); return { grp, sph, cyl, cone, box, add, T, glow, gel, shade, random: rng, MM, GOLD }; };
+// The playable Slime is the Slime monster itself, in the hero's colour and height, holding the hero's gear.
+function slimeHero(hero) {
+  const m = buildCreature(cleanCreature({ ...PRESETS.Slime, creature: "monster", skin: hero.skin, size: PRESETS.Slime.size * (hero.height || 1) }), kit());
+  S = { ...hero }; refs = { orbs: [] };
+  for (const [name, side] of [[hero.main, -1], [hero.off, 1]]) {
+    const arm = name && name !== "none" && m.limbs.find((l) => l.kind === "arm" && l.side === side);
+    if (!arm) continue;
+    const g = item(name); g.scale.setScalar(0.5); g.position.set(...oozeHand(side, 1));
+    if (!["shield", "towershield", "buckler", "book", "orb", "bow", "lute"].includes(name)) g.rotation.x = Math.PI / 2.6;
+    arm.node.add(g);
+  }
+  return m;
+}
 // A figure built once: merged whole for standing still, and merged per joint for moving.
 function template(hero) {
   const key = JSON.stringify(hero);
   if (heroes.has(key)) return heroes.get(key);
-  const beast = hero.creature ? buildCreature(hero, kit()) : null, { model, refs: r } = beast ? { model: beast.model, refs: {} } : buildHero(hero);
+  const beast = hero.creature ? buildCreature(hero, kit()) : hero.race === "Slime" ? slimeHero(hero) : null, { model, refs: r } = beast ? { model: beast.model, refs: {} } : buildHero(hero);
   if (beast) model.scale.setScalar(beast.sc); else { const { y } = applyPose(r, "idle", 0); if (r.guardian) model.position.y = y * r.sc; } // bent knees: drop to stay on the ground
   model.updateMatrixWorld(true);
   const joints = beast ? [model, ...beast.limbs.map((l) => l.node)] : [model, ...r.legs.flatMap((l) => [l.hip, l.knee]), ...r.arms.flatMap((a) => [a.sh, a.el]), r.neck, ...(r.back || []).flatMap((l) => [l.hip, l.knee])], owned = joints.map(() => []), all = [], live = new Map(); // live: groups marked userData.live stay separate so they can move
@@ -728,7 +744,8 @@ export function forgetMini(hero) {
 // looks: the [lit, glowing] materials. pose(null) shows the cheap still figure; pose(name, seconds) the jointed one.
 export function makeMini(hero, looks) {
   const m = template(hero), group = new THREE.Group();
-  const dress = (into, parts) => { parts.forEach((g, k) => { if (g) into.add(new THREE.Mesh(g, looks[k])); }); return into; };
+  let sheer = null;
+  const dress = (into, parts) => { parts.forEach((g, k) => { if (g) into.add(new THREE.Mesh(g, k < 2 ? looks[k] : sheer ||= Object.assign(looks[0].clone(), { transparent: true, roughness: 0.25, opacity: 0.85 * (looks[0].opacity ?? 1) }))); }); return into; };
   const still = dress(new THREE.Group(), m.still), nodes = m.nodes.map((n) => dress(new THREE.Group(), n.parts)), rig = nodes[0];
   m.nodes.forEach((n, i) => { if (!i) return; nodes[i].position.copy(n.position); nodes[i].rotation.copy(n.rotation); nodes[n.parent].add(nodes[i]); });
   const moving = m.live.flatMap(({ move, joint, stand, hang, parts }) => [[still, stand], [nodes[joint], hang]].map(([into, at]) => {
