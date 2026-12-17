@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Blockitem item creator (`blockitem.html`, `js/vtt/blockitem*.js`, `js/vtt/cards.js`), copied from GeezWorldsmith: shape, craft and roll items; FX follow what the item does.
+- Left: not wired to tokens, loot or the table.
 - Every race: torso, legs and neck 25% deeper (`DEEP`), head 15% bigger (`HEAD`). Still slim from the side; could go to 40%. Not checked on screen here.
 - Mushroomkin redone: floppy cap, chubby face, scarf, ragged tunic, pack with toadstools; any size from Small to giant (default Medium).
 - New `toadstool` hat: on a Mushroomkin it gives a lean, normal-height body with glowing cracks (with dark skin, claws and talons).
