@@ -290,10 +290,15 @@ export function buildHero(hero){
  S={...Object.fromEntries([...Object.entries(PARTS).map(([k,v])=>[k,v[0]]),...Object.keys(SLIDERS).map(k=>[k,1])]),...hero};const model=new THREE.Group();refs={orbs:[],fwd:[false,false],capeSegs:[]};jr=rng(hash(S.race+S.cls+S.skin+S.top));
  const thrall=refs.thrall=S.alt==='thrall'; // an alternate of any hero: drained skin, blank violet eyes, slack stance
  if(thrall)Object.assign(S,{skin:mix(S.skin,'#8b86a8',.45),eyeGlow:'#d9b8ff',eyeDark:'#2a0f45'});
+ const shroom=S.race==='Mushroomkin',stalk=shroom&&S.style==='bare';
+ const lean=shroom&&S.hat==='toadstool';
+ if(shroom&&!lean)Object.assign(S,{legLen:S.legLen*.55,armLen:S.armLen*.78,thick:S.thick*1.2,build:S.build*1.2});
+ if(lean)Object.assign(S,{thick:S.thick*1.35,build:S.build*1.08});
+ if(stalk)S.bot=shade(S.skin,-.08);
  const R=RACES[S.race],[rsc,rlk]=SCALE[S.barkSkin?'Human':S.race],sc=rsc*S.height*(S.barkSkin?2:1),lk=rlk*S.legLen,st=S.style,sk=S.head==='skull'?BONE:S.skin,w=(R.w||1)*S.build,dw=.5+.5*w,hk=(R.head||1)*(rsc<.8?1.12:1)*S.headSize,hc=S.hairC,top=S.top,bot=S.bot,trim=S.trim,al=S.armLen,flesh=S.skin;
  const pick=(chosen,own)=>chosen==='race'?own:chosen,ears=pick(S.ears,R.ears),has=v=>v==='none'?undefined:v,horns=has(pick(S.horns,R.horns)),tail=has(pick(S.tail,R.tail)),shoulders=S.shoulders==='auto'?{plate:'plate',leather:'pad',studded:'pad',hide:'fur',scale:'pad',bare:'tuft'}[st]||'none':S.shoulders;
  const metal=st==='plate',bare=st==='bare',chain=st==='chain',hide=st==='hide',leathery=st==='leather'||st==='studded',covered=['hood','helm','horned','bandana'].includes(S.hat),gold=trim===METAL?GOLD:trim;
- const shirt=bare?flesh:metal?METAL:chain?shade(METAL,-.28):hide?FUR:top,bootC=metal?shade(METAL,-.3):'#3a2a20',beltC=st==='robe'?trim:'#3a2618';
+ const shirt=bare?flesh:metal?METAL:chain?shade(METAL,-.28):hide?FUR:top,bootC=stalk?shade(flesh,-.16):metal?shade(METAL,-.3):'#3a2a20',beltC=stalk?flesh:st==='robe'?trim:'#3a2618';
  const fem=S.sex==='female',B=S.torso==='heroic'&&heroTorso(S.race,fem),thighL=4.4*lk,shinL=4.65*lk,hipY=thighL+shinL+.55,shY=hipY+4.6,shX=1.86*w*(B?B.shoulder:({broad:1.16,slim:.9}[S.torso]||1)*(fem?.9:1)),wa=w*1.24*S.thick*({muscular:1.35,bone:.6}[S.arms]||1)*(B?B.arm:fem?.86:1),wl=w*1.16*S.thick*(S.legs==='bone'?.55:1)*(B?B.leg:fem?.94:1);
  // torso shapes widen or narrow the rings by height
  const shaped=rings=>rings.map(([y,rx,rz,ox=0,oz=0])=>{if(B)return[y,rx*B.x(y),rz*B.z(y),ox,oz+B.push(y)];const [a,b]=y>5?[1,1]:S.torso==='slim'?[.84,.86]:S.torso==='broad'&&y>=2.4?[1.22,1.08]:S.torso==='belly'&&y>=0&&y<3?[1.15,1.5]:[1,1];const [c,d]=!fem||y>5?[1,1]:y<1?[1.06,1.02]:y<3?[.84,.9]:[.92,1.06];return[y,rx*a*c,rz*b*d,ox,oz+(b>1.4?.2:0)]});
@@ -304,13 +309,13 @@ export function buildHero(hero){
   {n:7,cols:[bot,bot,beltC,shirt,shirt,shirt,bare?flesh:metal?METAL:trim]},0,hipY,0);
  const horse=S.legs==='centaur';
  const ring=(rings,c,o={})=>T(model,shaped(rings),{n:7,dbl:1,cols:[c],cap0:false,cap1:false,...o},0,hipY,0);
- if(!bare){ring([[.98,1.35*w,.85*dw],[1.42,1.29*w,.82*dw]],beltC);const z=.88*dw*deep(1.2);box(model,.62,.52,.1,MM(gold),0,hipY+1.2,z);box(model,.34,.28,.06,beltC,0,hipY+1.2,z+.05);box(model,.3,.07,.05,MM(gold),.05,hipY+1.2,z+.09);
+ if(stalk){}else if(!bare){ring([[.98,1.35*w,.85*dw],[1.42,1.29*w,.82*dw]],beltC);const z=.88*dw*deep(1.2);box(model,.62,.52,.1,MM(gold),0,hipY+1.2,z);box(model,.34,.28,.06,beltC,0,hipY+1.2,z+.05);box(model,.3,.07,.05,MM(gold),.05,hipY+1.2,z+.09);
   if(!metal)ring([[4.82,1.38*w,.78*dw,0,.04],[5.12,.82*w,.6*dw,0,.02]],trim)}
  else box(model,.4,.36,.1,MM(GOLD),0,hipY+1.2,.84*dw*deep(1.2));
  // animal legs keep the same hip and knee joints, so every pose still works
- const animalLeg=(x,z,s,kind)=>{const hip=grp(model,x,hipY,z),bird=kind==='talons',paw=kind==='paws',fur=kind==='goat'||kind==='centaur'||kind==='front'?hc:bird?'#d9a03a':sk,ld=dw*S.thick*(B?B.leg:1),t=bird?.72:1;
+ const animalLeg=(x,z,s,kind)=>{const hip=grp(model,x,hipY,z),bird=kind==='talons',paw=kind==='paws',fur=kind==='goat'||kind==='centaur'||kind==='front'?hc:bird?(shroom?shade(sk,-.15):'#d9a03a'):sk,ld=dw*S.thick*(B?B.leg:1),t=bird&&!shroom?.72:1;
   const bend=kind==='front'?0:1;
-  T(hip,[[.3,.68*wl,.7*ld],[0,.78*wl,.82*ld],[-1.8*lk,.7*wl*t,.78*ld*t,0,.25],[-thighL,.34*wl*t,.36*ld*t,0,.55]],{n:6,cols:[bird?sk:fur]});
+  T(hip,[[.3,.68*wl,.7*ld],[0,.78*wl,.82*ld],[-1.8*lk,.7*wl*t,.78*ld*t,0,.25],[-thighL,.34*wl*t,.36*ld*t,0,.55]],{n:6,cols:[shroom&&bird?S.bot:bird?sk:fur]});
   const knee=grp(hip,0,-thighL,0);
   T(knee,[[0,.34*wl*t,.36*ld*t,0,.55],[-.55*shinL,.23*wl*t,.25*ld*t,0,-.7*bend],[-.66*shinL,.26*wl*t,.28*ld*t,0,-.75*bend],[-shinL+.1,.2*wl*t,.22*ld*t,0,-.05]],{n:6,cols:[fur]});
   const ank=grp(knee,0,-shinL,0);
@@ -337,7 +342,7 @@ export function buildHero(hero){
   else if(S.boots==='leather'&&plain)boot(grp(ank)),ank.scale.set(wl,1,wl);
   else T(ank,[[-.35,.28*wl,.24,0,-.2],[.25,.32*wl,.27,0,-.24],[1.0,.3*wl,.18,0,-.33],[1.4,.2*wl,.11,0,-.38]],{n:6,axis:'z',metal:lm,cols:[plain?bootC:legC]});
   return{hip,knee,s}});
- if(!horse&&(st==='cloth'||leathery||bare||hide||chain||st==='scale')){const L=bare?-1.1:st==='cloth'?-1.9:hide?-1.6:chain?-1.5:-1.0;T(model,shaped([[1.4,1.28*w,.82*dw],[.4,1.5*w,.95*dw],[L,1.66*w,1.04*dw]]),{n:7,dbl:1,cols:[bare?'#8a6a4a':hide?FUR:chain?shade(METAL,-.28):top],cap0:false,cap1:false},0,hipY,0);const up=.28/(.4-L);ring([[L+.28,(1.66-.16*up)*w*1.015,(1.04-.09*up)*dw*1.015],[L-.03,1.69*w,1.06*dw]],bare?'#6b4a2e':hide?shade(FUR,-.25):chain?shade(METAL,-.4):trim)}
+ if(!horse&&!stalk&&(st==='cloth'||leathery||bare||hide||chain||st==='scale')){const L=bare?-1.1:st==='cloth'?-1.9:hide?-1.6:chain?-1.5:-1.0;T(model,shaped([[1.4,1.28*w,.82*dw],[.4,1.5*w,.95*dw],[L,1.66*w,1.04*dw]]),{n:7,dbl:1,cols:[bare?'#8a6a4a':hide?FUR:chain?shade(METAL,-.28):top],cap0:false,cap1:false},0,hipY,0);const up=.28/(.4-L);ring([[L+.28,(1.66-.16*up)*w*1.015,(1.04-.09*up)*dw*1.015],[L-.03,1.69*w,1.06*dw]],bare?'#6b4a2e':hide?shade(FUR,-.25):chain?shade(METAL,-.4):trim)}
  if(st==='coat'&&!horse){T(model,shaped([[4.7,1.84*w,.98*dw],[3.8,1.8*w,1.04*dw,0,.1],[1.4,1.36*w,.88*dw],[0,1.6*w,1.0*dw],[-thighL+.3,1.95*w,1.18*dw]]),{n:9,dbl:1,cols:[top],cap0:false,cap1:false},0,hipY,0);
   [-1,1].forEach(s=>{box(model,.34,3.6,.16,trim,s*.5,hipY+3.1,1.12*dw*deep(3.1)).rotation.z=-s*.2;for(let k=0;k<3;k++)sph(model,.15,MM(GOLD),s*.28,hipY+1.9+k*.55,1.07*dw*deep(1.9+k*.55))});ring([[-thighL+.68,1.9*w,1.15*dw],[-thighL+.27,1.98*w,1.21*dw]],trim)}
  if(st==='studded')for(let row=0;row<4;row++)for(let k=-2;k<=2;k++)sph(model,.14,MM(METAL),k*.52*w+(row%2)*.2,hipY+1.9+row*.65,(1.07-Math.abs(k)*.11)*dw*deep(1.9+row*.65));
@@ -347,11 +352,11 @@ export function buildHero(hero){
  if(st==='robe'&&!horse)T(model,(B?shaped:r=>r)([[1.4,1.28*w,.82*dw],[0,1.55*w,.98*dw],[-hipY*.5,1.7*w,1.08*dw],[-hipY+.9,1.95*w,1.22*dw],[-hipY+.35,2.0*w,1.26*dw]]),{n:8,dbl:1,cols:[top,top,top,trim],cap0:false,cap1:false},0,hipY,0);
  if(metal){ring([[1.2,1.36*w,.87*dw],[1.55,1.38*w,.89*dw,0,.02]],gold,{metal:1});ring([[4.85,1.6*w,.86*dw,0,.04],[5.22,.7,.6]],gold,{metal:1});T(model,shaped([[1.25,1.32*w,.84*dw],[2.6,1.5*w,.96*dw,0,.08],[3.8,1.78*w,1.05*dw,0,.12],[4.6,1.86*w,.96*dw,0,.04],[5.2,.66,.56]]),{n:7,metal:1,cols:[METAL]},0,hipY,0);
   if(!horse){box(model,1.36*w,3.2,.1,top,0,hipY-.3,.95*dw*deep(-.3));box(model,.3,3.2,.12,gold,0,hipY-.3,.96*dw*deep(-.3));box(model,1.42*w,.24,.14,gold,0,hipY-1.85,.96*dw*deep(-.3))}}
- if(leathery||bare){const sp=box(model,.32,4.9,.1,bare?top:trim,0,hipY+3.0,1.1*dw*deep(3));sp.rotation.z=.66}
+ if((leathery||bare)&&!stalk){const sp=box(model,.32,4.9,.1,bare?top:trim,0,hipY+3.0,1.1*dw*deep(3));sp.rotation.z=.66}
  if(st==='cloth'||leathery)box(model,.55,.65,.35,LEATHER,.95*w,hipY+1.0,.72*dw*deep(1)).rotation.y=-.4;
  // bone and metal arms replace sleeves, armour and hands; bare skin shows on muscular and clawed arms
  const own={bone:BONE,metal:METAL}[S.arms],skinArm=bare||hide||S.arms==='muscular'||S.arms==='claws',am=S.arms==='metal'?1:0;
- const sleeve=own||(skinArm?flesh:metal?METAL:chain?shade(METAL,-.28):top),fore=own||(skinArm?flesh:sleeve),cuffC=own||(metal?METAL:skinArm?LEATHER:trim),handC=own||(metal?shade(METAL,-.1):flesh),armour=metal&&!own,ad=dw*S.thick*({muscular:1.35,bone:.6}[S.arms]||1);
+ const sleeve=own||(skinArm?flesh:metal?METAL:chain?shade(METAL,-.28):top),fore=own||(skinArm?flesh:sleeve),cuffC=own||(stalk?flesh:metal?METAL:skinArm?LEATHER:trim),handC=own||(metal?shade(METAL,-.1):flesh),armour=metal&&!own,ad=dw*S.thick*({muscular:1.35,bone:.6}[S.arms]||1);
  refs.arms=[-1,1].map(s=>{const big=!!S.barkArm&&s<0,al=S.armLen*(big?1.3:1),sh=grp(model,s*shX*(big?1.18:1),shY,0);
   T(sh,[[.22,.4*wa,.42*ad],[0,.44*wa,.44*ad],[-.5*al,.42*wa,.42*ad],[-1.8*al,.34*wa,.35*ad],[-2.9*al,.29*wa,.3*ad]],{n:6,metal:am,cols:[sleeve]});
   const el=grp(sh,0,-2.9*al,0);
@@ -380,12 +385,13 @@ export function buildHero(hero){
  // faceless faceted head (narrow egg, reference proportions)
  const neck=refs.neck=grp(model,0,hipY+5.15,0);
  const nk=B?B.neck:1;T(neck,[[-.25,.44*nk,.42*nk],[.7,.37*nk,.38*nk,0,.04]],{n:6,cols:[sk]});
- const shape=S.head,heroic=shape==='heroic',beast=shape==='beast'||(R.snout&&shape!=='skull'&&shape!=='bird'&&!heroic),noFace=shape==='skull'||shape==='bird';
- const head=refs.head=grp(neck,0,.62,0);head.scale.set(.82*hk,1.04*hk,.9*hk);
+ const shape=S.head,heroic=shape==='heroic'&&!shroom,beast=shape==='beast'||(R.snout&&shape!=='skull'&&shape!=='bird'&&!heroic),noFace=shape==='skull'||shape==='bird';
+ const head=refs.head=grp(neck,0,shroom?.05:.62,0);head.scale.set(.82*hk,1.04*hk,.9*hk);if(shroom)head.scale.multiply(new THREE.Vector3(...(lean?[1.15,1.05,1.1]:[1.5,1.15,1.35])));
  const jaw=S.beard==='stubble'?mix(sk,hc,.35):sk;
  const heroC={skin:sk,shade:shade(sk,-.12),dark:shade(sk,-.62),lip:mix(sk,'#8a3a3a',fem?.55:.35),bone:'#efe2c4',horn:S.race==='Tiefling'?'#4a3238':'#d8c8a8',hair:S.hair==='bald'||covered?shade(sk,-.4):hc,inner:mix(sk,'#6a2a2a',.28),white:'#f4f0e8'};
  const longer=heroic&&SNOUTS[S.race]&&snout(SNOUTS[S.race]);
- if(heroic)racePart(head,'head.'+S.race+(fem?'.f':''),heroC,longer||undefined,longer?mix(sk,'#f3dfb4',.38):undefined);
+ if(shroom&&shape==='heroic')T(head,[[-.35,.6,.6],[.1,1.0,.98],[.7,1.13,1.06],[1.4,.98,.98],[2.0,.8,.8]],{n:10,cols:[shade(sk,-.1),sk,sk,sk]});
+ else if(heroic)racePart(head,'head.'+S.race+(fem?'.f':''),heroC,longer||undefined,longer?mix(sk,'#f3dfb4',.38):undefined);
  else if(shape==='square')box(head,1.9,2.25,1.8,sk,0,1.15);
  else if(shape==='round')T(head,[[0,.6,.6,0,.2],[.35,1.0,.98,0,.05],[.85,1.15,1.08],[1.35,1.16,1.08],[1.85,1.0,.97],[2.3,.55,.55]],{n:8,cols:[jaw,jaw,sk]});
  else if(shape==='long')T(head,[[-.55,.34,.4,0,.42],[.1,.66,.74,0,.24],[.75,.86,.98,0,.08],[1.15,.92,1.04,0,.04],[1.8,.92,1.04],[2.4,.78,.9,0,-.05],[2.85,.36,.46,0,-.08]],{n:8,cols:[jaw,jaw,sk]});
@@ -407,15 +413,15 @@ export function buildHero(hero){
   else disc(g,shape==='skull'?.1:.17,R.glow||shape==='skull'?glow(shade(S.eye,.15)):shade(S.eye,-.78),0,0,.016,.82,1.08);   // solid dark oval eye
   if(shape!=='skull'){if(!S.eyeGlow){disc(g,.055,glow('#ffffff'),s*.035,.075,.026,1,1,6);               // big sparkle
   disc(g,.025,glow('#ffffff'),s*-.04,-.06,.026,1,1,6)}                             // small sparkle
-  if(S.hat!=='helm'&&S.hat!=='horned')box(g,.2,.045,.02,S.hair==='bald'||covered?shade(S.skin,-.4):S.hairC,s*.02,.32,F?F[3]-F[0]+.015:.02).rotation.z=s*.18} // short soft brow
+  if(S.hat!=='helm'&&S.hat!=='horned'&&!shroom)box(g,.2,.045,.02,S.hair==='bald'||covered?shade(S.skin,-.4):S.hairC,s*.02,.32,F?F[3]-F[0]+.015:.02).rotation.z=s*.18} // short soft brow
   return g});
- if(!bearded&&!noFace&&!dragon&&!thrall)[-1,1].forEach(s=>{const c=grp(head,s*.52,.72,F?F[1]+.025:.83);c.rotation.y=s*.55;disc(c,.13,mix(S.skin,'#ff7f86',.42),0,0,.01,1.25,.62)}); // blush
+ if(!bearded&&!noFace&&!dragon&&!thrall&&!shroom)[-1,1].forEach(s=>{const c=grp(head,s*.52,.72,F?F[1]+.025:.83);c.rotation.y=s*.55;disc(c,.13,mix(S.skin,'#ff7f86',.42),0,0,.01,1.25,.62)}); // blush
  if(!bearded&&!beast&&!noFace&&!dragon&&!(heroic&&S.race==='Harengon')){const m=grp(head,0,.56,F?F[2]+.03:1.035);disc(m,.08,'#5a2a2e',0,0,.012,1.3,1,8,thrall?Math.PI*2:Math.PI,-Math.PI/2)} // tiny smile (a thrall's mouth hangs open)
  // the mind flayer's hold: a ring over the head, easy to spot from above
  if(thrall){const hold=add(head,new THREE.TorusGeometry(.95,.1,4,14),glow('#a45cff'),0,3.1);hold.rotation.x=Math.PI/2}
  if(beast){T(head,[[.3,.62,.42,0,.62],[.9,.56,.4,0,.6],[1.5,.4,.3,0,.58],[1.85,.22,.18,0,.58]],{n:6,axis:'z',cols:[sk]});if(shape==='beast')sph(head,.17,'#2a1a1a',0,.7,1.86)}
  else if(shape==='bird'){cone(head,.45,1.35,'#e8a83a',0,.72,1.5,4).rotation.x=Math.PI/2+.18;cone(head,.28,.7,'#c8842a',0,.45,1.25,3).rotation.x=Math.PI/2-.15}
- else if(shape==='skull'||heroic){}
+ else if(shape==='skull'||heroic||shroom){}
  else if(R.cat)cone(head,.12,.2,'#d98a9a',0,.92,1.08,3).rotation.x=Math.PI/2;
  else cone(head,R.nose?.3:.17,R.nose?.62:.42,R.nose?shade(sk,.04):sk,0,.95,R.nose?1.25:1.12,3).rotation.x=Math.PI/2;
  if(heroic){ // modelled ears, horns and tusks; the Ears and Horns choices still apply
@@ -431,7 +437,7 @@ export function buildHero(hero){
  if(heroic&&S.race==='Aarakocra')racePart(head,'beak',{...heroC,bone:'#e8a83a'});
  if(heroic&&S.race==='Minotaur')add(head,new THREE.TorusGeometry(.24,.055,4,10),MM(GOLD),0,.28,1.8);
  [-1,1].forEach(s=>{
-  const plainEars=S.ears!=='race'||(!beast&&!noFace);
+  const plainEars=S.ears!=='race'||(!beast&&!noFace&&!shroom);
   if(heroic||(S.mark==='missing'&&S.markAt==='ear'&&s===1)){}
   else if(ears==='elf')cone(head,.2,1.1,sk,s*1.3,1.3,-.05,3).rotation.z=-s*(Math.PI/2-.5);
   else if(ears==='goblin')cone(head,.36,1.8,sk,s*1.78,1.2,0,3).rotation.z=-s*(Math.PI/2-.15);
@@ -509,7 +515,26 @@ export function buildHero(hero){
   case'hood':{if(heroic){skullCap(head,fem,top,1.14,HOODLINE).material=DBL;skullCap(head,fem,trim,1.165,p=>Math.min(HOODLINE(p),.13-HOODLINE(p))).material=DBL}else{const hg=grp(head,0,1.2,0);hg.rotation.x=-.45;T(hg,[[0,1.12,1.18,0,-.1],[.5,1.14,1.2,0,-.03],[1.0,.95,1.05,0,-.1],[1.35,.3,.4,0,-.4]],{n:8,dbl:1,cols:[top],cap0:false});T(hg,[[0,1.15,1.21,0,-.1],[.14,1.16,1.22,0,-.09]],{n:8,dbl:1,cols:[trim],cap0:false,cap1:false})}
    T(model,[[5.35,.6,.6],[4.85,1.85*w,1.06*dw],[4.1,1.98*w,1.1*dw]],{n:7,dbl:1,cols:[top,dk(top,-.18)],cap0:false,cap1:false},0,hipY,0);
    T(model,[[4.22,1.97*w,1.11*dw],[4.02,2.01*w,1.13*dw]],{n:7,dbl:1,cols:[trim],cap0:false,cap1:false},0,hipY,0);sph(model,.2,MM(GOLD),0,hipY+4.55,1.12*dw*deep(4.5));break}
-  case'mushroom':{T(head,[[1.86,.75,.75],[1.98,1.86,1.86],[2.14,1.92,1.92],[2.55,1.5,1.5],[2.92,.75,.75],[3.02,.2,.2]],{n:10,cols:['#efe2c4','#9a3426','#c8503a','#c8503a','#d8664a']});[[.6,.9,.5],[-.7,.95,-.2],[.1,1.1,-.8],[-.2,1.05,.9]].forEach(([x,y,z])=>sph(head,.24,'#f4ecd8',x*1.1,1.9+y*.85,z*1.15,1,.5,1,5));break}
+  case'mushroom':{const cap=grp(head);cap.rotation.x=-.1; // a floppy bell, tipped back off the eyes
+   if(shroom)cap.scale.setScalar(Math.min(1.25,.9+.1*S.height));else cap.position.y=.25; // older ones carry a bigger cap
+   const P=[[1.38,2.3],[1.55,2.45],[2.0,2.1],[2.75,1.8],[3.45,1.3],[3.95,.65],[4.1,.12]],tan='#d9c48c'; // [height, radius]
+   T(cap,[[1.85,.8,.8],...P.map(([y,r],i)=>[y,r,r,i===0?.08:0,i>4?-.25:0])],{n:11,cols:['#efe2c4',shade(tan,-.3),shade(tan,-.08),tan,tan,shade(tan,.1),shade(tan,.15)]});
+   for(let i=0;i<16;i++){const g=grp(cap);g.rotation.y=i/16*Math.PI*2;box(g,.06,.07,1.35,'#b8a06c',0,1.6,1.5).rotation.x=.3} // gills
+   [[0,2.3,.2],[.7,3.0,.14],[1.3,1.9,.24],[2.1,2.6,.17],[2.9,2.0,.2],[3.5,3.2,.22],[4.2,2.2,.15],[4.9,2.8,.24],[5.6,1.85,.17],[5.9,3.55,.12],[.4,1.75,.11],[3.1,3.6,.13]].forEach(([a,y,r])=>{
+    const i=P.findIndex(([py])=>py>y),[y0,r0]=P[i-1],[y1,r1]=P[i],rad=(r0+(r1-r0)*(y-y0)/(y1-y0))*.975,m=sph(cap,r,'#8f7f48',Math.sin(a)*rad,y,Math.cos(a)*rad);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(Math.sin(a)*(y1-y0),r0-r1,Math.cos(a)*(y1-y0)).normalize());m.scale.z=.3});break}
+  case'toadstool':{const cap=grp(head);cap.rotation.x=-.08; // a wide flat cap, pulled low
+   const P=[[1.5,2.75],[1.72,2.85],[2.15,2.2],[2.55,1.35],[2.78,.5],[2.82,.1]],red='#8a3426'; // [height, radius]
+   T(cap,[[1.85,.85,.85],...P.map(([y,r])=>[y,r,r])],{n:11,cols:['#d8b888',shade(red,-.45),shade(red,-.15),red,shade(red,.12),shade(red,.2)]});
+   for(let i=0;i<18;i++){const g=grp(cap);g.rotation.y=i/18*Math.PI*2;box(g,.05,.06,1.8,'#a8845a',0,1.66,1.75).rotation.x=.17}
+   [[0,2.2,.16],[.8,1.9,.11],[1.5,2.4,.13],[2.2,1.95,.17],[2.9,2.3,.1],[3.7,1.85,.14],[4.4,2.35,.16],[5.1,2.0,.1],[5.7,2.55,.12]].forEach(([a,y,r])=>{
+    const i=P.findIndex(([py])=>py>y),[y0,r0]=P[i-1],[y1,r1]=P[i],rad=(r0+(r1-r0)*(y-y0)/(y1-y0))*.975,m=sph(cap,r,'#e8b060',Math.sin(a)*rad,y,Math.cos(a)*rad);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(Math.sin(a)*(y1-y0),r0-r1,Math.cos(a)*(y1-y0)).normalize());m.scale.z=.3});
+   if(shroom){const ember=glow('#ff8a2a'),crack=(p,pts,w)=>pts.slice(1).forEach((b,i)=>{const a=new THREE.Vector3(...pts[i]),c=new THREE.Vector3(...b),v=c.clone().sub(a),m=box(p,w,v.length()+w,w,ember);m.position.copy(a).add(c).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize())});
+    crack(head,[[-.85,1.3,.68],[-.66,.85,.86],[-.74,.45,.7]],.05);crack(head,[[.6,.3,.82],[.34,.0,.9]],.05);
+    refs.arms.forEach(({el,sh,s})=>{const x=.36*wa;crack(el,[[s*x*.3,-.2*al,x],[-s*x*.2,-.8*al,x*1.05],[s*x*.35,-1.5*al,x*.9]],.09);crack(sh,[[0,-.6*al,x*1.3],[s*x*.4,-1.3*al,x*1.25],[0,-2.0*al,x]],.09)});
+    const sash=grp(model,.5*w,hipY+1.1,1.0*dw);T(sash,[[0,.3,.1],[-1.6,.42,.08,0,.12],[-2.9,.3,.05,0,.1]],{n:4,cols:[S.trim,shade(S.trim,-.25)]})}
+   break}
   case'wizard':{T(head,[[2.12,2.0,2.0],[2.2,2.15,2.15],[2.3,1.95,1.95]],{n:10,cols:[dk(top),top]});band(2.26,1.02,.32,trim);
    T(head,[[2.55,1.0,1.0],[3.5,.66,.66,0,-.08],[4.5,.36,.36,0,-.28],[5.2,.2,.2,.1,-.6],[5.45,.02,.02,.3,-1.0]],{n:8,cols:[top,dk(top,-.1),top,dk(top,-.15)]});
    box(head,.34,.3,.1,MM(GOLD),0,2.42,1.0);box(head,.14,.12,.05,glow(S.eye),0,2.42,1.06);break}
@@ -534,6 +559,11 @@ export function buildHero(hero){
   [-1,1].forEach(s=>{box(model,.24,2.3,.08,dark,s*.62*w,hipY+2.5,z-.84);box(model,.36,.3,.08,MM(GOLD),s*.62*w,hipY+2.9,z-.9)});
   const roll=grp(model,0,hipY+4.7,z+.1);roll.rotation.z=Math.PI/2;T(roll,[[-1.6*w,.45,.45],[-1.5*w,.6,.6],[1.5*w,.6,.6],[1.6*w,.45,.45]],{n:8,cols:[shade(trim,-.3),trim,shade(trim,-.3)]});
   [-.8,.8].forEach(x=>T(roll,[[x*w-.13,.64,.64],[x*w+.13,.64,.64]],{n:8,cols:[dark],cap0:false,cap1:false}))}
+ if(shroom&&S.cape==='backpack'){const z=back-1.2; // a traveller's bundle, with toadstools that have taken root in it
+  T(model,[[1.0,1.2*w,.7],[2.0,2.0*w,1.25],[4.2,1.9*w,1.2],[5.6,1.1*w,.7]],{n:7,cols:['#7a5c3c','#8a6a44','#97764e']},0,hipY,z);
+  [[1.3,5.3,.2,1.5,.75],[-1.4,4.9,-.3,1.1,.55],[.3,5.7,-.6,.8,.45]].forEach(([x,y,dz,h,r])=>{const g=grp(model,x*w,hipY+y,z+dz);g.rotation.z=-x*.25;
+   T(g,[[0,.2,.2],[h,.14,.14]],{n:6,cols:['#e8dcc0']});T(g,[[h-.1,r,r],[h+.2,r*.8,r*.8],[h+.55,.08,.08]],{n:8,cols:['#a8402c','#c8503a']});sph(g,r*.14,'#f4ecd8',0,h+.3,r*.62)})}
+ if(shroom&&!stalk)for(let k=0;k<14;k++){const a=k/14*Math.PI*2,q=cone(model,.42,1.1+(k%3)*.35,k%2?S.top:shade(S.top,-.18),Math.sin(a)*1.55*w,hipY-.9,Math.cos(a)*1.0*dw,3);q.rotation.x=Math.PI}
  if(S.cape==='fairywings')[-1,1].forEach(s=>{const wing=grp(model,s*.5*w,hipY+3.8,back-.25);wing.rotation.y=s*.4;
   [[.75,7,2.1,'#bfeaff'],[2.15,4.8,1.5,'#e8c8ff']].forEach(([a,len,wide,c])=>{const f=add(wing,new THREE.OctahedronGeometry(1),glow(c),s*Math.sin(a)*len/2,Math.cos(a)*len/2,0);f.scale.set(wide/2,len/2,.07);f.rotation.z=-s*a})});
  if(S.cape==='featherwings'||S.cape==='batwings')[-1,1].forEach(s=>{const wing=grp(model,s*.7*w,hipY+3.8,back-.2);wing.rotation.y=s*.45;

@@ -2,6 +2,9 @@
 
 ## 2026-12-17
 
+- Mushroomkin redone: floppy cap, chubby face, scarf, ragged tunic, pack with toadstools; any size from Small to giant (default Medium).
+- New `toadstool` hat: on a Mushroomkin it gives a lean, normal-height body with glowing cracks (with dark skin, claws and talons).
+- Creator height slider follows the race's range. Tests updated for the sculpted-head default (two had been failing since the last ship); all 197 pass. Looks not checked on screen here.
 - All 30 races start with a sculpted head; eight borrow the closest one (Elf, Human, Tiefling, Dragonborn) for head and heroic torso, which also stops the heroic torso crashing for them.
 - Held items, hats, shoulder pieces, capes, packs, face and neck wear and outfits redone to match the faceted gloves and boots. Wings unchanged.
 - Not checked on screen here (syntax check only).

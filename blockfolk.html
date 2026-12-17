@@ -211,7 +211,7 @@ const UI=[['c-race','race',()=>Object.keys(RACES),'chip'],['c-cls','cls',()=>Obj
 function renderUI(){
  UI.forEach(([id,key,list,kind])=>{$('#'+id).innerHTML=list().map(v=>kind==='sw'?`<button class="sw${v===S[key]?' on':''}" data-v="${v}" style="--c:${v}" aria-label="${key} ${v}"></button>`:`<button class="chip${v===S[key]?' on':''}" data-v="${v}">${cap1(v)}</button>`).join('')});
  COLORS.forEach(k=>$('#k-'+k).value=S[k]);
- document.querySelectorAll('[data-s]').forEach(r=>{const k=r.dataset.s,[lo,hi]=SLIDERS[k];r.min=lo;r.max=hi;r.step=.05;r.value=S[k]??1});
+ document.querySelectorAll('[data-s]').forEach(r=>{const k=r.dataset.s,[lo,hi]=k==='height'&&RACES[S.race].heights||SLIDERS[k];r.min=lo;r.max=hi;r.step=.05;r.value=S[k]??1});
  $('#rand').textContent=S.alt==='thrall'?'Roll a thrall':'Roll a hero';
  $('#name').value=S.name;$('#nm').textContent=S.name||'Unnamed hero';{const i=Math.round((refs.body||17.85)/UPI);$('#sub').textContent=`${S.race} ${S.cls}`+(brickHero?'':` · ${Math.floor(i/12)}′${i%12}″`)}
 }
