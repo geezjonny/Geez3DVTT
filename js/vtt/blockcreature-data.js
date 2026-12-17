@@ -1,16 +1,19 @@
 // Blockcreature monsters (blockcreature.html): the choices, presets, and the check every saved or pasted code goes through.
 export const MONSTER_PARTS = { // the first choice is the default
-  body: ["blob", "orb", "squid", "beast", "brute", "serpent", "bug", "lion", "ooze"],
-  head: ["auto", "beast", "dragon", "skull", "bird", "pharaoh"],
+  body: ["blob", "orb", "squid", "beast", "brute", "serpent", "bug", "lion", "ooze", "figure"],
+  head: ["auto", "beast", "dragon", "skull", "bird", "pharaoh", "cat", "bear", "horse", "boar", "croc", "bull", "zombie"],
   mouth: ["none", "smile", "fangs", "beak", "maw", "tentacles"],
-  limbs: ["none", "legs", "spider", "tentacles", "paws"],
+  limbs: ["none", "legs", "spider", "tentacles", "paws", "hooves"],
   arms: ["none", "claws", "pincers", "tentacles"],
   horns: ["none", "horns", "antlers", "spikes", "crown"],
   back: ["none", "spines", "fins", "batwings", "featherwings", "eaglewings"],
-  tail: ["none", "tail", "spiked", "stinger", "fish", "lion"],
+  tail: ["none", "tail", "spiked", "stinger", "fish", "lion", "horse"],
   markings: ["none", "spots", "stripes", "runes"],
   float: ["no", "yes"],
   aura: ["no", "yes"],
+  material: ["flesh", "stone", "metal", "wood", "fire", "water", "ghost", "gel"],
+  main: ["none", "sword", "greatsword", "dagger", "axe", "mace", "spear", "staff", "bow"], // held by upright monsters
+  off: ["none", "shield", "towershield", "buckler", "dagger"],
 };
 // [lowest, highest, start, step]
 export const MONSTER_SLIDERS = {
@@ -30,6 +33,19 @@ export const PRESETS = {
   "Illithid dragon": { body: "beast", head: "dragon", mouth: "tentacles", limbs: "legs", count: 4, arms: "none", horns: "horns", back: "batwings", tail: "spiked", markings: "runes", aura: "yes", bulk: 1.4, limbLen: 1.1, size: 1.6, skin: "#2c2438", accent: "#7a3a96", glow: "#00ffd5" },
   Serpent: { body: "serpent", head: "dragon", mouth: "fangs", back: "spines", markings: "stripes", size: 1.2, skin: "#2e7d6f", accent: "#d9c86a", glow: "#e8ff5a" },
   Ogre: { body: "brute", mouth: "fangs", limbs: "legs", count: 2, arms: "claws", horns: "horns", size: 1.4, bulk: 1.2, skin: "#7a8a5a", accent: "#5a4630", glow: "#ffb347" },
+  Skeleton: { body: "figure", head: "skull", main: "sword", off: "shield", skin: "#b9ab86", accent: "#5a3428", glow: "#ff8a3a" },
+  Zombie: { body: "figure", head: "zombie", skin: "#8a9a72", accent: "#5a5044", glow: "#eaffb0" },
+  Demon: { body: "figure", horns: "horns", back: "batwings", tail: "tail", arms: "claws", size: 1.3, bulk: 1.3, skin: "#a8342a", accent: "#2a1a1a", glow: "#ffb347" },
+  "Stone giant": { body: "figure", material: "stone", size: 2.2, bulk: 1.3, skin: "#8a8a8a", accent: "#4a4a4a", glow: "#ffd23f" },
+  Ghost: { body: "figure", material: "ghost", skin: "#c8e0e8", accent: "#8aa8b8", glow: "#e8ffff" },
+  Treant: { body: "figure", material: "wood", horns: "antlers", size: 2, bulk: 1.4, skin: "#8a5a30", accent: "#5a7a34", glow: "#c6ff4a" },
+  "Fire elemental": { body: "ooze", material: "fire", limbs: "none", arms: "claws", headSize: 0.75, size: 1.3, aura: "yes", skin: "#ff7a1a", accent: "#ffd23f", glow: "#ffffff" },
+  Bear: { body: "beast", head: "bear", mouth: "fangs", limbs: "legs", count: 4, bulk: 1.45, limbLen: 0.85, size: 1.2, skin: "#6b4a2e", accent: "#a8845a", glow: "#ffb347" },
+  Horse: { body: "beast", head: "horse", mouth: "none", limbs: "hooves", count: 4, tail: "horse", limbLen: 1.3, bulk: 0.9, size: 1.2, skin: "#8a5a36", accent: "#2a1a14", glow: "#3a2418" },
+  Boar: { body: "beast", head: "boar", limbs: "hooves", count: 4, back: "spines", limbLen: 0.7, bulk: 1.3, skin: "#5a4438", accent: "#2a1e18", glow: "#ff5a3a" },
+  "Big cat": { body: "beast", head: "cat", mouth: "fangs", limbs: "legs", count: 4, tail: "tail", markings: "stripes", bulk: 0.95, skin: "#d98a2a", accent: "#2a1a12", glow: "#d8ff5a" },
+  Crocodile: { body: "beast", head: "croc", mouth: "fangs", limbs: "legs", count: 4, tail: "tail", back: "spines", limbLen: 0.5, skin: "#4a6a3a", accent: "#2e4428", glow: "#e8d23f" },
+  Bull: { body: "beast", head: "bull", mouth: "none", limbs: "hooves", count: 4, tail: "tail", bulk: 1.5, size: 1.2, skin: "#4a2e26", accent: "#c9ab8a", glow: "#ff3a3a" },
   Sphinx: { body: "lion", head: "pharaoh", limbs: "paws", count: 4, back: "eaglewings", tail: "lion", size: 1.4, skin: "#c8984f", accent: "#2f5f9e", glow: "#ffd23f" },
 };
 
@@ -48,7 +64,7 @@ export function cleanCreature(code) {
     out[k] = Number.isFinite(v) ? Math.min(hi, Math.max(lo, step === 1 ? Math.round(v) : v)) : start;
   }
   if (c.count == null) out.count = startCount(out.limbs);
-  if (["legs", "spider", "paws"].includes(out.limbs)) out.count += out.count % 2; // legs come in pairs
+  if (["legs", "spider", "paws", "hooves"].includes(out.limbs)) out.count += out.count % 2; // legs come in pairs
   for (const [k, d] of Object.entries(MONSTER_COLORS)) out[k] = HEX.test(c[k]) ? c[k] : d;
   return out;
 }

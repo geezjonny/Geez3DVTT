@@ -14,6 +14,7 @@ const BODIES = {
   brute:   { bricks: [[0, 0, 0, 2, H, 2], [0, H, 0, 4, 2 * H, 2], [0, 3 * H, 0, 2, H, 2]], face: [0, 3.5 * H, 1], hips: 0, reach: 2 },
   bug:     { bricks: [[0, 0, -1.5, 3, 1.5 * H, 3], [0, 0, 0.8, 2, H, 2]], face: [0, H * 0.6, 1.8], hips: 0.5, reach: 1.5 },
   ooze:    { bricks: [[0, 0, 0, 4, H / 2, 4], [0, H / 2, 0, 2, 2 * H, 2], [0, 2.5 * H, 0, 4, 1.5 * H, 2], [0, 4 * H, 0, 2, H, 2]], face: [0, 4.5 * H, 1], hips: 0, reach: 2 },
+  figure:  { bricks: [[0, 0, 0, 2, 2 * H, 2], [0, 2 * H, 0, 3, 2 * H, 2], [0, 4 * H, 0, 2, H, 2]], face: [0, 4.5 * H, 1], hips: 0, reach: 1.5 },
   serpent: { bricks: [[0, 0, -1, 4, H, 4], [0, H, -1, 3, H, 3], [0, 2 * H, -0.5, 2, H, 2], [0, 3 * H, 0, 2, H, 2], [0, 4 * H, 0.5, 2, H, 3]], face: [0, 4.5 * H, 2], hips: 0, reach: 2 },
 };
 
@@ -74,7 +75,7 @@ export function brickCreature(THREE, m, ghost = {}) {
   // a four-legged beast with a dragon head gets its own long, winged build
   if (m.body === "beast" && m.head === "dragon" && (m.limbs === "legs" || m.limbs === "paws")) return finish(dragon(), 5);
 
-  const B = BODIES[m.body], walks = ["legs", "paws", "spider"].includes(m.limbs);
+  const B = BODIES[m.body], walks = ["legs", "paws", "spider", "hooves"].includes(m.limbs);
   const legTall = walks ? 2 * m.limbLen : 0;
   const lift = Math.max(legTall, m.limbs === "tentacles" ? 1.4 * m.limbLen : 0);
   const wide = Math.max(...B.bricks.map((b) => b[3])), top = Math.max(...B.bricks.map((b) => b[1] + b[4])) + lift;
