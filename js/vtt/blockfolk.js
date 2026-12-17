@@ -86,6 +86,36 @@ export function heroTorso(race,fem){const [hip,waist,chest,shoulder,depth,arm,ne
   z:y=>along([[.3,Math.max((hip+1)/2,leg*1.02)],[1.2,waist*depth],[2.2,waist*depth],[3.8,depth*1.06],[4.6,depth],[5.25,neck]],y),
   push:y=>(fem?.2:.07)*Math.max(0,1-Math.abs(y-3.6)/1.2)}} // chest forward
 
+// Foundry shares held items that have no kit equivalent; Classic's item path stays the same.
+export const HAND=1.4; // how much bigger than true-to-arm the hands are
+// One glove, faceted like the figures' hands: wrist at the origin, fingers up, thumb toward -s.
+function glove(g,s,leather=LEATHER,cuff=shade(LEATHER,-.35),trim=GOLD){
+ const dark=shade(leather,-.14);
+ T(g,[[-.62,.36,.23],[-.54,.37,.24],[-.14,.25,.17],[-.02,.23,.15]],{n:8,cols:[trim,cuff,cuff]});   // flared gauntlet cuff
+ T(g,[[-.04,.25,.17],[.06,.25,.17]],{n:8,cols:[trim]});                                               // wrist strap
+ T(g,[[.04,.21,.13],[.24,.27,.15],[.52,.3,.14],[.64,.27,.11]],{n:6,cols:[leather,leather,dark]});   // palm
+ [[-.19,.36],[-.065,.46],[.065,.49],[.19,.41]].forEach(([x,len])=>{const at=s<0?x:-x;                  // little finger on the outside
+  T(g,[[.6,.075,.09,at,0],[.6+len*.55,.068,.082,at,.015],[.6+len,.045,.055,at,.05]],{n:6,cols:[leather,dark]})});
+ const th=grp(g,-s*.22,.2,.02);th.rotation.z=s*.75;                                                  // thumb
+ T(th,[[0,.11,.11],[.22,.09,.095],[.42,.05,.055]],{n:6,cols:[leather,dark]})}
+export function buildGloves(leather,cuff,trim){
+ const pair=new THREE.Group();
+ for(const s of [-1,1])glove(grp(pair,s*.62,0,0),s,leather,cuff,trim);
+ pair.scale.setScalar(HAND);
+ return pair}
+// One boot, faceted like the figures' legs: ankle at the origin, toe toward +z, sole .55 below.
+function boot(g,leather=LEATHER,cuff=shade(LEATHER,-.35),trim=GOLD){
+ const dark=shade(leather,-.14),sole=shade(leather,-.55);
+ T(g,[[-.3,.34,.34],[.25,.31,.32],[.9,.37,.39],[1.5,.42,.44]],{n:8,cols:[leather,leather,dark]});           // shaft
+ T(g,[[1.36,.47,.49],[1.46,.48,.5],[1.8,.51,.53]],{n:8,cols:[trim,cuff]});                                   // turned-down cuff
+ T(g,[[.04,.35,.36],[.18,.35,.36]],{n:8,cols:[trim]});                                                        // ankle strap
+ T(g,[[-.42,.3,.24,0,-.18],[.1,.37,.31,0,-.14],[.75,.36,.23,0,-.22],[1.25,.34,.19,0,-.26],[1.55,.2,.11,0,-.32]],{n:8,axis:'z',cols:[leather,leather,leather,dark]}); // foot
+ T(g,[[-.47,.31,.08,0,-.47],[.1,.39,.08,0,-.47],[.75,.39,.08,0,-.47],[1.3,.37,.08,0,-.47],[1.62,.22,.07,0,-.45]],{n:8,axis:'z',cols:[sole]})}       // sole
+export function buildBoots(leather,cuff,trim){
+ const pair=new THREE.Group();
+ for(const s of [-1,1])boot(grp(pair,s*.62,0,0),leather,cuff,trim);
+ return pair}
+export function buildHeldItem(hero,name){S={...hero};refs={orbs:[]};return item(name)}
 function item(name){const g=new THREE.Group(),B='#e8edf3';
  const diamond=(w,y,c)=>{const d=box(g,w,w,.6,MM(c),0,y);d.rotation.z=Math.PI/4;return d};
  switch(name){
@@ -172,6 +202,7 @@ export function buildHero(hero){
   if(metal&&plain)T(knee,[[.25,.5*wl,.56*dw,0,.03],[-1.0*lk,.54*wl,.6*dw,0,-.05],[-2.8*lk,.4*wl,.44*dw]],{n:6,metal:1,cols:[METAL]});
   const ank=grp(knee,0,-shinL,0);
   if(S.legs==='hooves')cyl(ank,.34*wl,.55*wl,.8,'#2a1e18',0,-.15,.1,6);
+  else if(S.boots==='leather'&&plain)boot(grp(ank)),ank.scale.set(wl,1,wl);
   else T(ank,[[-.35,.28*wl,.24,0,-.2],[.25,.32*wl,.27,0,-.24],[1.0,.3*wl,.18,0,-.33],[1.4,.2*wl,.11,0,-.38]],{n:6,axis:'z',metal:lm,cols:[plain?bootC:legC]});
   return{hip,knee,s}});
  if(!horse&&(st==='cloth'||leathery||bare||hide||chain||st==='scale')){const L=bare?-1.1:st==='cloth'?-1.9:hide?-1.6:chain?-1.5:-1.0;T(model,shaped([[1.4,1.28*w,.82*dw],[.4,1.5*w,.95*dw],[L,1.66*w,1.04*dw]]),{n:7,dbl:1,cols:[bare?'#8a6a4a':hide?FUR:chain?shade(METAL,-.28):top],cap0:false,cap1:false},0,hipY,0)}
@@ -195,9 +226,10 @@ export function buildHero(hero){
   if(own)sph(el,.3*wa+.14,am?MM(GOLD):BONE);
   T(el,[[.08,.29*wa,.31*ad],[-.6*al,.33*wa,.32*ad],[-2.0*al,.24*wa,.26*ad],[-2.05*al,.27*wa,.29*ad],[-2.5*al,.22*wa,.24*ad]],{n:6,metal:am,cols:[fore,fore,cuffC,cuffC]});
   if(armour)T(el,[[-.3*al,.37*wa,.38*ad],[-2.3*al,.29*wa,.31*ad]],{n:6,metal:1,cols:[METAL]});
-  const wr=grp(el,0,-2.5*al,0),hw=Math.max(wa,.9);
-  T(wr,[[.03,.2,.13],[-.35,.26*hw,.14],[-.8,.23*hw,.12],[-1.15,.12,.08]],{n:6,metal:armour||am?1:0,cols:[handC]});
-  if(S.arms==='claws')[-.22,0,.22].forEach(x=>cone(wr,.09,.8,'#f1e8d4',x,-1.4,.08,3).rotation.x=Math.PI);
+  const wr=grp(el,0,-2.5*al,0),hw=Math.max(wa,.9),palm=grp(wr);palm.scale.setScalar(HAND);
+  if(S.gloves==='leather'&&!own){const g=grp(palm);g.rotation.set(Math.PI,-s*Math.PI/2,0);g.scale.set(hw,1,1.3*hw);glove(g,s)}
+  else T(palm,[[.03,.2,.13],[-.35,.26*hw,.14],[-.8,.23*hw,.12],[-1.15,.12,.08]],{n:6,metal:armour||am?1:0,cols:[handC]});
+  if(S.arms==='claws')[-.22,0,.22].forEach(x=>cone(palm,.09,.8,'#f1e8d4',x,-1.4,.08,3).rotation.x=Math.PI);
   const sw=Math.max(wa,.85);
   if(['plate','pauldrons','spikes'].includes(shoulders)){sph(sh,.62*sw,MM(METAL),s*.1,.18,0,1.15,.8,1.1);sph(sh,.48*sw,MM(shade(METAL,.1)),s*.18,.5,0,1.1,.7,1.05);cyl(sh,.7*sw,.73*sw,.16,MM(gold),s*.1,-.1,0,7);
    if(shoulders==='spikes')[[.1,1.4,0],[.65,1.05,.35],[.65,1.05,-.35]].forEach(([x,y,z])=>cone(sh,.2,.9,MM(METAL),s*x,y,z,4).rotation.z=-s*x*.8)}
@@ -211,7 +243,7 @@ export function buildHero(hero){
    [-.6,0,.6].forEach(x=>cone(wr,.3,2.1,DARK,x,-2.5,.1,4).rotation.x=Math.PI);
    [[sh,-.3,.6],[sh,-1.9,-.5],[el,-.6,.6],[el,-1.8,-.55]].forEach(([p,y,z],k)=>{cone(p,.32,1.7,DARK,s*1.2,y*al,z,4).rotation.z=-s*(1.1+.2*(k%2));sph(p,.34,BARK,s*.8,(y-.5)*al,-z)});
    [[sh,.7,.2],[el,-.9,.95],[el,-2,-.9]].forEach(([p,y,z])=>{sph(p,.55,LEAF,s*.8,y,z,1,.35,.65).rotation.z=-s*.5})}
-  return{sh,el,wr,hand:grp(wr,0,-.55,0),s}});
+  return{sh,el,wr,hand:grp(wr,0,-.55*HAND,0),s}});
  // faceless faceted head (narrow egg, reference proportions)
  const neck=refs.neck=grp(model,0,hipY+5.15,0);
  const nk=B?B.neck:1;T(neck,[[-.25,.44*nk,.42*nk],[.7,.37*nk,.38*nk,0,.04]],{n:6,cols:[sk]});
