@@ -94,6 +94,7 @@ export function heroTorso(race,fem){const [hip,waist,chest,shoulder,depth,arm,ne
   push:y=>(fem?.2:.07)*Math.max(0,1-Math.abs(y-3.6)/1.2)}} // chest forward
 
 // Foundry shares held items that have no kit equivalent; Classic's item path stays the same.
+const DEEP=1.25,HEAD=1.15; // fuller from the side, and a chunkier head
 export const HAND=1.4; // how much bigger than true-to-arm the hands are
 // One glove, faceted like the figures' hands: wrist at the origin, fingers up, thumb toward -s.
 function glove(g,s,leather=LEATHER,cuff=shade(LEATHER,-.35),trim=GOLD){
@@ -295,7 +296,7 @@ export function buildHero(hero){
  if(shroom&&!lean)Object.assign(S,{legLen:S.legLen*.55,armLen:S.armLen*.78,thick:S.thick*1.2,build:S.build*1.2});
  if(lean)Object.assign(S,{thick:S.thick*1.35,build:S.build*1.08});
  if(stalk)S.bot=shade(S.skin,-.08);
- const R=RACES[S.race],[rsc,rlk]=SCALE[S.barkSkin?'Human':S.race],sc=rsc*S.height*(S.barkSkin?2:1),lk=rlk*S.legLen,st=S.style,sk=S.head==='skull'?BONE:S.skin,w=(R.w||1)*S.build,dw=.5+.5*w,hk=(R.head||1)*(rsc<.8?1.12:1)*S.headSize,hc=S.hairC,top=S.top,bot=S.bot,trim=S.trim,al=S.armLen,flesh=S.skin;
+ const R=RACES[S.race],[rsc,rlk]=SCALE[S.barkSkin?'Human':S.race],sc=rsc*S.height*(S.barkSkin?2:1),lk=rlk*S.legLen,st=S.style,sk=S.head==='skull'?BONE:S.skin,w=(R.w||1)*S.build,dw=(.5+.5*w)*DEEP,hk=(R.head||1)*(rsc<.8?1.12:1)*S.headSize*HEAD,hc=S.hairC,top=S.top,bot=S.bot,trim=S.trim,al=S.armLen,flesh=S.skin;
  const pick=(chosen,own)=>chosen==='race'?own:chosen,ears=pick(S.ears,R.ears),has=v=>v==='none'?undefined:v,horns=has(pick(S.horns,R.horns)),tail=has(pick(S.tail,R.tail)),shoulders=S.shoulders==='auto'?{plate:'plate',leather:'pad',studded:'pad',hide:'fur',scale:'pad',bare:'tuft'}[st]||'none':S.shoulders;
  const metal=st==='plate',bare=st==='bare',chain=st==='chain',hide=st==='hide',leathery=st==='leather'||st==='studded',covered=['hood','helm','horned','bandana'].includes(S.hat),gold=trim===METAL?GOLD:trim;
  const shirt=bare?flesh:metal?METAL:chain?shade(METAL,-.28):hide?FUR:top,bootC=stalk?shade(flesh,-.16):metal?shade(METAL,-.3):'#3a2a20',beltC=stalk?flesh:st==='robe'?trim:'#3a2618';
@@ -384,7 +385,7 @@ export function buildHero(hero){
   return{sh,el,wr,hand:grp(wr,0,-.55*HAND,0),s}});
  // faceless faceted head (narrow egg, reference proportions)
  const neck=refs.neck=grp(model,0,hipY+5.15,0);
- const nk=B?B.neck:1;T(neck,[[-.25,.44*nk,.42*nk],[.7,.37*nk,.38*nk,0,.04]],{n:6,cols:[sk]});
+ const nk=B?B.neck:1;T(neck,[[-.25,.44*nk,.42*nk*DEEP],[.7,.37*nk,.38*nk*DEEP,0,.04]],{n:6,cols:[sk]});
  const shape=S.head,heroic=shape==='heroic'&&!shroom,beast=shape==='beast'||(R.snout&&shape!=='skull'&&shape!=='bird'&&!heroic),noFace=shape==='skull'||shape==='bird';
  const head=refs.head=grp(neck,0,shroom?.05:.62,0);head.scale.set(.82*hk,1.04*hk,.9*hk);if(shroom)head.scale.multiply(new THREE.Vector3(...(lean?[1.15,1.05,1.1]:[1.5,1.15,1.35])));
  const jaw=S.beard==='stubble'?mix(sk,hc,.35):sk;
@@ -484,7 +485,7 @@ export function buildHero(hero){
   else if(m==='extra'){g.position.y+=S.markAt==='eye'?.32:0;disc(g,.17,shade(S.eye,-.78),0,0,.02,.82,1.08);disc(g,.05,glow('#ffffff'),.03,.07,.03,1,1,6)}
   else if(m==='missing'){disc(g,S.markAt==='eye'?.3:.2,'#2a0f10',0,0,.04,1,1,8);box(g,.06,.7,.05,'#8a3a3a',.12,0,.06).rotation.z=.4} // a dark hollow where it was
  }
- if(S.neck==='scarf'){const d=shade(trim,-.22);T(model,[[4.9,1.0,.8],[5.15,1.12,.92],[5.4,.82,.72],[5.62,.55,.52]],{n:8,cols:[d,trim,d],cap0:false,cap1:false,dbl:1},0,hipY,0);
+ if(S.neck==='scarf'){const d=shade(trim,-.22);T(model,[[4.9,1.0,.8*DEEP],[5.15,1.12,.92*DEEP],[5.4,.82,.72*DEEP],[5.62,.55,.52*DEEP]],{n:8,cols:[d,trim,d],cap0:false,cap1:false,dbl:1},0,hipY,0);
   const g=grp(model,.55,hipY+5.05,1.0*dw*deep(4.6));g.rotation.z=.16;T(g,[[0,.3,.12],[-1.1,.34,.1,0,.08],[-2,.38,.07,0,.06]],{n:4,cols:[trim,d]});T(g,[[-2,.38,.07,0,.06],[-2.2,.4,.07,0,.06]],{n:4,cols:[gold]})}
  if(S.neck==='apron'){const c='#e8e0d0',d=shade(c,-.16),z=y=>1.1*dw*deep(y);
   box(model,2.4*w,3.6,.12,c,0,hipY+2.1,z(2.1));box(model,2.46*w,.24,.16,d,0,hipY+.4,z(2.1));box(model,2.6*w,.28,.16,trim,0,hipY+1.3,z(2.1)+.02);
