@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-12-19
+
+- `plan.md`: plan for a GM text command line (weather, spawn, look, delete) and a later `gm-dashboard.html`. Not started.
+- `plan.md`: plan for a GM text command line (weather, spawn, look, delete) and a later `gm-dashboard.html`. Not started.
+
 ## 2026-12-17
 
 - Blockfolk `run` pose (longer strides, arms pumping, leaning in), from GeezQuest's player figure. Not seen in this repo's pages.
