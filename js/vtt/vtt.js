@@ -1,5 +1,5 @@
 // Map events and wiring: Firebase sync, rule evaluation (GM only), pointer interaction.
-import { watch, watchAt, read, readAt, txnAt, put as rawPut, patch as rawPatch } from "../store.js";
+import { watch, watchAt, read, readAt, txnAt, put as rawPut, patch as rawPatch, damagePc } from "../store.js";
 import { put, patch } from "./undo.js";
 import { play } from "./fx/fx.js";
 import { KINDS, SOURCES, SHOTS, hitBy, behaviorsFor, statesOf, evaluate, onFired, newObject, demo, demoMap } from "../puzzle/index.js";
@@ -146,9 +146,9 @@ function carry() {
 S.pcLive = {}; S.tokPc = {}; S.glow = {}; S.look = {};
 const PC_LOOKS = { rurik: { face: "monocle" } };   // what a character always wears, whatever the token's saved figure says
 const pcWatched = new Set();
-let pcTrackBusy = false;
+let pcTrackBusy = false, pcTrackAgain = false;
 async function trackPcs() {
-  if (pcTrackBusy) return; pcTrackBusy = true;
+  if (pcTrackBusy) { pcTrackAgain = true; return; } pcTrackBusy = true;   // a token added meanwhile gets its own pass
   try {
     for (const [tid, t] of Object.entries(S.tokens)) {
       if (!isPcToken(t) || S.tokPc[tid]) continue;
@@ -156,7 +156,7 @@ async function trackPcs() {
       S.tokPc[tid] = pcId;
       if (!pcWatched.has(pcId)) { pcWatched.add(pcId); watchAt(`characters/pcs/${pcId}`, (pc) => { S.pcLive[pcId] = pc?.combat || null; S.glow[pcId] = tokenGlow(pc); S.look[pcId] = { ...PC_LOOKS[pcId], ...tokenLook(pc) }; drawTokens(); liveMenu(pcId); if (S.isGM && autoActivate(pc)) autoAbility(pcId); }); }
     }
-  } finally { pcTrackBusy = false; }
+  } finally { pcTrackBusy = false; if (pcTrackAgain) { pcTrackAgain = false; trackPcs(); } }
 }
 // Only the GM client does this (players may not write effects), for characters with a token on the table.
 async function autoAbility(pcId) {
@@ -193,10 +193,17 @@ function trapHits(id, o) {
   }));
   w.show();
 }
+// What blocks sight on every floor, not only the one the GM is looking at: [x1, y1, x2, y2, floor].
+function sightBlockers() {
+  const doors = doorsList().reduce((g, d) => ((g[d.lv ?? 0] ||= []).push(d), g), {});
+  const shut = (d) => !d.win && !["window", "bars", "portcullis", "arch"].includes(d.doorKind || d.kindName) && d.state !== "open";
+  return [...Object.values(S.map.walls || {}).filter((w) => !w.hidden).flatMap((w) => wallPieces(w, doors[w.lv ?? 0] || []).map((s) => [...s.slice(0, 4), w.lv ?? 0])),
+    ...Object.values(doors).flat().filter(shut).map((d) => [...doorSeg(d).slice(0, 4), d.lv ?? 0])];
+}
 // Only the GM client runs the rules, so two clients never race.
 function afterChange() {
   if (!S.isGM) return;
-  const doors = doorsList().filter(d => (d.lv ?? 0) === (S.level ?? 0)), blockers = [...Object.values(S.map.walls || {}).filter(w => (w.lv ?? 0) === (S.level ?? 0) && !w.hidden).flatMap((w) => wallPieces(w, doors)), ...doors.filter((d) => !d.win && !["window", "bars", "portcullis", "arch"].includes(d.doorKind || d.kindName) && d.state !== "open").map(doorSeg)];
+  const blockers = Object.values(S.objects).some((o) => o.kind === "sight") ? sightBlockers() : [];
   const changes = evaluate({ objects: S.objects, groups: S.groups, tokens: S.tokens, blockers, props: S.map.props, walls: S.map.walls });
   if (Object.keys(changes).length) rawPatch(changes);
 }
@@ -336,14 +343,18 @@ async function mirrorConditions(tokenId, key, on) {
     });
   } catch (err) { console.warn("Could not write conditions to the sheet", err); }
 }
-// Damage / heal exactly as sheet.html does: temp HP soaks damage, death saves reset above 0.
-function sheetHpChange(c, delta, heal) {
-  if (!c) return c;
-  const cur = Number(c.hp_current) || 0, tmp = Math.max(0, Number(c.temp_hp) || 0), n = (v) => Math.max(0, Math.min(3, Number(v) || 0));
-  const hp = heal ? Math.min(Number(c.hp_max) || 1, cur + delta) : Math.max(0, cur - Math.max(0, delta - tmp));
-  const saves = { success: n(c.death_saves?.success), fail: n(c.death_saves?.fail) };
-  if (!heal && cur === 0) saves.fail = n(saves.fail + 1);
-  return { ...c, hp_current: hp, temp_hp: heal ? tmp : Math.max(0, tmp - delta), death_saves: hp > 0 ? { success: 0, fail: 0 } : saves };
+// Damage goes through the same action the companion uses: temp HP, death saves and the concentration check in one place.
+async function changeSheetHp(pcId, amount, heal) {
+  if (!heal) return damagePc(pcId, amount);
+  await txnAt(`characters/pcs/${pcId}/combat`, (c) => {
+    if (!c) return c;
+    const hp = Math.min(Number(c.hp_max) || 1, (Number(c.hp_current) || 0) + amount);
+    return { ...c, hp_current: hp, ...(hp > 0 ? { death_saves: { success: 0, fail: 0 } } : {}) };
+  });
+}
+function hpNotSaved(err) {
+  console.warn("HP not saved", err); const t = $("#toast");
+  t.textContent = `HP not saved: ${err.message}`; t.style.display = "block"; setTimeout(() => (t.style.display = "none"), 5000);
 }
 const sheetWins = {};   // floating GeezSheets sheet per PC; the sheet page is live from Firebase itself
 function openSheetWindow(pc) {
@@ -465,8 +476,8 @@ async function buildTokenMenu(menu, id, done, alive) {
       const b = ev.target.closest("[data-h]"); if (!b) return; const amt = Math.floor(+w.querySelector("input").value);
       if (!(amt > 0)) return;
       try {
-        const r = await txnAt(`characters/pcs/${pc.id}/combat`, (c) => sheetHpChange(c, amt, b.dataset.h === "heal"));
-        const c = r.snapshot.val(); if (c && alive()) menu.children[1].textContent = `HP: ${c.hp_current ?? c.hp_max} / ${c.hp_max}${c.temp_hp ? ` (+${c.temp_hp} temp)` : ""}`;
+        await changeSheetHp(pc.id, amt, b.dataset.h === "heal");
+        const c = await readAt(`characters/pcs/${pc.id}/combat`); if (c && alive()) menu.children[1].textContent = `HP: ${c.hp_current ?? c.hp_max} / ${c.hp_max}${c.temp_hp ? ` (+${c.temp_hp} temp)` : ""}`;
       } catch (err) { console.warn("HP not saved", err); if (alive()) menu.children[1].textContent = "HP not saved: " + err.message; }
     });
     menu.append(w);
@@ -567,13 +578,13 @@ async function applyTokenDamage(tid, amt, type = "") {
   if (!(amt > 0)) return;
   if (t.hp != null && !S.pcLive?.[S.tokPc?.[tid]]?.hp_max) return put(`tokens/${tid}/hp`, Math.max(0, t.hp - amt));
   const pcId = await pcIdFor(t); if (!pcId) return;
-  try { await txnAt(`characters/pcs/${pcId}/combat`, (c) => sheetHpChange(c, amt, false)); } catch (err) { console.warn("HP not saved", err); }
+  try { await changeSheetHp(pcId, amt, false); } catch (err) { hpNotSaved(err); }
 }
 async function applyTokenHeal(tid, amt) {
   const t = S.tokens[tid]; if (!t || !(amt > 0)) return;
   if (t.hp != null && !S.pcLive?.[S.tokPc?.[tid]]?.hp_max) return put(`tokens/${tid}/hp`, Math.min(t.max ?? t.hp + amt, t.hp + amt));
   const pcId = await pcIdFor(t); if (!pcId) return;
-  try { await txnAt(`characters/pcs/${pcId}/combat`, (c) => sheetHpChange(c, amt, true)); } catch (err) { console.warn("HP not saved", err); }
+  try { await changeSheetHp(pcId, amt, true); } catch (err) { hpNotSaved(err); }
 }
 // NPCs have no GeezSheets page, so their record (characters/npcs/<id>) is shown as a movable stat-block window.
 const npcWins = {};

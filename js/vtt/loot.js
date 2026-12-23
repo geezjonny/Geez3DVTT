@@ -24,7 +24,7 @@ export function initLoot({ loadPcs }) {
   }
   roll.addEventListener("click", async () => {
     try {
-      reference ||= (await Promise.all(["data/equipment.json", "data/magic_items.json"].map((f) => fetch(f).then((r) => r.json())))).flat();
+      reference ||= (await Promise.all(["sheets/data/equipment.json", "sheets/data/magic_items.json"].map((f) => fetch(f).then((r) => r.json())))).flat();
       loot = generateLoot(Number(tier.value), reference); status.textContent = "";
     } catch (err) { status.textContent = `Could not roll: ${err.message}`; }
     draw();

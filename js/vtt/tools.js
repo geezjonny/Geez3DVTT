@@ -36,6 +36,7 @@ let curMat = "", curMode = "", curElev = 5;   // the active window's choices
 const matOf = () => opt("mat")?.value || curMat;
 export const ROOF_MATS = ["thatch", "slate", "tile", "flat", "wood", "stone"];
 const FLOOR_COL = { thatch: "#c9a85c", slate: "#59636e", tile: "#b5532f", flat: "#77736c", wood: "#b88a52", stone: "#b5b2a8", slab: "#aaa69d", cobble: "#8f8a80", marble: "#d7d8d2", carpet: "#9a5364", dirt: "#856a4c", cave: "#635d61", iron: "#6f7882", gravel: "#a39a88", sand: "#e0cb8f", grass: "#8fae6a", snow: "#eef5f5", water: "#6aa3c2", mud: "#7a5f43", shallow: "#83b8c4", ice: "#cfe8f0", lava: "#d64b2f", swamp: "#64734b", bone: "#d8ceb0", void: "#252433", moss: "#718454", ashlar: "#9b9890", brick: "#9c5547", fieldstone: "#817c75", plaster: "#c8bca4", timber: "#80552e", palisade: "#69462c", hedge: "#50713f", earth: "#795b3f" };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = (p) => p + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
 // Floors, walls and doors may be drawn past the edge (the map grows to hold them), up to MAX_CELLS a side.
 const span = () => { const { x, y, cols, rows } = mapSize(), sx = Math.max(0, MAX_CELLS - cols), sy = Math.max(0, MAX_CELLS - rows); return { x0: x - sx, y0: y - sy, x1: x + cols + sx, y1: y + rows + sy }; };
@@ -91,7 +92,7 @@ function renderTokenWin() {
   }
   const sel = tokWin.body.querySelector('[data-o="npc"]'), keep = sel.value;
   const all = [...(pcList || []).map((n) => ({ ...n, kind: "pc" })), ...(npcs || []).map((n) => ({ ...n, kind: n.enemy ? "enemy" : "npc" }))];
-  sel.innerHTML = `<option value="">Custom / blank NPC</option>${["pc", "npc", "enemy"].map((kind) => { const list = all.filter((n) => n.kind === kind); return list.length ? `<optgroup label="${kind === "pc" ? "PCs" : kind === "npc" ? "NPCs" : "Enemies"}">${list.map((n) => `<option value="${kind}:${n.id}">${n.name}${n.campaign ? ` (${n.campaign})` : ""}</option>`).join("")}</optgroup>` : ""; }).join("")}`;
+  sel.innerHTML = `<option value="">Custom / blank NPC</option>${["pc", "npc", "enemy"].map((kind) => { const list = all.filter((n) => n.kind === kind); return list.length ? `<optgroup label="${kind === "pc" ? "PCs" : kind === "npc" ? "NPCs" : "Enemies"}">${list.map((n) => `<option value="${esc(`${kind}:${n.id}`)}">${esc(n.name)}${n.campaign ? ` (${esc(n.campaign)})` : ""}</option>`).join("")}</optgroup>` : ""; }).join("")}`;
   sel.value = keep; if (sel.value !== keep) sel.value = "";
   renderTokenRecents(all);
   tokWin.show(); loadNpcs(); loadPcs();
@@ -110,7 +111,7 @@ function selectToken(value) {
 function renderTokenRecents(all) {
   const box = tokWin?.body.querySelector("[data-token-recent]"); if (!box) return;
   let refs = []; try { refs = recentTokenRefs(JSON.parse(localStorage.getItem("vtt-recent-tokens") || "[]"), all); } catch { /* first run */ }
-  box.innerHTML = refs.map((ref) => { const n = all.find((x) => `${x.kind}:${x.id}` === ref); return n ? `<button type="button" class="swatch token-swatch" data-token-ref="${ref}" title="${n.name}">${n.img ? `<img src="${n.img}" alt="">` : tokenInitials(n.name)}</button>` : ""; }).join("");
+  box.innerHTML = refs.map((ref) => { const n = all.find((x) => `${x.kind}:${x.id}` === ref); return n ? `<button type="button" class="swatch token-swatch" data-token-ref="${esc(ref)}" title="${esc(n.name)}">${n.img ? `<img src="${esc(n.img)}" alt="">` : esc(tokenInitials(n.name))}</button>` : ""; }).join("");
 }
 function rememberToken(ref) { try { const old = JSON.parse(localStorage.getItem("vtt-recent-tokens") || "[]"); localStorage.setItem("vtt-recent-tokens", JSON.stringify([ref, ...old.filter((x) => x !== ref)].slice(0, 5))); } catch { /* private mode */ } }
 let npcs = null;   // NPCs from the main app (read only): [{ id, name, hp, campaign }]

@@ -2,7 +2,7 @@
 import { entitiesURL } from '../geez/pc-inventory.js';
 import { decodeTree } from '../geez/firebase-codec.js';
 import { updateConditionally } from '../geez/firebase-update.js';
-import { newId } from '../gaia-core/ids.mjs';
+import { newId } from '../../../js/gaia-core/ids.mjs';
 import { rollNpc, npcName, npcEntity, STAT_BLOCKS } from './npc-model.js';
 
 const $ = (id) => document.getElementById(id);

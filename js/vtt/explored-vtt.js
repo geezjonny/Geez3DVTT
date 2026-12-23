@@ -3,7 +3,7 @@ import { put as save, watch } from "../store.js";
 import { S, mapSize } from "./state.js";
 import { cellsForHoles, decodeCells, encodeCells, mergeCells } from "./explored.js";
 
-let key = null, floors = {}, dirtyFloors = new Set(), timer = 0;   // floors: { <level>: Set of cells }
+let key = null, off = null, floors = {}, dirtyFloors = new Set(), timer = 0;   // floors: { <level>: Set of cells }
 const deviceKey = () => {
   try {
     let id = localStorage.getItem("vtt-device-id");
@@ -15,7 +15,7 @@ const playerKey = () => { let me = null; try { me = JSON.parse(localStorage.getI
 const redraw = () => S.exploredRedraw?.();
 const levelNow = () => S.level ?? S.map.level ?? 0;
 function current() { const lv = levelNow(); S.exploredByLevel = floors; return (S.exploredCells = floors[lv] ||= new Set()); }
-const flush = () => { timer = 0; if (key && S.map.exploredEnabled !== false) for (const lv of dirtyFloors) save(`explored/${key}/f${lv}`, encodeCells(floors[lv])); dirtyFloors.clear(); };
+const flush = () => { clearTimeout(timer); timer = 0; if (key && S.map.exploredEnabled !== false) for (const lv of dirtyFloors) if (floors[lv]) save(`explored/${key}/f${lv}`, encodeCells(floors[lv])); dirtyFloors.clear(); };
 const schedule = () => { clearTimeout(timer); timer = setTimeout(flush, 700); };
 
 export function initExplored() {
@@ -25,8 +25,10 @@ export function initExplored() {
     return;
   }
   const start = () => {
+    flush(); off?.();   // the last character's memory is saved and no longer listened to
     key = playerKey(); floors = {}; dirtyFloors.clear(); current();
-    watch(`explored/${key}`, (v) => {
+    off = watch(`explored/${key}`, (v) => {
+      if (!v) dirtyFloors.clear();   // a new scene: nothing of the old map may be saved again
       floors = Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).map(([k, runs]) => [k.slice(1), decodeCells(runs)]));
       current(); redraw();
     });

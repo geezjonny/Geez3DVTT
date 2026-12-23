@@ -5,6 +5,8 @@ import { db, ref, get, set, update, remove, push, onValue, runTransaction } from
 import { recipeFor } from './recipes.js';
 import { attacksPerAction, planCharacter, spellCard, mod as abMod } from './levelup.js';
 import { effectivePC, asList } from './geez/effective.js';
+import { updateConditionally } from './geez/firebase-update.js';
+import { decodeTree } from './geez/firebase-codec.js';
 import { $, esc, T, bon, rules, opened, fold, item, card, ask, sheet, toast } from './companion-ui.js';
 import { bagTab, bagAction, initBag } from './companion-bag.js';
 import { showDice, shareRoll, watchRolls } from './companion-dice.js';
@@ -480,19 +482,29 @@ function giveSheet() {
 }
 async function levelUpSheet() {
   const eid = db.ids?.().oldToNew?.[id]; if (!eid) return toast('Could not find this character in the new database.');
-  const [raw, cl, cs] = await Promise.all([fetch(`${ENTITIES}/${eid}.json`).then((r) => r.json()), fetch('data/class_levels.json').then((r) => r.json()), fetch('data/classes.json').then((r) => r.json())]);
-  if ((raw.data.level || 1) >= 20) return toast('Already level 20.');
-  if (raw.data.spellcasting?.spells) raw.data.spellcasting.spells = asList(raw.data.spellcasting.spells);
-  const plan = planCharacter(raw.data, (raw.data.level || 1) + 1, { classLevels: cl, classes: cs, spells: D.spellList, skills: D.skills }, D.custom);
+  const url = `${ENTITIES}/${eid}.json`;
+  const [raw, cl, cs] = await Promise.all([fetch(url).then((r) => r.json()).then(decodeTree), fetch('data/class_levels.json').then((r) => r.json()), fetch('data/classes.json').then((r) => r.json())]);
+  const level = Number(raw.data.level) || 1;
+  if (level >= 20) return toast('Already level 20.');
+  const planFor = (data) => {
+    if (data.spellcasting?.spells) data.spellcasting.spells = asList(data.spellcasting.spells);
+    return planCharacter(data, level + 1, { classLevels: cl, classes: cs, spells: D.spellList, skills: D.skills }, D.custom);
+  };
+  const plan = planFor(raw.data);
   const lines = (items) => items.map((l) => `<p class="rule">${esc(l)}</p>`).join('');
   const box = sheet(`${esc(raw.name)}: level ${esc(raw.data.level)} → ${esc(plan.data.level)}`, `${lines(plan.log)}${plan.choices.length ? `<h3>You still choose</h3>${lines(plan.choices)}` : ''}${plan.review.length ? `<h3>Check by hand</h3>${lines([...new Set(plan.review)])}` : ''}<div class="buttons sticky"><button class="primary" data-apply>Level up</button></div>`, { className: 'tall' });
   box.addEventListener('click', async (e) => {
     const apply = e.target.closest('[data-apply]'); if (!apply) return; apply.disabled = true;
-    await write(async () => {
-      const put = async (u, body, method) => { const r = await fetch(u, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw Error(`${method} failed: ${r.status}`); };
-      for (const k of plan.changed) { const a = plan.data[k], b = raw.data[k]; if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) await put(`${ENTITIES}/${eid}/data/${k}.json`, Object.fromEntries(Object.entries(a).filter(([kk, v]) => JSON.stringify(v) !== JSON.stringify(b[kk]))), 'PATCH'); else await put(`${ENTITIES}/${eid}/data/${k}.json`, a, 'PUT'); }
-      await put(`${ENTITIES}/${eid}/meta.json`, { updated_at: new Date().toISOString(), updated_by: 'companion-gm' }, 'PATCH');
-    });
+    // One save, worked out again on the sheet as it is now, so nothing the player just changed is lost.
+    try {
+      await write(() => updateConditionally(url, (entity) => {
+        if (!entity?.data || (Number(entity.data.level) || 1) !== level) throw Error('The level changed meanwhile. Open Level up again.');
+        const fresh = planFor(entity.data);
+        for (const k of fresh.changed) entity.data[k] = fresh.data[k];
+        entity.meta = { ...entity.meta, updated_at: new Date().toISOString(), updated_by: 'companion-gm' };
+        return { result: entity.data };
+      }, 'The sheet changed at the same moment. Try again.'));
+    } catch { apply.disabled = false; return; }   // write() already showed the reason
     box.close(); toast('Leveled up.');
   });
 }

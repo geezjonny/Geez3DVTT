@@ -50,17 +50,19 @@ export const cellsOf = (o) => {
 const tokenOn = (cells, tokens, lv) => Object.values(tokens || {}).some((t) => (t.lv ?? 0) === lv && cells.some(([x, y]) => inCell(t, x, y)));
 export const inCell = (t, x, y) => Math.floor(t.x / 40) === Math.floor(x / 40) && Math.floor(t.y / 40) === Math.floor(y / 40);
 
-// Sight: can this object see a token? `blockers` are wall segments [x1,y1,x2,y2] (closed doors included, windows not).
+// Sight: can this object see a token? `blockers` are wall segments [x1,y1,x2,y2,floor] (closed doors included, windows not; no floor = 0).
 const isPlayerToken = (t) => !!t.pc || (!t.npc && t.hp == null);
 const cross = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
 const segsCross = (a, b) => { const d1 = cross(...b, a[0], a[1]), d2 = cross(...b, a[2], a[3]), d3 = cross(...a, b[0], b[1]), d4 = cross(...a, b[2], b[3]); return d1 * d2 < 0 && d3 * d4 < 0; };
 export function sees(o, tokens, blockers = []) {
-  const want = o.sees || "player", range = (o.range || 6) * 40;
+  const want = o.sees || "player", range = (o.range || 6) * 40, lv = o.lv ?? 0;
+  const walls = blockers.filter((b) => (b[4] ?? 0) === lv).map((b) => b.slice(0, 4));
   return Object.values(tokens || {}).some((t) => {
+    if ((t.lv ?? 0) !== lv) return false;
     if (want === "player" ? !isPlayerToken(t) : want === "npc" ? isPlayerToken(t) : false) return false;
     if (Math.hypot(t.x - o.x, t.y - o.y) > range) return false;
     const ray = [o.x, o.y, t.x, t.y];
-    return !blockers.some((b) => segsCross(ray, b));
+    return !walls.some((b) => segsCross(ray, b));
   });
 }
 
@@ -107,7 +109,7 @@ export function hitBy(o, tokens = {}) {
 export function onFired(id, o) {
   const text = { spawn: `${o.label} summons enemies!`, stone: `${o.label} rolls!`, catapult: `${o.label} fires!`, fire_cannon: `${o.label} fires!`, ballista: `${o.label} fires!`, initiative: "Initiative begins!" }[o.kind] || `${o.label} fires`;
   const changes = {};
-  if (o.kind === "spawn") changes[`tokens/${id}-${Date.now().toString(36)}`] = { x: o.x, y: o.y, hp: o.hp || 5, max: o.hp || 5 };
+  if (o.kind === "spawn") changes[`tokens/${id}-${Date.now().toString(36)}`] = { x: o.x, y: o.y, lv: o.lv ?? 0, hp: o.hp || 5, max: o.hp || 5 };
   if (o.kind === "stone" && o.to) { changes[`objects/${id}/x`] = o.to.x; changes[`objects/${id}/y`] = o.to.y; }
   if (o.hidden) changes[`objects/${id}/hidden`] = false;   // once it goes off, everyone sees it
   changes["events/last"] = { text, t: Date.now(), ...(SHOTS[o.kind] ? { shot: { kind: o.kind, x: o.x, y: o.y, to: aimOf(o), lv: o.lv ?? 0 } } : {}) };

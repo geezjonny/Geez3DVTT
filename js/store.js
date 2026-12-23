@@ -39,3 +39,8 @@ export const watchAt = (path, cb) => {
 // Transaction under /test: fn(current) returns the new value, or undefined to abort. Resolves true if committed.
 export const txn = async (path, fn) => (await runTransaction(ref(db, ROOT + path), fn)).committed;
 export const txnAt = (path, fn) => isChar(path) ? gaiaDb().then((g) => g.ref(path).transaction(fn)) : runTransaction(ref(db, path), fn);
+// Damage to a character, by the rules in gaia-core (temp HP first, death saves, concentration check).
+export const damagePc = async (id, amount) => (await gaiaDb()).damage(id, amount);
+// The database's clock, so "how old is this?" is right even when two PCs' clocks differ.
+let clockOffset = 0; onValue(ref(db, ".info/serverTimeOffset"), (s) => { clockOffset = Number(s.val()) || 0; });
+export const now = () => Date.now() + clockOffset;

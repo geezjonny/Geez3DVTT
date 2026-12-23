@@ -1,8 +1,20 @@
 # Progress
 
+## 2026-12-23
+
+- Full repo audit, then fixes. Checked in Chrome on throwaway tables and a throwaway character; all 303 tests pass.
+- Scenes: Load backs up the table first and is one write; Save asks before replacing; two names never share a key (`sceneKey`).
+- Explored memory is saved with each scene and cleared by New, Load and Import.
+- Table damage uses gaia-core `hp.damage` (concentration DC, death saves). Roll calls roll the bonus they show; save bonuses count for saves only (`callmod.js`).
+- Sight, spawns and attacks respect floors; off-centre and big tokens can be hit (`attack-shape.js`).
+- Dice, handouts and pings use the database clock (`store.now`). One dice tray however many rolls arrive. A PC token added during a lookup still links to its sheet.
+- Companion level up is one save, worked out again on the current sheet. Names are escaped in the Token window.
+- One copy of gaia-core, gaia-db, gaia-firebase and dice3d (in `js/`), and one of the SRD data (in `sheets/data/`).
+- Database: first set of rules published, old test tables deleted, backup kept outside the repo.
+- Left: password login (one GM account, one for the players) here and in GeezOBR, then the final rules. Blast animation still uses each PC's own clock. Not tried with several players at once.
+
 ## 2026-12-19
 
-- `plan.md`: plan for a GM text command line (weather, spawn, look, delete) and a later `gm-dashboard.html`. Not started.
 - `plan.md`: plan for a GM text command line (weather, spawn, look, delete) and a later `gm-dashboard.html`. Not started.
 
 ## 2026-12-17

@@ -1,4 +1,4 @@
-import { watch, put } from "../store.js";
+import { watch, put, now } from "../store.js";
 import { $, S, cellOf } from "./state.js";
 import { addBarButton } from "./ui.js";
 import { shapeOf } from "./attack.js";
@@ -96,7 +96,7 @@ function startArea(p) { const c = cellOf(p); drag = { x: c.x, y: c.y, shape }; a
 function endDrag() { undraw?.(); undraw = drag = null; }
 function sendArea() {
   if (stays) put(`map/areas/${unique()}`, { ...drag, lv: S.level ?? 0 });
-  else put("pings/last", { ...drag, id: unique(), by: "player", ts: Date.now() });
+  else put("pings/last", { ...drag, id: unique(), by: "player", ts: now() });
   endDrag();
 }
 
@@ -117,7 +117,7 @@ function mapDown(e) {
   if (!mode) return;
   handled(e);
   const p = point(e);
-  if (mode === "ping") return put("pings/last", { id: unique(), x: p.x, y: p.y, by: "player", ts: Date.now() });
+  if (mode === "ping") return put("pings/last", { id: unique(), x: p.x, y: p.y, by: "player", ts: now() });
   if (mode === "area") { startArea(p); return map.setPointerCapture?.(e.pointerId); }
   start = e.shiftKey ? p : cellOf(p); drawRuler(start); map.setPointerCapture?.(e.pointerId);
 }
@@ -175,7 +175,7 @@ export function initMeasure() {
   document.addEventListener("pointerdown", (e) => {
     if (!mode || !in3d(e) || e.button) return; handled(e);
     const p = p3(e, e.shiftKey); if (!p) return;
-    if (mode === "ping") { put("pings/last", { id: unique(), x: p.x, y: p.y, by: "player", ts: Date.now() }); return; }
+    if (mode === "ping") { put("pings/last", { id: unique(), x: p.x, y: p.y, by: "player", ts: now() }); return; }
     if (mode === "area") { startArea(S.v3d.groundAt(e.clientX, e.clientY)); return sizeTip(); }
     s3 = p; S.v3d.ruler(p, p); label3(p, p);
   }, true);
@@ -192,7 +192,7 @@ export function initMeasure() {
   document.addEventListener("levelchange", drawKept); document.addEventListener("view3dchange", drawKept);
   watch("pings/last", (p) => {
     if (!seenPing) { seenPing = true; lastPing = p?.id; return; }
-    if (!p || p.id === lastPing || Date.now() - (p.ts || 0) > 10000) return;
+    if (!p || p.id === lastPing || now() - (p.ts || 0) > 10000) return;
     lastPing = p.id;
     if (SHAPES[p.shape]) return void setTimeout(drawArea(p), 8000);
     showPing(p); S.v3d?.ping(p);

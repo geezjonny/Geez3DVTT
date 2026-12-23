@@ -1,4 +1,4 @@
-import { watch, watchAt, read, put, patch } from "../store.js";
+import { watch, watchAt, read, put, patch, now } from "../store.js";
 import { S } from "./state.js";
 import { floatWindow, addBarButton } from "./ui.js";
 import { createDiceTray3D } from "./dice3d.js";
@@ -51,12 +51,18 @@ export async function rollDice(list, modifier = 0, adjust = null) {
   const diceResults = [], random = new Uint32Array(list.length);
   crypto.getRandomValues(random);
   list.forEach((sides, i) => diceResults.push({ sides: Number(sides), result: random[i] % Number(sides) + 1 }));
-  const mod = Number(modifier) || 0, r = { id: uid(), by: safeName(), dice: diceResults, mod, total: diceResults.reduce((a, d) => a + d.result, 0) + mod, ts: Date.now(), ...(adjust ? adjust(diceResults) : {}) };
+  const mod = Number(modifier) || 0, r = { id: uid(), by: safeName(), dice: diceResults, mod, total: diceResults.reduce((a, d) => a + d.result, 0) + mod, ts: now(), ...(adjust ? adjust(diceResults) : {}) };
   historyItems[r.id] = r; renderHistory(); await persistRoll(r); return r;
 }
 function rollFromWindow() { const m = Number(modInput.value) || 0; rollDice(pool, m); }
 
-let tray = null, trayHost = null, clearTimer = 0;
+let trayOpening = null, clearTimer = 0;
+// One tray however many rolls arrive while it loads. Resolves to { tray, close }.
+const openTray = () => trayOpening ||= (async () => {
+  const host = document.createElement("div"); host.style.cssText = "position:fixed;inset:0;z-index:6;pointer-events:none"; document.body.append(host);
+  try { const tray = await createDiceTray3D(host); return { tray, close() { trayOpening = null; tray.destroy(); host.remove(); } }; }
+  catch (err) { trayOpening = null; host.remove(); throw err; }
+})();
 const PALETTE = ["#8b1e2b", "#1f5f8b", "#2f7a46", "#7a4a9a", "#a2661c", "#2a7a7a"];
 const colorFor = (name) => PALETTE[[...String(name)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];   // each roller gets a steady dice colour
 // The physics tray (dice3d.js, from GeezSheets) rolls real dice over a transparent full-screen overlay, so it shows on the 2D map and the 3D view alike.
@@ -74,13 +80,14 @@ function natFx(n) {
   document.body.append(el); play(win ? "nat20" : "nat1"); setTimeout(() => el.remove(), 2800);
 }
 async function animateRoll(r) {
+  let open = null;
   try {
-    if (!tray) { trayHost = document.createElement("div"); trayHost.style.cssText = "position:fixed;inset:0;z-index:6;pointer-events:none"; document.body.append(trayHost); tray = await createDiceTray3D(trayHost); }
+    open = await openTray(); const { tray } = open;
     clearTimeout(clearTimer); tray.clear(); play("dice-roll");
     const settled = tray.throwGroup([{ dice: r.dice.map((d) => ({ s: d.sides, v: d.result })), color: colorFor(r.by), label: r.by, total: r.total, sub: r.sub || fmt(r) }]), nat = natOf(r);
-    if (nat === 20 || nat === 1) settled.then(() => { if (Date.now() - r.ts < 14000) natFx(nat); });
-    clearTimer = setTimeout(() => { tray?.destroy(); tray = null; trayHost?.remove(); }, 9000);   // free the WebGL context when idle
-  } catch (err) { console.warn("Dice tray unavailable", err); tray?.destroy?.(); tray = null; trayHost?.remove(); }
+    if (nat === 20 || nat === 1) settled.then(() => { if (now() - r.ts < 14000) natFx(nat); });
+    clearTimer = setTimeout(open.close, 9000);   // free the WebGL context when idle
+  } catch (err) { console.warn("Dice tray unavailable", err); clearTimeout(clearTimer); open?.close(); }
 }
 function initWindow() {
   win = floatWindow({ id: "dice", title: "Dice", x: 80, y: 200, hidden: true });
@@ -100,7 +107,7 @@ function watchCompanion() {
       if (!id || known.has(id)) continue;
       known.add(id); if (first) continue;
       const dice = Object.values(c.dice || {}).map((d) => ({ sides: d.s, result: d.v }));
-      const r = { id, by: c.name || "Player", sub: c.label || "Roll", total: c.total, nat: c.nat, dice, mod: 0, ts: Date.now() };   // our clock, not the phone's
+      const r = { id, by: c.name || "Player", sub: c.label || "Roll", total: c.total, nat: c.nat, dice, mod: 0, ts: now() };   // our clock, not the phone's
       document.dispatchEvent(new CustomEvent("companionroll", { detail: { character, name: c.name, label: c.label } }));
       companionItems[r.id] = r; renderHistory(); if (dice.length) animateRoll(r); else win.show();
     }
@@ -110,5 +117,5 @@ export function initDice() {
   watchCompanion();
   css(); if (!win) initWindow(); const db = addBarButton({ quick: true, id: "dice", icon: "🎲", label: "Dice", title: "Dice", toggle: true, onClick: () => win.toggle() }); win.el.addEventListener("fwin-close", () => db.classList.remove("on"));
   watch("rolls/log", (v) => { historyItems = v || {}; renderHistory(); });
-  watch("rolls/last", (r) => { if (!lastReady) { lastReady = true; return; } if (!r || seen.has(r.id) || Date.now() - r.ts > 15000) return; seen.add(r.id); historyItems[r.id] = r; renderHistory(); animateRoll(r); });
+  watch("rolls/last", (r) => { if (!lastReady) { lastReady = true; return; } if (!r || seen.has(r.id) || now() - r.ts > 15000) return; seen.add(r.id); historyItems[r.id] = r; renderHistory(); animateRoll(r); });
 }

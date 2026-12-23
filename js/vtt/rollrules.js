@@ -3,7 +3,7 @@
 //
 // Sheet data used:  equipped { armor, helmet, shield, main_hand }  (item names; shield is true/false)
 //                   combat.conditions [labels]   stats / abilities (STR for armor)   text_blocks.proficiencies_languages
-// SRD data used:    data/equipment.json (armor: armor_category, armor_class, str_minimum, stealth_disadvantage)
+// SRD data used:    sheets/data/equipment.json (armor: armor_category, armor_class, str_minimum, stealth_disadvantage)
 import { effectBonuses } from "./effects.js";
 
 const asList = (x) => (Array.isArray(x) ? x : x && typeof x === "object" ? Object.values(x) : []);
@@ -12,7 +12,7 @@ const statOf = (c, ab) => c?.stats?.[ab] ?? c?.abilities?.[ab]?.score ?? 10;
 
 let srdItems = null, srdLoading = null;   // lowercase name -> SRD equipment entry
 export function loadRulesData() {
-  return (srdLoading ||= fetch("data/equipment.json").then((r) => r.json()).catch(() => []).then((list) => {
+  return (srdLoading ||= fetch("sheets/data/equipment.json").then((r) => r.json()).catch(() => []).then((list) => {
     srdItems = new Map();
     for (const e of list) if (e.name && !srdItems.has(lc(e.name))) srdItems.set(lc(e.name), e);
     return srdItems;

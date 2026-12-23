@@ -1,7 +1,7 @@
 import { read, put, patch } from "../store.js";
 import { S } from "./state.js";
 import { floatWindow, toolbar, dropMenu, svg } from "./ui.js";
-import { buildFile, restorePlan, imageIds } from "./scenefile.js";
+import { buildFile, restorePlan, imageIds, sceneId, sceneKey } from "./scenefile.js";
 import { exportGeezMap } from "./geezmap-export.js";
 
 const STYLE_ID = "scene-style";
@@ -25,17 +25,22 @@ function toast(message) {
   toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
 }
 
-function sceneId(name) {
-  const id = name.trim().toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  return id || "scene";
-}
-
-const PARTS = ["map", "objects", "tokens", "groups", "initiative", "mapimg", "atmosphere"];   // map holds every floor
+const PARTS = ["map", "objects", "tokens", "groups", "initiative", "mapimg", "atmosphere", "explored"];   // map holds every floor; explored is what each player has seen of it
 async function snapshot() {
   const values = await Promise.all(PARTS.map((p) => read(p)));
   return Object.fromEntries(PARTS.map((p, i) => [p, values[i]]));
 }
-const keepInLibrary = (name, data) => put(`scenes/${sceneId(name)}`, { name, ts: Date.now(), data });
+const keyFor = (name) => sceneKey(name, (id) => read(`scenes/${id}/name`));
+async function keepInLibrary(name, data, id = null) { id ||= (await keyFor(name)).id; await put(`scenes/${id}`, { name, ts: Date.now(), data }); return id; }
+// Keeps the table as it is now, unless it is empty or the saved scene it came from still matches it.
+async function backUp(why) {
+  const data = await snapshot(), full = (o) => Object.keys(o || {}).length > 0;
+  if (!full(data.map?.walls) && !full(data.map?.floors) && !full(data.objects) && !full(data.tokens)) return false;
+  const id = await read("scene/id"), saved = id && (await read(`scenes/${id}/data`));
+  const same = (p) => JSON.stringify(data[p] ?? null) === JSON.stringify(saved[p] ?? null);
+  if (saved && PARTS.every((p) => p === "explored" || same(p))) return false;
+  await keepInLibrary(`Before ${why} ${new Date().toLocaleString()}`, data); return true;
+}
 
 // kind "map" -> <name>.geezmap, "scene" -> <name>.geezscene
 async function download(kind, name, snap) {
@@ -51,11 +56,10 @@ async function download(kind, name, snap) {
 // A .geezmap or .geezscene picked in Import. False when it is some other kind of file.
 export async function restoreFile(json) {
   const plan = restorePlan(json); if (!plan) return false;
-  const before = await snapshot(), backup = `Before import ${new Date().toLocaleString()}`;
-  await keepInLibrary(backup, before);
+  const kept = await backUp("import");
   for (const [id, chunks] of Object.entries(plan.images)) await put(`mapimgs/${id}`, chunks);
-  await patch({ ...plan.changes, seeded: true, scene: { id: sceneId(plan.name), name: plan.name } });
-  toast(`Loaded ${plan.name}. The previous table is saved under Load > Scene.`);
+  await patch({ ...plan.changes, explored: null, seeded: true, scene: { id: sceneId(plan.name), name: plan.name } });
+  toast(`Loaded ${plan.name}.${kept ? " The previous table is saved under Load > Scene." : ""}`);
   return true;
 }
 
@@ -67,9 +71,11 @@ function makeSaveWindow() {
   form.addEventListener("submit", async (e) => {
     e.preventDefault(); const name = input.value.trim(); if (!name) return input.focus();
     try {
+      const { id, taken } = await keyFor(name);
+      if (taken && !confirm(`Replace the saved scene "${name}"?`)) return;
       const data = await snapshot();
-      await keepInLibrary(name, data);
-      await put("scene", { id: sceneId(name), name });
+      await keepInLibrary(name, data, id);
+      await put("scene", { id, name });
       const file = await download("scene", name, data);
       saveWin.hide(); input.value = ""; toast(`Saved ${file}, also under Load > Scene`);
     } catch (err) { console.warn("Scene not saved", err); toast(`Not saved: ${err.message}`); }
@@ -83,18 +89,19 @@ function openSave() {
 }
 
 async function loadScene(id, scene) {
-  const data = scene?.data || {};
-  await Promise.all([
-    put("map", data.map || {}), put("objects", data.objects || {}),
-    put("tokens", data.tokens || {}), put("groups", data.groups || {}), put("initiative", data.initiative || null), put("mapimg", data.mapimg || null), put("seeded", true),
-  ]);
-  if (data.atmosphere) await patch({ atmosphere: data.atmosphere });
-  await put("scene", { id, name: scene.name || id });
-  toast(`Loaded scene: ${scene.name || id}`);
+  const data = scene?.data || {}, name = scene.name || id;
+  try {
+    const kept = await backUp("load"), changes = Object.fromEntries(PARTS.map((p) => [p, data[p] ?? null]));
+    if (!data.atmosphere) delete changes.atmosphere;
+    await patch({ ...changes, seeded: true, scene: { id, name } });   // one write: all of the scene arrives, or none of it
+    toast(`Loaded scene: ${name}.${kept ? " The previous table is saved here too." : ""}`);
+  } catch (err) { console.warn("Scene not loaded", err); toast(`Not loaded: ${err.message}`); }
 }
 
 async function duplicateScene(id, scene) {
-  const name = `${scene.name || id} (copy)`, copyId = sceneId(name);
+  let name, key, n = 1;
+  do { name = `${scene.name || id} (copy${n > 1 ? ` ${n}` : ""})`; key = await keyFor(name); n++; } while (key.taken);
+  const copyId = key.id;
   await put(`scenes/${copyId}`, { ...scene, name, ts: Date.now() });
   toast(`Duplicated scene: ${name}`);
 }
@@ -116,10 +123,10 @@ async function openLoad(anchor) {
 // New Scene: the current one is kept as "Before new scene <time>" (so Load brings it back), then everything starts empty.
 function openNew(anchor) {
   dropMenu(anchor, [["Start a new empty scene?", null], ["Yes, new scene (current one is saved first)", async () => {
-    const data = await snapshot(), { map, objects, tokens } = data;
-    if (Object.keys(map?.walls || {}).length || Object.keys(map?.floors || {}).length || Object.keys(objects || {}).length || Object.keys(tokens || {}).length) await keepInLibrary(`Before new scene ${new Date().toLocaleString()}`, data);
-    await Promise.all(["map", "objects", "tokens", "groups", "initiative", "mapimg", "scene"].map((p) => put(p, null)));
-    await put("seeded", true); toast("New scene");
+    try {
+      await backUp("new scene");
+      await patch({ ...Object.fromEntries(["map", "objects", "tokens", "groups", "initiative", "mapimg", "explored", "scene"].map((p) => [p, null])), seeded: true }); toast("New scene");
+    } catch (err) { console.warn("New scene not started", err); toast(`Not saved: ${err.message}`); }
   }], ["Cancel", null]]);
 }
 

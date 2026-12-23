@@ -142,12 +142,12 @@ export async function applyDD2VTT(data, mode = "merge") {
   ]);
   const cur = mapSize(), changes = {}, L = mode === "floor" ? (S.level ?? S.map.level ?? 0) : null, onFloor = L == null ? {} : { lv: L };   // "floor": everything lands on the floor you are viewing
   if (mode === "new") {
-    const [map, objects, tokens, groups, mapimg] = await Promise.all(["map", "objects", "tokens", "groups", "mapimg"].map((p) => store.read(p)));
+    const [map, objects, tokens, groups, mapimg, explored] = await Promise.all(["map", "objects", "tokens", "groups", "mapimg", "explored"].map((p) => store.read(p)));
     if (Object.keys(map?.walls || {}).length || Object.keys(map?.floors || {}).length || Object.keys(objects || {}).length) {
       const stamp = new Date().toLocaleString(), key = `before-import-${Date.now().toString(36)}`;
-      await store.put(`scenes/${key}`, { name: `Before import ${stamp}`, ts: Date.now(), data: { map: map || {}, objects: objects || {}, tokens: tokens || {}, groups: groups || {}, mapimg: mapimg || null } });
+      await store.put(`scenes/${key}`, { name: `Before import ${stamp}`, ts: Date.now(), data: { map: map || {}, objects: objects || {}, tokens: tokens || {}, groups: groups || {}, mapimg: mapimg || null, explored: explored || null } });
     }
-    await Promise.all([store.put("map", null), store.put("objects", null), store.put("tokens", null), store.put("groups", null)]);
+    await Promise.all([store.put("map", null), store.put("objects", null), store.put("tokens", null), store.put("groups", null), store.put("explored", null)]);
     changes["map/size"] = { cols: Math.max(10, Math.min(MAX_CELLS, data.cols)), rows: Math.max(10, Math.min(MAX_CELLS, data.rows)), x: data.x || 0, y: data.y || 0 };
   } else {
     const x = Math.min(cur.x, data.x || 0), y = Math.min(cur.y, data.y || 0);

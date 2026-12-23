@@ -1,7 +1,7 @@
 // Token inventory window (right-click a token > Inventory). A PC's items live on their sheet (characters/pcs/<id>/inventory,
 // the same list the GeezSheets sheet shows live); any other token keeps its own under tokens/<id>/inventory. The GM adds items
 // Coins (pp gp ep sp cp) sit beside it at .../coin_purse, the sheet's own coin purse. The GM adds items
-// from the SRD (data/equipment.json + magic_items.json) or types any name, with an optional description shown as a tooltip.
+// from the SRD (sheets/data/equipment.json + magic_items.json) or types any name, with an optional description shown as a tooltip.
 import { watch, watchAt, txn, txnAt } from "../store.js";
 import { floatWindow } from "./ui.js";
 
@@ -10,7 +10,7 @@ const entries = (raw) => Object.entries(raw && typeof raw === "object" ? raw : {
 
 let srd = null, srdLoading = null;   // lowercase name -> { name, category, rarity, desc }
 function loadSrd() {
-  return (srdLoading ||= Promise.all(["data/equipment.json", "data/magic_items.json"].map((f) => fetch(f).then((r) => r.json()).catch(() => [])))
+  return (srdLoading ||= Promise.all(["sheets/data/equipment.json", "sheets/data/magic_items.json"].map((f) => fetch(f).then((r) => r.json()).catch(() => [])))
     .then(([equip, magic]) => {
       srd = new Map();
       for (const e of [...magic, ...equip]) if (e.name && !srd.has(e.name.toLowerCase()))

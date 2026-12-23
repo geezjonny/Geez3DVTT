@@ -1,3 +1,5 @@
 # game night pictures and the upload key: they stay on the GM PC
 pictures/
 __pycache__/
+# database backups: private campaign data, never commit
+*-rtdb-export*.json

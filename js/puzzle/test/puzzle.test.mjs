@@ -128,3 +128,14 @@ test("firing reveals a trap and Reset hides it again", () => {
   assert.equal(resetAll({ c: { ...trap, hidden: false }, s: newObject("switch", 0, 0) })["objects/c/hidden"], true);
   assert.equal("objects/s/hidden" in resetAll({ s: newObject("switch", 0, 0) }), false);
 });
+
+test("sight and spawns keep to their own floor", async () => {
+  const { evaluate, newObject, onFired } = await import("../index.js");
+  const eye = { ...newObject("sight", 20, 20, 1), lv: 1 }, run = (lv, blockers = []) => evaluate({ objects: { eye }, tokens: { p: { pc: "x", x: 100, y: 20, lv } }, blockers })["objects/eye/state"];
+  assert.equal(run(0), undefined);
+  assert.equal(run(1), "sees");
+  assert.equal(run(1, [[60, 0, 60, 40, 1]]), undefined);
+  assert.equal(run(1, [[60, 0, 60, 40, 0]]), "sees");   // a wall on another floor
+  const made = Object.entries(onFired("s", { ...newObject("spawn", 20, 20, 1), lv: 2 }).changes).find(([k]) => k.startsWith("tokens/"))[1];
+  assert.equal(made.lv, 2);
+});

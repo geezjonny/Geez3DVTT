@@ -13,47 +13,14 @@ import { rollDice } from "./dice.js";
 import { visibleToPlayer } from "./visibility.js";
 import { isPcToken } from "./draw.js";
 import { rollContext, loadRulesData } from "./rollrules.js";
-import { effectBonuses } from "./effects.js";
+import { ABIL, SKILLS, callMod } from "./callmod.js";
 
-export const ABIL = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
-export const SKILLS = [
-  ["acrobatics", "Acrobatics", "dex"], ["animal_handling", "Animal Handling", "wis"], ["arcana", "Arcana", "int"], ["athletics", "Athletics", "str"],
-  ["deception", "Deception", "cha"], ["history", "History", "int"], ["insight", "Insight", "wis"], ["intimidation", "Intimidation", "cha"],
-  ["investigation", "Investigation", "int"], ["medicine", "Medicine", "wis"], ["nature", "Nature", "int"], ["perception", "Perception", "wis"],
-  ["performance", "Performance", "cha"], ["persuasion", "Persuasion", "cha"], ["religion", "Religion", "int"], ["sleight_of_hand", "Sleight of Hand", "dex"],
-  ["stealth", "Stealth", "dex"], ["survival", "Survival", "wis"],
-];
 const EXTRAS = [["bless", "Bless", 4], ["guidance", "Guidance", 4], ["resistance", "Resistance", 4], ["bardic", "Bardic Inspiration", 6]];
 const KINDS = [["init", "Initiative"], ["save", "Save"], ["skill", "Skill"], ["ability", "Ability"], ["custom", "Custom"]];
 
-const asList = (x) => (Array.isArray(x) ? x : x && typeof x === "object" ? Object.values(x) : []);
-const abMod = (score) => Math.floor(((Number(score) || 10) - 10) / 2);
 const sgn = (n) => (n >= 0 ? "+" : "−") + Math.abs(n);
-const statOf = (c, ab) => c?.stats?.[ab] ?? c?.abilities?.[ab]?.score ?? 10;
 const uid = () => { const a = new Uint32Array(2); crypto.getRandomValues(a); return `${Date.now().toString(36)}-${a[0].toString(36)}${a[1].toString(36)}`; };
 
-// Modifier from the character sheet, with a breakdown: { mod, parts: [[label, n]] }
-export function callMod(c, call, effects) {
-  const prof = Number(c?.combat?.proficiency_bonus) || 2, parts = [];
-  if (call.kind === "init") {
-    const ib = c?.combat?.initiative_bonus;
-    if (ib != null && ib !== "") parts.push(["Initiative", Number(ib) || 0]); else parts.push(["DEX", abMod(statOf(c, "dex"))]);
-  } else if (call.kind === "save") {
-    parts.push([call.key.toUpperCase(), abMod(statOf(c, call.key))]);
-    if (asList(c?.saves?.proficient).includes(call.key)) parts.push(["Proficient", prof]);
-  } else if (call.kind === "skill") {
-    const sk = SKILLS.find((s) => s[0] === call.key), data = c?.skills?.[call.key] || {};
-    if (data.bonus != null && data.bonus !== "") parts.push([sk?.[1] || "Skill", Number(data.bonus) || 0]);
-    else {
-      parts.push([(sk?.[2] || "dex").toUpperCase(), abMod(statOf(c, sk?.[2] || "dex"))]);
-      if (data.proficient) parts.push(["Proficient", prof]);
-      if (data.expertise) parts.push(["Expertise", prof]);
-    }
-  } else if (call.kind === "ability") parts.push([call.key.toUpperCase(), abMod(statOf(c, call.key))]);
-  const bonus = effectBonuses(effects).save;
-  if (bonus) parts.push(["Effects", bonus]);
-  return { mod: parts.reduce((a, p) => a + p[1], 0), parts };
-}
 // What the sheet gives this roll for free (armor, conditions), merged with the GM's own advantage/disadvantage on the call.
 function autoRules(tid, sheet, call) {
   const ctx = rollContext(sheet, call, { skillAbility: SKILLS.find((x) => x[0] === call.key)?.[2], tokenConditions: Object.keys(S.tokens[tid]?.conditions || {}), tokenEffects: S.tokens[tid]?.effects });
@@ -151,7 +118,7 @@ async function render() {
 async function answer(tid, o = {}) {
   const call = current; if (!call?.open || call.results?.[tid]) return;
   await loadRulesData();
-  const sheet = await sheetOf(tid), { mod } = callMod(sheet, call), mode = autoRules(tid, sheet, call).mode, extras = o.extras || {}, other = Number(o.other) || 0;
+  const sheet = await sheetOf(tid), { mod } = callMod(sheet, call, S.tokens[tid]?.effects), mode = autoRules(tid, sheet, call).mode, extras = o.extras || {}, other = Number(o.other) || 0;
   const sides = [20]; if (mode !== "normal") sides.push(20);
   const used = EXTRAS.filter(([k]) => extras[k]).map(([k, , d]) => [k, k === "bardic" ? Number(o.bardicDie || d) : d]);
   for (const [, s] of used) sides.push(s);

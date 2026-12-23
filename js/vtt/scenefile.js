@@ -13,6 +13,17 @@ export function buildFile(kind, name, snap, images = {}, geezmap = {}) {
   return kind === "scene" ? { format: "geezscene", version: 1, name, table } : { ...geezmap, table };
 }
 
+export function sceneId(name) {
+  const id = name.trim().toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return id || "scene";
+}
+// The library key for a scene: its own if one of that exact name is saved, else a free one ("Castle!" never lands on "Castle").
+// nameAt(id) resolves to the name saved there, or null.
+export async function sceneKey(name, nameAt) {
+  const base = sceneId(name);
+  for (let n = 1; ; n++) { const id = n === 1 ? base : `${base}-${n}`, had = await nameAt(id); if (had == null || had === name) return { id, taken: had != null }; }
+}
+
 // What loading a file writes, or null when it is not one of ours (then it goes to the other importers).
 export function restorePlan(file) {
   const t = file?.table;

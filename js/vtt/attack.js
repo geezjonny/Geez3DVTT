@@ -7,6 +7,9 @@ import { S, cellOf, tokenName as nameOf } from "./state.js";
 import { rollDice } from "./dice.js";
 import { el } from "./draw.js";
 import { effectBonuses } from "./effects.js";
+import { shapeOf, targetsOf } from "./attack-shape.js";
+
+export { shapeOf };
 
 const SPELLS_URL = "sheets/data/spells.json";
 const map = () => document.querySelector("#map");
@@ -69,28 +72,8 @@ export async function attackOptions(token, pcId) {
 function point(e) { const m = map(), p = m.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(m.getScreenCTM().inverse()); }
 const dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) / 40;   // cells, diagonals count as 1
 
-// The shape an attack covers when aimed at cell c from the attacker's cell a: used for both the ghost and picking targets.
-export function shapeOf(opt, a, c) {
-  const ar = opt.area, dx = c.x - a.x, dy = c.y - a.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, px = -uy, py = ux;
-  if (!ar) return { kind: "cell", c };
-  const size = ar.size * 40;
-  if (ar.type === "sphere" || ar.type === "cylinder") return { kind: "circle", c, r: size };
-  if (ar.type === "cube") return { kind: "rect", c, half: size / 2 };
-  if (ar.type === "cone") return { kind: "poly", pts: [[a.x, a.y], [a.x + ux * size + px * size / 2, a.y + uy * size + py * size / 2], [a.x + ux * size - px * size / 2, a.y + uy * size - py * size / 2]] };
-  const w = 20;   // line: 5 ft wide
-  return { kind: "poly", pts: [[a.x + px * w, a.y + py * w], [a.x + ux * size + px * w, a.y + uy * size + py * w], [a.x + ux * size - px * w, a.y + uy * size - py * w], [a.x - px * w, a.y - py * w]] };
-}
-function inside(shape, t) {
-  if (shape.kind === "cell") return t.x === shape.c.x && t.y === shape.c.y;
-  if (shape.kind === "circle") return Math.hypot(t.x - shape.c.x, t.y - shape.c.y) <= shape.r + 1;
-  if (shape.kind === "rect") return Math.abs(t.x - shape.c.x) <= shape.half && Math.abs(t.y - shape.c.y) <= shape.half;
-  let hit = false;   // point in polygon
-  for (let i = 0, j = shape.pts.length - 1; i < shape.pts.length; j = i++) {
-    const [xi, yi] = shape.pts[i], [xj, yj] = shape.pts[j];
-    if ((yi > t.y) !== (yj > t.y) && t.x < ((xj - xi) * (t.y - yi)) / (yj - yi) + xi) hit = !hit;
-  }
-  return hit;
-}
+// Whoever stands there on the floor you are looking at.
+const aimedAt = (opt, a, c, attackerId) => targetsOf(opt, a, c, S.tokens, attackerId, S.level ?? S.map.level ?? 0).filter((id) => S.isGM || !S.tokens[id].hidden);
 function drawGhost(opt, a, c) {
   ghost.replaceChildren();
   const range = opt.selfRange ? 0 : opt.range, ok = opt.selfRange || dist(a, c) <= range + 0.01, cls = ok ? "atk-ok" : "atk-bad";
@@ -101,7 +84,7 @@ function drawGhost(opt, a, c) {
   else if (s.kind === "circle") el("circle", { cx: s.c.x, cy: s.c.y, r: s.r, class: `atk-shape ${cls}` }, ghost);
   else if (s.kind === "rect") el("rect", { x: s.c.x - s.half, y: s.c.y - s.half, width: s.half * 2, height: s.half * 2, class: `atk-shape ${cls}` }, ghost);
   else el("polygon", { points: s.pts.map((q) => q.join(",")).join(" "), class: `atk-shape ${cls}` }, ghost);
-  for (const [id, t] of Object.entries(S.tokens)) if (id !== active.id && inside(s, t)) el("circle", { cx: t.x, cy: t.y, r: 21, class: "atk-target" }, ghost);
+  for (const id of aimedAt(opt, a, c, active?.id)) { const t = S.tokens[id]; el("circle", { cx: t.x, cy: t.y, r: 20 * (Number(t.size) || 1) + 1, class: "atk-target" }, ghost); }
   return ok;
 }
 
@@ -119,7 +102,7 @@ export function beginAttack(tokenId, opt, hooks) {
     if (e.button === 2) return;   // right-click cancels (handled below)
     e.preventDefault(); e.stopImmediatePropagation();
     const c = cellOf(point(e));   // out of range is allowed (the ghost shows red); the DM decides
-    const shape = shapeOf(opt, a, c), targets = Object.entries(S.tokens).filter(([id, t]) => (opt.heal || (opt.area ? id !== tokenId || opt.area.type === "sphere" : id !== tokenId)) && !(t.hidden && !S.isGM) && inside(shape, t)).map(([id]) => id);
+    const targets = aimedAt(opt, a, c, tokenId);
     cancelAttack(); resolve(tokenId, opt, targets, c, hooks);
   };
   const key = (e) => { if (e.key === "Escape") cancelAttack(); };

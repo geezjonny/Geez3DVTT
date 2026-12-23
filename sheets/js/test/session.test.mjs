@@ -10,7 +10,7 @@ import { addCard } from '../geez/card-model.js';
 import { applyLoot, splitCoins } from '../gm/loot-model.js';
 import { rollNpc, npcEntity } from '../gm/npc-model.js';
 import { encodeTree, decodeTree } from '../geez/firebase-codec.js';
-import { validate } from '../gaia-core/validate.mjs';
+import { validate } from '../../../js/gaia-core/validate.mjs';
 
 const json = async (p) => JSON.parse(await readFile(new URL(p, import.meta.url), 'utf8'));
 const reference = Object.fromEntries((await Promise.all(['spells', 'skills', 'equipment', 'magic_items'].map((n) => json(`../../data/${n}.json`)))).flat().map((x) => [x.name.toLowerCase(), x]));
@@ -102,7 +102,7 @@ test('loot arrives once, stacks identical items, splits coins and adds weapons',
 
 test('every rolled NPC is complete and passes the database rules', async () => {
   const tables = await json('../../data/npc_tables.json'), monsters = await json('../../data/monsters.json');
-  const schema = await json('../gaia-core/schema/gaia.schema.json');
+  const schema = await json('../../../js/gaia-core/schema/gaia.schema.json');
   for (let i = 0; i < 300; i++) {
     const npc = rollNpc(tables);
     assert.ok(npc.first_name && npc.surname && npc.demeanor && npc.secret && npc.appearance.hair && npc.gear.weapon, JSON.stringify(npc));

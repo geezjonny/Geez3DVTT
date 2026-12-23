@@ -1,10 +1,9 @@
-import { watch, put } from "../store.js";
+import { watch, put, now } from "../store.js";
 import { S } from "./state.js";
 import { floatWindow, addBarButton, dropMenu, menuWindow } from "./ui.js";
 
 const STYLE_ID = "handouts-style";
 const SEEN_KEY = "vtt-handouts-seen";
-const pageLoaded = Date.now();
 let handouts = {}, initialSnapshot = true, postWin = null, uploadWin = null, button = null, stagger = 0;
 
 function installStyle() {
@@ -40,7 +39,7 @@ function showHandout(id, handout) {
 
 function markSeen(id) { seen.add(id); saveSeen(seen); }
 function publish(url, title) {
-  const id = uid(); return put(`handouts/${id}`, { url, title: title.trim() || "Handout", by: author(), ts: Date.now() });
+  const id = uid(); return put(`handouts/${id}`, { url, title: title.trim() || "Handout", by: author(), ts: now() });
 }
 
 function makePostWindow() {
@@ -111,7 +110,7 @@ export function initHandouts() {
     handouts = value || {};
     if (initialSnapshot) { Object.keys(handouts).forEach(markSeen); initialSnapshot = false; return; }
     for (const [id, handout] of Object.entries(handouts)) {
-      if (!handout || seen.has(id) || !handout.ts || handout.ts < pageLoaded || Date.now() - handout.ts > 15000) continue;
+      if (!handout || seen.has(id) || !handout.ts || now() - handout.ts > 15000) continue;
       markSeen(id); showHandout(id, handout);
     }
   });

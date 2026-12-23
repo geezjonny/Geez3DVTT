@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildFile, restorePlan, imageIds } from "../scenefile.js";
+import { buildFile, restorePlan, imageIds, sceneKey } from "../scenefile.js";
 import { exportGeezMap } from "../geezmap-export.js";
 import { parseGeezMap } from "../geezmap.js";
 
@@ -33,4 +33,12 @@ test("other files are left to the other importers, and bad picture keys are drop
   assert.deepEqual(trip(buildFile("scene", "x", snap, { "../tokens": {} })).images, {});
   assert.deepEqual(imageIds(snap.mapimg), ["abc"]);
   assert.deepEqual(imageIds({ src: "battlemap/a.dd2vtt" }), []);
+});
+
+test("a scene never takes the key of one with another name", async () => {
+  const saved = { castle: "Castle", scene: "城" }, at = async (id) => saved[id] ?? null;
+  assert.deepEqual(await sceneKey("Castle", at), { id: "castle", taken: true });
+  assert.deepEqual(await sceneKey("Castle!", at), { id: "castle-2", taken: false });
+  assert.deepEqual(await sceneKey("森", at), { id: "scene-2", taken: false });
+  assert.deepEqual(await sceneKey("Cave", at), { id: "cave", taken: false });
 });

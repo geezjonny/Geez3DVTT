@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { LOOT_TIERS, generateLoot, addToBag, addCoins, takeFromChest } from "../lootroll.js";
 
-const read = (f) => JSON.parse(readFileSync(new URL(`../../../data/${f}`, import.meta.url), "utf8"));
+const read = (f) => JSON.parse(readFileSync(new URL(`../../../sheets/data/${f}`, import.meta.url), "utf8"));
 const reference = [...read("equipment.json"), ...read("magic_items.json")];
 
 test("every tier rolls coins in range, gear and one magic item of its rarity", () => {
