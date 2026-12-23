@@ -7,6 +7,7 @@ import { attacksPerAction, planCharacter, spellCard, mod as abMod } from './leve
 import { effectivePC, asList } from './geez/effective.js';
 import { updateConditionally } from './geez/firebase-update.js';
 import { decodeTree } from './geez/firebase-codec.js';
+import { dbFetch } from '../../js/login.js';
 import { $, esc, T, bon, rules, opened, fold, item, card, ask, sheet, toast } from './companion-ui.js';
 import { bagTab, bagAction, initBag } from './companion-bag.js';
 import { showDice, shareRoll, watchRolls } from './companion-dice.js';
@@ -483,7 +484,7 @@ function giveSheet() {
 async function levelUpSheet() {
   const eid = db.ids?.().oldToNew?.[id]; if (!eid) return toast('Could not find this character in the new database.');
   const url = `${ENTITIES}/${eid}.json`;
-  const [raw, cl, cs] = await Promise.all([fetch(url).then((r) => r.json()).then(decodeTree), fetch('data/class_levels.json').then((r) => r.json()), fetch('data/classes.json').then((r) => r.json())]);
+  const [raw, cl, cs] = await Promise.all([dbFetch(url).then((r) => r.json()).then(decodeTree), fetch('data/class_levels.json').then((r) => r.json()), fetch('data/classes.json').then((r) => r.json())]);
   const level = Number(raw.data.level) || 1;
   if (level >= 20) return toast('Already level 20.');
   const planFor = (data) => {

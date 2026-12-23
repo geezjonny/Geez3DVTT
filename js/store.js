@@ -1,10 +1,10 @@
 // Firebase wrapper. Everything lives under /test so campaigns stay safe.
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
 import { getDatabase, ref, onValue, set, update, get, runTransaction } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
 
+import { login } from "./login.js";
+
 // Config comes from js/firebase-config.js (loaded by index.html before this module) so there is one place to change it.
-const app = initializeApp(window.GEEZ_FIREBASE_CONFIG, "puzzle-proto");
-const db = getDatabase(app);
+const db = getDatabase(await login());   // the whole table waits here until this device is logged in
 // This app's own data; characters are still read from GeezSheets (Gaia). ?root=geez3d-name gives a separate table.
 const asked = new URLSearchParams(location.search).get("root");
 const ROOT = (/^geez3d[\w-]*$/.test(asked || "") ? asked : "geez3d") + "/";

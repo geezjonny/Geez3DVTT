@@ -32,9 +32,9 @@ if (dbParam) {
     runTransaction: (r, fn) => r.transaction(fn),
   };
 } else {
-  const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js");
+  const { login } = await import("../../js/login.js");
   const fb = await import("https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js");
-  api = { ...fb, db: fb.getDatabase(initializeApp(FIREBASE_CONFIG)) };
+  api = { ...fb, db: fb.getDatabase(await login()) };
 }
 
 export const db = api.db;

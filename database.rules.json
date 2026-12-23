@@ -1,0 +1,38 @@
+{
+  "rules": {
+    "v2": {
+      ".read": "auth != null && (auth.token.email === 'gm@geez.example' || auth.token.email === 'players@geez.example')",
+      ".write": "auth != null && (auth.token.email === 'gm@geez.example' || auth.token.email === 'players@geez.example') && newData.child('worlds/gaia/entities').exists()"
+    },
+    "geez3d": {
+      "scenes": {
+        ".read": "auth != null && auth.token.email === 'gm@geez.example'",
+        ".write": "auth != null && auth.token.email === 'gm@geez.example'"
+      },
+      "$part": {
+        ".read": "auth != null && (auth.token.email === 'gm@geez.example' || auth.token.email === 'players@geez.example')",
+        ".write": "auth != null && (auth.token.email === 'gm@geez.example' || auth.token.email === 'players@geez.example')"
+      }
+    },
+    "geezvtt": {
+      ".read": "auth != null && (auth.token.email === 'gm@geez.example' || auth.token.email === 'players@geez.example')",
+      ".write": "auth != null && (auth.token.email === 'gm@geez.example' || auth.token.email === 'players@geez.example') && newData.exists()"
+    },
+    "gmroll": {
+      ".read": "auth != null && (auth.token.email === 'gm@geez.example' || auth.token.email === 'players@geez.example')",
+      ".write": "auth != null && (auth.token.email === 'gm@geez.example' || auth.token.email === 'players@geez.example')"
+    },
+    "gmspawn": {
+      ".read": "auth != null && auth.token.email === 'gm@geez.example'",
+      ".write": "auth != null && auth.token.email === 'gm@geez.example'"
+    },
+    "gmweather": {
+      ".read": "auth != null && (auth.token.email === 'gm@geez.example' || auth.token.email === 'players@geez.example')",
+      ".write": "auth != null && auth.token.email === 'gm@geez.example'"
+    },
+    "$other": {
+      ".read": "auth != null && (auth.token.email === 'gm@geez.example' || ($other.beginsWith('geez3d-') && auth.token.email === 'players@geez.example'))",
+      ".write": "auth != null && $other.beginsWith('geez3d-') && (auth.token.email === 'gm@geez.example' || auth.token.email === 'players@geez.example')"
+    }
+  }
+}

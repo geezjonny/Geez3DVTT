@@ -11,7 +11,10 @@
 - Companion level up is one save, worked out again on the current sheet. Names are escaped in the Token window.
 - One copy of gaia-core, gaia-db, gaia-firebase and dice3d (in `js/`), and one of the SRD data (in `sheets/data/`).
 - Database: first set of rules published, old test tables deleted, backup kept outside the repo.
-- Left: password login (one GM account, one for the players) here and in GeezOBR, then the final rules. Blast animation still uses each PC's own clock. Not tried with several players at once.
+- Password login (`js/login.js`): one GM account, one for the players, once per browser. Pages ask only when the database refuses strangers. Both passwords tried and working.
+- Final rules are in `database.rules.json`, not published yet: only the two accounts get in; saved scenes, weather and spawns are GM only.
+- GeezOBR 2.3.15 uses the same login and live reads.
+- Left: publish the final rules, then try the table, a companion and an Owlbear room. Blast animation still uses each PC's own clock. Not tried with several players at once.
 
 ## 2026-12-19
 

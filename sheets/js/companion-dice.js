@@ -2,6 +2,7 @@
 // The motion comes from the GeezVTT minigames (drawRollDie in the removed horde and walking pages).
 import { diePoints } from './geez/die-shapes.js';
 import { live } from './geez/live.js';
+import { dbFetch } from '../../js/login.js';
 
 // The latest roll per character. The Owlbear extension reads the same records for its token labels.
 const ROLLS = 'https://geezsheets-default-rtdb.firebaseio.com/gmroll/gaia';
@@ -96,7 +97,7 @@ export function showDice({ name = '', label = '', total, dice, color, portrait }
 // Rejects when the roll did not get through, so the page can say so.
 export async function shareRoll(charId, record) {
   if (!charId) return;
-  const res = await fetch(`${ROLLS}/${encodeURIComponent(charId)}.json`, { method: 'PUT',
+  const res = await dbFetch(`${ROLLS}/${encodeURIComponent(charId)}.json`, { method: 'PUT',
     body: JSON.stringify({ ...record, from: device, id: crypto.randomUUID(), ts: Date.now() }) });
   if (!res.ok) throw Error(`roll not shared (${res.status})`);
 }

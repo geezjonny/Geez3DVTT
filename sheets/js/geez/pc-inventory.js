@@ -7,6 +7,7 @@ import { addCard } from './card-model.js';
 import { changeInventory } from './inventory-model.js';
 import { isGM, canControlPC } from './session-role.js';
 import { decodeTree } from './firebase-codec.js';
+import { dbFetch } from '../../../js/login.js';
 import { updateConditionally } from './firebase-update.js';
 
 export const databaseURL = () => globalThis.window.GEEZ_FIREBASE_CONFIG.databaseURL.replace(/\/$/, '');
@@ -17,7 +18,7 @@ const entityURL = token => {
 };
 
 export async function readPC(token) {
-  const response = await fetch(entityURL(token), { signal: AbortSignal.timeout(15000) });
+  const response = await dbFetch(entityURL(token), { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error(`Firebase returned ${response.status}`);
   const entity = decodeTree(await response.json());
   if (entity?.kind !== 'pc' || !entity.data || entity.data._sheetsDeleted) throw new Error('PC unavailable.');

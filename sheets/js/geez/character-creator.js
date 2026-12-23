@@ -1,5 +1,6 @@
 import { isGM } from './session-role.js';
 import { readPC, updatePCCreation } from './pc-inventory.js';
+import { dbFetch } from '../../../js/login.js';
 import { decodeTree } from './firebase-codec.js';
 import { CREATOR_KINDS, BASE_STATS, creatorEntries, baseStatValue } from './character-creator-model.js';
 import { EFFECT_TARGETS } from './effects-model.js';
@@ -229,7 +230,7 @@ else {
   if (CREATOR_KINDS.includes(query.get('kind'))) kind.value = query.get('kind');
   try {
     const base = window.GEEZ_FIREBASE_CONFIG.databaseURL.replace(/\/$/, '');
-    const [response, loadedReference] = await Promise.all([fetch(`${base}/v2/worlds/gaia/entities.json`, { signal: AbortSignal.timeout(15000) }), loadSheetReference()]);
+    const [response, loadedReference] = await Promise.all([dbFetch(`${base}/v2/worlds/gaia/entities.json`, { signal: AbortSignal.timeout(15000) }), loadSheetReference()]);
     if (!response.ok) throw new Error(`Firebase returned ${response.status}`);
     reference = loadedReference;
     const entities = decodeTree(await response.json());

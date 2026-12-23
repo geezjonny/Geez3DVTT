@@ -1,6 +1,7 @@
 // GM dashboard: everything for running a session. Party writes go through the same adapter as companion.js;
 // loot, cards, NPCs and the deck write the same Firebase records through js/geez/.
 import { db, ref, set, update, onValue, runTransaction } from './rodeo-firebase.js';
+import { dbFetch } from '../../js/login.js';
 import { effectivePC, asList } from './geez/effective.js';
 import { loadSheetReference } from './geez/sheet-view.js';
 import { CONDITIONS } from './geez/sheet-combat.js';
@@ -109,7 +110,7 @@ function saveWeather(type = weather.type) {
   const value = { type, intensity: percent($('#intensity').value), wind: percent($('#wind').value), at: Date.now() };
   weather.type = type;
   // Serialize local changes so rapid clicks cannot finish out of order.
-  weatherQueue = weatherQueue.then(async () => { const r = await fetch(WEATHER, { method: 'PUT', body: JSON.stringify(value) }); if (!r.ok) throw new Error('HTTP ' + r.status); showWeather(value); }).catch((e) => toast('Weather not saved: ' + e.message));
+  weatherQueue = weatherQueue.then(async () => { const r = await dbFetch(WEATHER, { method: 'PUT', body: JSON.stringify(value) }); if (!r.ok) throw new Error('HTTP ' + r.status); showWeather(value); }).catch((e) => toast('Weather not saved: ' + e.message));
 }
 
 // Token spawner: pushes a request to Firebase gmspawn/gaia; the GeezOBR extension (GM client) places the tokens.
@@ -119,7 +120,7 @@ async function spawn(name, count, report) {
   const token = name.trim().toLowerCase().replace(/\s+/g, '_') + '.png';
   if (!(await tokens).includes(token)) return report(`No token picture called "${name}". Pick one from the Table tab list.`);
   try {
-    const r = await fetch(SPAWN, { method: 'POST', body: JSON.stringify({ token, count, at: Date.now() }) });
+    const r = await dbFetch(SPAWN, { method: 'POST', body: JSON.stringify({ token, count, at: Date.now() }) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     report(`Sent ${count} × ${name.replace(/_/g, ' ')} to Owlbear.`);
   } catch (e) { report('Spawn failed: ' + e.message); }
@@ -195,7 +196,7 @@ function start() {
     party = Object.fromEntries(Object.entries(s.val() || {}).filter(([i, x]) => x && x.name && i !== '__oracle__' && x.campaign !== '__oracle__' && x.type !== 'npc' && x.record_type !== 'npc').map(([i, x]) => [i, { ...x, id: i }]));
     partyChanged();
   }, (err) => { $('#party').textContent = 'Could not load party: ' + err.message; });
-  fetch(WEATHER).then((r) => r.json()).then(showWeather).catch((err) => {
+  dbFetch(WEATHER).then((r) => r.json()).then(showWeather).catch((err) => {
     $('#weather-controls').disabled = true;
     $('#weather-current').textContent = 'Could not load weather: ' + err.message;
   });

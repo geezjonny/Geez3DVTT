@@ -1,5 +1,6 @@
 // NPC tab: roll someone out of thin air, adjust the stat block, save them to the campaign or send a token to Owlbear.
 import { entitiesURL } from '../geez/pc-inventory.js';
+import { dbFetch } from '../../../js/login.js';
 import { decodeTree } from '../geez/firebase-codec.js';
 import { updateConditionally } from '../geez/firebase-update.js';
 import { newId } from '../../../js/gaia-core/ids.mjs';
@@ -7,7 +8,7 @@ import { rollNpc, npcName, npcEntity, STAT_BLOCKS } from './npc-model.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const json = async (url) => { const r = await fetch(url, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`); return r.json(); };
+const json = async (url, get = fetch) => { const r = await get(url, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`); return r.json(); };
 const bonus = (n) => { const m = Math.floor((Number(n) - 10) / 2); return (m >= 0 ? '+' : '') + m; };
 
 export function npcHTML(profile, block, monster) {
@@ -46,7 +47,7 @@ export function mountNpc(ctx) {
       $('npc-block').innerHTML = monsters.map((m) => `<option>${esc(m.name)}</option>`).join('');
       $('npc-roll').disabled = false;
     }
-    const all = decodeTree(await json(`${entitiesURL()}.json`)) || {};
+    const all = decodeTree(await json(`${entitiesURL()}.json`, dbFetch)) || {};
     saved = Object.values(all).filter((e) => e?.kind === 'npc' && e.source?.system === 'gm-companion' && e.data && !e.data._sheetsDeleted);
     drawSaved();
   }

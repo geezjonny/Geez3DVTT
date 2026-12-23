@@ -1,3 +1,4 @@
+import { dbFetch } from '../../../js/login.js';
 import { encodeTree, decodeTree } from './firebase-codec.js';
 
 const timeout = () => AbortSignal.timeout(15000);
@@ -8,14 +9,14 @@ const timeout = () => AbortSignal.timeout(15000);
 // `raw: true` skips the Firebase key encoding, for callers that already handle it.
 export async function updateConditionally(url, edit, conflictMessage, { raw = false } = {}) {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const response = await fetch(url, { headers: { 'X-Firebase-ETag': 'true' }, signal: timeout() });
+    const response = await dbFetch(url, { headers: { 'X-Firebase-ETag': 'true' }, signal: timeout() });
     if (!response.ok) throw new Error(`Firebase returned ${response.status}`);
     const etag = response.headers.get('ETag');
     if (!etag) throw new Error('Firebase did not return a version; no changes saved.');
     const json = await response.json(), value = raw ? json : decodeTree(json);
     const { result, write = value } = await edit(value);
     if (write === null) return result;
-    const saved = await fetch(url, {
+    const saved = await dbFetch(url, {
       method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': etag },
       body: JSON.stringify(raw ? write : encodeTree(write)), signal: timeout()
     });

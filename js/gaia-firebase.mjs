@@ -1,4 +1,5 @@
 import {executeWrite,equalJSON} from './gaia-core/write.mjs';
+import {login} from './login.js';
 import {schema} from './gaia-core/schema-loader.mjs';
 import {encodeKey,decodeKey,encodePath,encodeTree,decodeTree} from './gaia-core/firebase-layout.mjs';
 const clone=v=>structuredClone(v);
@@ -6,10 +7,13 @@ const get=(o,p)=>p.split('/').filter(Boolean).reduce((v,k)=>v?.[k],o)??null;
 function set(o,p,v){const ks=p.split('/');for(const k of ks.slice(0,-1))o=o[k]??={};if(v===null)delete o[ks.at(-1)];else o[ks.at(-1)]=clone(v);}
 async function sdk(){
  if(window.__GEEZ_FIREBASE__)return window.__GEEZ_FIREBASE__;
+ // Same app name as login.js, so this copy of the SDK finds the login that one saved.
+ await login();
  if(!window.firebase?.database){
-  for(const name of ['app','database'])await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/11.1.0/firebase-${name}-compat.js`;s.onload=ok;s.onerror=no;document.head.append(s);});
+  for(const name of ['app','auth','database'])await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/11.1.0/firebase-${name}-compat.js`;s.onload=ok;s.onerror=no;document.head.append(s);});
  }
- const app=firebase.apps.find(a=>a.name==='gaia')||firebase.initializeApp(window.GEEZ_FIREBASE_CONFIG||{databaseURL:'https://geezsheets-default-rtdb.firebaseio.com',projectId:'geezsheets'},'gaia');
+ const app=firebase.apps.find(a=>a.name==='geez')||firebase.initializeApp(window.GEEZ_FIREBASE_CONFIG||{databaseURL:'https://geezsheets-default-rtdb.firebaseio.com',projectId:'geezsheets'},'geez');
+ await new Promise(ok=>{const off=app.auth().onAuthStateChanged(()=>{ok();setTimeout(()=>off());});});
  return app.database();
 }
 export async function connect(base,onEvent,identity){
