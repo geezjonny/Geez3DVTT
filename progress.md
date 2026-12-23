@@ -12,9 +12,9 @@
 - One copy of gaia-core, gaia-db, gaia-firebase and dice3d (in `js/`), and one of the SRD data (in `sheets/data/`).
 - Database: first set of rules published, old test tables deleted, backup kept outside the repo.
 - Password login (`js/login.js`): one GM account, one for the players, once per browser. Pages ask only when the database refuses strangers. Both passwords tried and working.
-- Final rules are in `database.rules.json`, not published yet: only the two accounts get in; saved scenes, weather and spawns are GM only.
-- GeezOBR 2.3.15 uses the same login and live reads.
-- Left: publish the final rules, then try the table, a companion and an Owlbear room. Blast animation still uses each PC's own clock. Not tried with several players at once.
+- Final rules (`database.rules.json`) are published: only the two accounts get in; saved scenes, weather and spawns are GM only. Checked live: strangers refused, GM reads and saves work on the table and sheets.
+- GeezOBR 2.3.15 (the backup table) uses the same login and live reads. It is live; its repo is archived again.
+- Left: try the player login and an Owlbear room with the locked database; turn off public sign-up in Firebase. Blast animation still uses each PC's own clock. Not tried with several players at once.
 
 ## 2026-12-19
 
