@@ -38,3 +38,18 @@ export function leadsTo(props, id, at, lv) {
   if (!Number.isFinite(to) || to === from) return null;
   return { x: at.x, y: at.y, lv: lv === from ? to : from };
 }
+// The GM moving a token also writes where to, as tokens/<id>/moved { x, y, lv, n } (n: database clock). A walking player's
+// step can still land on top of the GM's move, and this tells their page where the token belongs.
+export function stampMoves(changes, tokens, n) {
+  const out = { ...changes };
+  for (const path of Object.keys(changes)) {
+    const [, id] = path.match(/^tokens\/([^/]+)\/[xy]$/) || [], t = id && tokens[id]; if (!t) continue;
+    const at = (k) => changes[`tokens/${id}/${k}`] ?? t[k];
+    out[`tokens/${id}/moved`] = { x: at("x"), y: at("y"), lv: at("lv") ?? 0, n };
+  }
+  return out;
+}
+// Is this a GM move the page has not acted on yet? Old stamps come back with undo and saved scenes and mean nothing.
+export const freshMove = (moved, seen, now) => !!moved && moved.n > seen && now - moved.n < 15000;
+// A token record holding a position and nothing else: what a step leaves of a token that was just deleted.
+export const onlySpot = (t) => !!t && Object.keys(t).every((k) => ["x", "y", "lv"].includes(k));

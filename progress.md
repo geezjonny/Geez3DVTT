@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-12-24
+
+- **Several players at once:** a GM and 4 simulated players against an in-memory database. Fixed: a walking token jerked back when others moved; ghost tokens after a delete; the GM's move now beats a walking player (`tokens/<id>/moved`); pings in the same instant all show. Blasts and initiative calls use the database clock.
+- **Monsters:** birds (11), fish (5), swarms (5). Humanoids and most giants have their own people, clothes, hats, hair and beards. Ettin has two heads, Cyclops one eye; ogre, troll, stone giant and the golems look different.
+- **Block items** from `blockitem.html` (same browser): loot, inventories, hold, and place on the floor. Players can't pick them up from the floor, and `.geezmap` leaves placed ones out.
+- Brick look: axe, spear, hammer, torch, hood, crown and thrall show.
+- `serve.py` no longer refuses files when a page asks for many at once.
+- All 312 tests pass. The multiplayer run passed 5 times in a row; one earlier run failed on a busy PC.
+- Left: everyone reloads the page once before the next game; a real session over the internet, player login and Owlbear with the locked database; turn off public sign-up in Firebase; the Full/Half/Miss window not seen; the iron golem's sword does not show in bricks.
+
 ## 2026-12-23
 
 - Full repo audit, then fixes. Checked in Chrome on throwaway tables and a throwaway character; all 303 tests pass.

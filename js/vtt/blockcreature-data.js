@@ -1,7 +1,8 @@
 // Blockcreature monsters (blockcreature.html): the choices, presets, and the check every saved or pasted code goes through.
 export const MONSTER_PARTS = { // the first choice is the default
-  body: ["blob", "orb", "squid", "beast", "brute", "serpent", "bug", "lion", "ooze", "figure"],
+  body: ["blob", "orb", "squid", "beast", "brute", "serpent", "bug", "lion", "ooze", "figure", "bird", "fish", "swarm"],
   head: ["auto", "beast", "dragon", "skull", "bird", "pharaoh", "cat", "bear", "horse", "boar", "croc", "bull", "zombie"],
+  heads: ["one", "two"], // for bodies with a head of their own
   mouth: ["none", "smile", "fangs", "beak", "maw", "tentacles"],
   limbs: ["none", "legs", "spider", "tentacles", "paws", "hooves"],
   arms: ["none", "claws", "pincers", "tentacles"],
@@ -12,15 +13,20 @@ export const MONSTER_PARTS = { // the first choice is the default
   float: ["no", "yes"],
   aura: ["no", "yes"],
   material: ["flesh", "stone", "metal", "wood", "fire", "water", "ghost", "gel"],
-  main: ["none", "sword", "greatsword", "dagger", "axe", "mace", "spear", "staff", "bow"], // held by upright monsters
+  main: ["none", "sword", "greatsword", "dagger", "axe", "mace", "spear", "staff", "bow", "club", "hammer", "trident"], // held by upright monsters
   off: ["none", "shield", "towershield", "buckler", "dagger"],
+  // an upright monster can be one of the hero races, dressed ("none": a bare monster shape)
+  folk: ["none", "Human", "Elf", "Dwarf", "Goblin", "Half-Orc", "Goliath", "Demon", "Werewolf", "Lizardfolk", "Kobold"],
+  wear: ["bare", "cloth", "leather", "studded", "hide", "chain", "scale", "plate", "robe", "coat"],
+  hat: ["none", "hood", "wizard", "helm", "horned", "crown", "cap", "bandana"],
+  beard: ["race", "none", "short", "long"],
 };
 // [lowest, highest, start, step]
 export const MONSTER_SLIDERS = {
   size: [0.5, 2.5, 1, 0.05], bulk: [0.6, 1.6, 1, 0.05], headSize: [0.6, 1.7, 1, 0.05], eyes: [0, 8, 2, 1], eyeSize: [0.6, 1.8, 1, 0.05],
   count: [2, 10, 4, 1], limbLen: [0.5, 1.7, 1, 0.05],
 };
-export const MONSTER_COLORS = { skin: "#5a8a4a", accent: "#c9b46a", glow: "#ffd23f" };
+export const MONSTER_COLORS = { skin: "#5a8a4a", accent: "#c9b46a", glow: "#ffd23f", hair: "#3a2a1e" };
 
 export const PRESETS = {
   Squishy: { body: "squid", mouth: "beak", limbs: "tentacles", count: 8, eyes: 6, back: "fins", markings: "runes", float: "yes", aura: "yes", skin: "#6a35b0", accent: "#9a6ad0", glow: "#9dff4a" },
@@ -47,6 +53,9 @@ export const PRESETS = {
   Crocodile: { body: "beast", head: "croc", mouth: "fangs", limbs: "legs", count: 4, tail: "tail", back: "spines", limbLen: 0.5, skin: "#4a6a3a", accent: "#2e4428", glow: "#e8d23f" },
   Bull: { body: "beast", head: "bull", mouth: "none", limbs: "hooves", count: 4, tail: "tail", bulk: 1.5, size: 1.2, skin: "#4a2e26", accent: "#c9ab8a", glow: "#ff3a3a" },
   Sphinx: { body: "lion", head: "pharaoh", limbs: "paws", count: 4, back: "eaglewings", tail: "lion", size: 1.4, skin: "#c8984f", accent: "#2f5f9e", glow: "#ffd23f" },
+  Bird: { body: "bird", head: "bird", limbs: "legs", count: 2, limbLen: 0.6, headSize: 0.75, back: "featherwings", skin: "#6b4a2e", accent: "#d8c8a8", glow: "#ffd23f" },
+  Fish: { body: "fish", mouth: "maw", float: "yes", skin: "#5a6a78", accent: "#3a4652", glow: "#e8f0ff" },
+  Swarm: { body: "swarm", limbs: "legs", skin: "#5a5048", accent: "#c98a8a", glow: "#ff5a3a" }, // legs: rats; spider legs: insects; wings: fliers; none: fish
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;

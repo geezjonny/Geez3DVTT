@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { moveCircle, exitAt, leadsTo } from "../movement.js";
+import { moveCircle, exitAt, leadsTo, onlySpot, stampMoves, freshMove } from "../movement.js";
 
 test("a wall stops a token and lets it slide", () => {
   const wall = [[100, 0, 100, 400]];
@@ -26,4 +26,21 @@ test("stairs work from both ends, portals pair by name", () => {
   assert.deepEqual(leadsTo(props, "s", { x: 50, y: 70 }, 1), { x: 50, y: 70, lv: 0 });
   assert.equal(leadsTo(props, "dead", { x: 140, y: 60 }, 0), null);
   assert.deepEqual(leadsTo(props, "a", { x: 220, y: 60 }, 0), { x: 300, y: 300, lv: 2 });
+});
+
+test("a deleted token leaves only a spot behind; a real one never counts as that", () => {
+  assert.equal(onlySpot({ x: 1, y: 2, lv: 1 }), true);
+  assert.equal(onlySpot({ x: 1, y: 2, label: "Lark" }), false);
+  assert.equal(onlySpot(undefined), false);
+});
+
+test("a GM move is stamped with where the token belongs, and only a new, recent stamp counts", () => {
+  const tokens = { a: { x: 20, y: 60, lv: 1 } };
+  assert.deepEqual(stampMoves({ "tokens/a/x": 100, "tokens/a/y": 140 }, tokens, 5)["tokens/a/moved"], { x: 100, y: 140, lv: 1, n: 5 });
+  assert.deepEqual(stampMoves({ "tokens/a/x": 100 }, tokens, 5)["tokens/a/moved"], { x: 100, y: 60, lv: 1, n: 5 });
+  for (const other of [{ "tokens/a/hp": 3 }, { "tokens/gone/x": 1 }, { tokens: null }, { "map/props/a/x": 1 }]) assert.deepEqual(stampMoves(other, tokens, 5), other);
+  assert.ok(freshMove({ n: 1000 }, 0, 1200));
+  assert.ok(!freshMove({ n: 1000 }, 1000, 1200), "already acted on");
+  assert.ok(!freshMove({ n: 1000 }, 0, 60000), "from a saved scene");
+  assert.ok(!freshMove(undefined, 0, 1200), "a token from an older page");
 });

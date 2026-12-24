@@ -2,6 +2,8 @@
 import { getDatabase, ref, onValue, set, update, get, runTransaction } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
 
 import { login } from "./login.js";
+import { S } from "./vtt/state.js";
+import { stampMoves } from "./vtt/movement.js";
 
 // Config comes from js/firebase-config.js (loaded by index.html before this module) so there is one place to change it.
 const db = getDatabase(await login());   // the whole table waits here until this device is logged in
@@ -25,7 +27,7 @@ export const readAt = async (path) => isChar(path) ? (await (await gaiaDb()).ref
 export const read = async (path) => (await get(ref(db, ROOT + path))).val();
 export const put = (path, value) => set(ref(db, ROOT + path), value);
 // Multi-path update: keys are paths under /test, written atomically.
-export const patch = (changes) => update(ref(db, ROOT), changes);
+export const patch = (changes) => update(ref(db, ROOT), S.isGM ? stampMoves(changes, S.tokens, now()) : changes);
 
 // ---- GeezSheets write-back (outside /test) -----------------------------------
 // Same shape the sheet itself writes: characters/pcs/<id>/combat. Callers must be GM-only.

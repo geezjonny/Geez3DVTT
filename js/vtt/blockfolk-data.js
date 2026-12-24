@@ -74,6 +74,13 @@ export function cleanHero(c){
  for(const [k,list] of Object.entries(PARTS))n[k]=list.includes(c[k])?c[k]:(k==='legs'&&R.legs)||(k==='head'&&R.face)||(k==='mark'&&R.mark)||(k==='neck'&&R.neck)||(k==='boots'&&R.boots)||(k==='shoulders'&&R.shoulders)||list[0];
  for(const [k,[lo,hi]] of Object.entries(SLIDERS)){const v=Number(c[k]??1),[min,max]=k==='height'&&R.heights||[lo,hi];n[k]=Number.isFinite(v)?Math.min(max,Math.max(min,v)):1}
  return n}
+// An upright monster that is one of the hero races, as the hero code it is drawn from. Its race gives the shape of the
+// head, ears, legs and tail; its size stays the monster's own, whatever the race's height.
+export function folkHero(c){
+ const dye=(hex,by)=>'#'+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(hex.slice(i,i+2),16)*by)).toString(16).padStart(2,'0')).join('');
+ return{...cleanHero({race:c.folk,cls:'Monk',skin:c.skin,hairC:c.hair,eye:c.glow,top:c.accent,bot:dye(c.accent,.65),trim:dye(c.accent,1.5),style:c.wear,hat:c.hat,beard:c.beard,cape:c.back,main:c.main,off:c.off,torso:'heroic',
+  arms:c.arms==='claws'?'claws':'normal',shoulders:'auto',horns:{horns:'drag',spikes:'tief',antlers:'antlers'}[c.horns]||'race',tail:c.tail==='none'?'race':'tief',
+  build:c.bulk,headSize:c.headSize,armLen:c.limbLen,legLen:c.limbLen}),height:1/SCALE[c.folk][0]}}
 // what a new hero of this race, class and body starts with
 const startOf=({race,cls,sex})=>{const h=cleanHero({race,cls,sex});if(sex==='female')h.beard='none';return h};
 const FOLLOWS=['skin','hair','beard','legs','head','mark','cape','top','bot','trim','style','main','off','hat'];

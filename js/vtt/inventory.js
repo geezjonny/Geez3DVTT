@@ -4,6 +4,9 @@
 // from the SRD (sheets/data/equipment.json + magic_items.json) or types any name, with an optional description shown as a tooltip.
 import { watch, watchAt, txn, txnAt } from "../store.js";
 import { floatWindow } from "./ui.js";
+import { S } from "./state.js";
+import { put } from "./undo.js";
+import { savedItems, bagEntry } from "./blockitem-use.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const entries = (raw) => Object.entries(raw && typeof raw === "object" ? raw : {}).filter(([, it]) => it && typeof it === "object" && it.name);
@@ -46,12 +49,13 @@ export function openInventory({ tokenId, name, pcId, isGM, at = `tokens/${tokenI
     if (w.el.hidden) return;
     const keep = w.body.contains(document.activeElement) ? document.activeElement.id : "";
     const draft = Object.fromEntries(["name", "qty", "desc"].map((k) => [k, w.body.querySelector("#inv-" + k)?.value]));
+    const inHand = S.tokens[tokenId]?.held?.name;
     const rows = entries(data).map(([key, it]) => {
       const s = srd?.get(String(it.name).toLowerCase()), qty = Number(it.qty ?? 1) || 1;
       const desc = it.desc || s?.desc || "", cat = it.category || s?.category || "", rar = s?.rarity || "";
       return `<div class="inv-item${rar ? " r-" + rar.toLowerCase().replace(/[^a-z]+/g, "-") : ""}" data-k="${esc(key)}" title="${esc(desc)}">
         <span class="inv-name">${esc(it.name)}</span>${cat || rar ? `<span class="inv-cat">${esc(rar || cat)}</span>` : ""}
-        ${isGM ? `<span class="inv-q"><button data-a="dec" title="One less">−</button><b>×${qty}</b><button data-a="inc" title="One more">+</button></span><button data-a="del" title="Remove">✕</button>` : qty > 1 ? `<b class="inv-q">×${qty}</b>` : ""}${take ? `<button data-a="take">Take</button>` : ""}
+        ${isGM ? `<span class="inv-q"><button data-a="dec" title="One less">−</button><b>×${qty}</b><button data-a="inc" title="One more">+</button></span>${it.block && S.tokens[tokenId] ? `<button data-a="hold" title="Show it in this token's hand">${inHand === it.name ? "Put away" : "Hold"}</button>` : ""}<button data-a="del" title="Remove">✕</button>` : qty > 1 ? `<b class="inv-q">×${qty}</b>` : ""}${take ? `<button data-a="take">Take</button>` : ""}
         ${it.notes ? `<div class="inv-note">${esc(it.notes)}</div>` : ""}</div>`;
     }).join("");
     const coinRow = `<div class="inv-coins">${COINS.map(([k, i]) => `<div class="coin ${k}">${isGM ? `<button data-c="${k}" data-d="-1" title="Spend ${k} (Shift: 10)">−</button>` : ""}${i} ${Number(coins?.[k] || 0)}${k}${isGM ? `<button data-c="${k}" data-d="1" title="Add ${k} (Shift: 10)">+</button>` : ""}</div>`).join("")}</div>`;
@@ -60,7 +64,7 @@ export function openInventory({ tokenId, name, pcId, isGM, at = `tokens/${tokenI
       ? `<div class="inv-add"><input id="inv-name" list="inv-names" placeholder="Add item: SRD name or anything" autocomplete="off" maxlength="80">
          <input id="inv-qty" type="number" min="1" value="1" title="Quantity" style="width:3.4rem"><button data-a="add">Add</button>
          <textarea id="inv-desc" rows="2" maxlength="700" placeholder="Description (optional): shows as a tooltip"></textarea>
-         <datalist id="inv-names">${srd ? [...srd.values()].map((i) => `<option value="${esc(i.name)}">`).join("") : ""}</datalist></div>` : "");
+         <datalist id="inv-names">${savedItems().map((i) => `<option value="${esc(i.name)}">My item</option>`).join("")}${srd ? [...srd.values()].map((i) => `<option value="${esc(i.name)}">`).join("") : ""}</datalist></div>` : "");
     for (const [k, v] of Object.entries(draft)) if (v != null) w.body.querySelector("#inv-" + k).value = v;
     if (keep) w.body.querySelector("#" + keep)?.focus();
   };
@@ -69,12 +73,12 @@ export function openInventory({ tokenId, name, pcId, isGM, at = `tokens/${tokenI
     const qty = Math.max(1, Math.min(9999, parseInt(w.body.querySelector("#inv-qty").value, 10) || 1)), desc = w.body.querySelector("#inv-desc").value.trim().slice(0, 700);
     if (!nm) return;
     nameEl.value = ""; w.body.querySelector("#inv-qty").value = 1; w.body.querySelector("#inv-desc").value = "";
-    const canon = srd?.get(nm.toLowerCase())?.name || nm;
+    const own = savedItems().find((i) => i.name.toLowerCase() === nm.toLowerCase()), canon = own?.name || srd?.get(nm.toLowerCase())?.name || nm;
     try {
       await run((cur) => {
         const o = asObj(cur), hit = Object.entries(o).find(([, it]) => String(it.name).toLowerCase() === canon.toLowerCase());
         if (hit) { hit[1].qty = (Number(hit[1].qty ?? 1) || 1) + qty; if (desc && !hit[1].desc) hit[1].desc = desc; }
-        else o[keyOf()] = { name: canon, qty, ...(desc ? { desc } : {}), given_by: "GM", given_at: Date.now() };
+        else o[keyOf()] = { ...(own ? bagEntry(own) : {}), name: canon, qty, ...(desc ? { desc } : {}), given_by: "GM", given_at: Date.now() };
         return o;
       });
     } catch (err) { console.warn("Inventory not saved", err); }
@@ -90,6 +94,11 @@ export function openInventory({ tokenId, name, pcId, isGM, at = `tokens/${tokenI
     if (b.dataset.a === "add") return add();
     if (b.dataset.a === "coins") return take(null);
     const key = b.closest(".inv-item")?.dataset.k; if (!key) return;
+    if (b.dataset.a === "hold") {
+      const it = Object.fromEntries(entries(data))[key]; if (!it?.block) return;
+      await put(`tokens/${tokenId}/held`, S.tokens[tokenId]?.held?.name === it.name ? null : { ...it.block, name: it.name });
+      return draw();
+    }
     if (b.dataset.a === "take") { const it = Object.fromEntries(entries(data))[key]; return it && take({ key, ...it }); }
     const d = { inc: 1, dec: -1, del: -Infinity }[b.dataset.a];
     try {

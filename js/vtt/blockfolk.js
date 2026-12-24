@@ -1,8 +1,9 @@
 // Blockfolk's faceted low-poly heroes, built in code. blockfolk.html poses them; the table uses them as token minis.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { RACES, SCALE, UPI, PARTS, SLIDERS, cleanHero } from "./blockfolk-data.js";
+import { RACES, SCALE, UPI, PARTS, SLIDERS, cleanHero, folkHero } from "./blockfolk-data.js";
 import { buildCreature, moveCreature, clipped, oozeHand } from "./blockcreature.js";
+import { buildItem } from "./blockitem.js";
 import { cleanCreature, PRESETS } from "./blockcreature-data.js";
 import { RACE_PARTS, RACE_FACE } from "./raceparts-data.js";
 
@@ -90,7 +91,7 @@ const TORSOS={Human:[.98,.86,1.36,1.34,1.16,1.38,1.3,1.22],Elf:[.88,.74,1.08,1.1
 for(const [race,from] of Object.entries(BORROWS))TORSOS[race]=TORSOS[from];
 const FEMALE=[1.16,.84,.82,.78,.95,.68,.68,.88];
 const along=(knots,y)=>{let i=0;while(i<knots.length-2&&y>knots[i+1][0])i++;const [[a,u],[b,v]]=[knots[i],knots[i+1]];return u+(v-u)*Math.max(0,Math.min(1,(y-a)/(b-a)))};
-export function heroTorso(race,fem){const [hip,waist,chest,shoulder,depth,arm,neck,leg]=TORSOS[race].map((v,i)=>fem?v*FEMALE[i]:v); // y: 0 hips .. 5.25 neck
+export function heroTorso(race,fem){const [hip,waist,chest,shoulder,depth,arm,neck,leg]=(TORSOS[race]||TORSOS.Human).map((v,i)=>fem?v*FEMALE[i]:v); // y: 0 hips .. 5.25 neck
  return{hip,shoulder,arm,neck,leg,
   x:y=>along([[.3,Math.max(hip,leg*1.06)],[1.2,waist],[2,waist],[3.8,chest],[4.6,shoulder],[5.25,neck]],y),
   z:y=>along([[.3,Math.max((hip+1)/2,leg*1.02)],[1.2,waist*depth],[2.2,waist*depth],[3.8,depth*1.06],[4.6,depth],[5.25,neck]],y),
@@ -133,6 +134,19 @@ function itemShaft(g,lo,hi,r=.6,col=WOOD){
 // Keep the blade's mesh position above the effect cutoff, without moving its vertices.
 function itemBlade(g,rings,y=7){const m=T(g,rings,{n:4,metal:1,cols:[METAL,'#e8edf3',METAL,'#e8edf3']},0,y);m.geometry.translate(0,-y,0);return m}
 function itemBand(g,y,r,col=GOLD){return T(g,[[y-.16,r*.92,r*.92],[y,r,r],[y+.16,r*.92,r*.92]],{n:8,metal:1,cols:[col]})}
+// A Blockitem in the hero kit's own materials, its grip centred on the hand. The see-through effects (glow, shadow) are left off.
+// shortcut: its effects stand still in the hand and on the ground; animate them if someone misses it
+function blockItem(design){
+ const {group}=buildItem({...design,fx:design.fx.filter(f=>f!=='glow'&&f!=='shadow')}),g=grp(new THREE.Group());
+ group.children.filter(o=>o.isMesh).forEach(o=>{const m=o.material;
+  if(!m.isMeshBasicMaterial){o.geometry=solid(o.geometry,'#'+m.color.getHexString());o.material=m.transparent?GEL:m.metalness?METALM:BASE;m.dispose()}
+  o.position.y+=design.grip/2;g.add(o)});
+ return g}
+// The same item lying on the ground (a bottle stands), as [lit, glowing, see-through] geometries in squares.
+export function itemOnGround(design){
+ const g=blockItem(design),turn=new THREE.Group();turn.add(g);if(design.grip)g.rotation.x=-Math.PI/2;turn.scale.setScalar(.035);turn.updateMatrixWorld(true);
+ const at=new THREE.Box3().setFromObject(turn),mid=at.getCenter(new THREE.Vector3()),back=new THREE.Matrix4().makeTranslation(-mid.x,-at.min.y+.01,-mid.z),meshes=[];
+ g.traverse(o=>{if(o.isMesh)meshes.push(o)});const out=bake(meshes,o=>back.clone().multiply(o.matrixWorld));meshes.forEach(o=>o.geometry.dispose());return out}
 function item(name){const g=new THREE.Group(),B='#e8edf3',dark=shade(LEATHER,-.35),iron=shade(METAL,-.3);
  switch(name){
  case'sword':{
@@ -578,7 +592,8 @@ export function buildHero(hero){
   for(let i=0;i<cf[0];i++){T(p,[[0,r,r],[-cf[2]-.05,r*cf[5],r*cf[5]]],{n:5,axis:'z',cols:[tc]});p=grp(p,0,0,-cf[2]);p.rotation.x=cf[4];r*=cf[5]}
   if(tail==='bull')sph(p,.34,shade(hc,-.2),0,0,.1);
   if(tail==='tief')cone(p,.35,.6,shade(sk,-.3),0,0,-.25,3).rotation.x=-Math.PI/2}
- [[S.main,0],[S.off,1]].forEach(([it,i])=>{if(it==='none')return;const A=refs.arms[i],s=A.s;
+ if(S.held){const g=blockItem(S.held),A=refs.arms[0];g.userData.gear=true;g.scale.setScalar(.45);g.rotation.x=S.held.grip>8?0:Math.PI/2;g.position.z=S.held.grip>8?.3:0;refs.fwd[0]=S.held.grip<=8;A.hand.add(g)} // long shafts stand upright
+ [[S.held?'none':S.main,0],[S.off,1]].forEach(([it,i])=>{if(it==='none')return;const A=refs.arms[i],s=A.s;
   if(it==='lute'){const l=item('lute');l.userData.gear=true;l.scale.setScalar(.38);l.position.set(0,hipY+2.4,1.05*dw);l.rotation.z=.95;model.add(l);return}
   if(['shield','towershield','buckler'].includes(it)){const sh=item(it);sh.userData.gear=true;sh.scale.setScalar(.42);sh.position.set(s*(.42*Math.max(wa/1.24,.8)+.25),-1.25*al,0);if(s<0)sh.rotation.y=Math.PI;A.el.add(sh);return}
   const g=item(it);g.userData.gear=true;g.scale.setScalar(['sword','greatsword','rapier','axe','mace','hammer','flail','club','staff','spear','trident','scythe','banner','halberd','glaive','pike','lance','maul','scimitar','sickle'].includes(it)?.45:.38);A.hand.add(g);
@@ -716,10 +731,11 @@ function slimeHero(hero) {
 // An upright monster is a Blockfolk figure wearing the monster's choices, so it walks, fights and waves like a hero.
 function figureHero(c) {
   const bones = c.head === "skull", corpse = c.head === "zombie";
+  if (c.folk !== "none" && !bones && !corpse) return { ...folkHero(c), grim: true, held: c.held };
   return { ...cleanHero({ race: "Human", cls: "Monk", style: corpse ? "cloth" : "bare", shoulders: "none", skin: c.skin, top: c.accent, bot: c.accent, trim: c.accent, head: bones ? "skull" : "heroic", torso: "heroic",
     arms: bones ? "bone" : c.arms === "claws" ? "claws" : "muscular", legs: bones ? "bone" : "normal", hair: "bald", main: c.main, off: c.off, hat: "none", cape: c.back,
     horns: { horns: "drag", spikes: "tief", antlers: "antlers" }[c.horns] || "none", tail: c.tail === "none" ? "none" : "tief", build: c.bulk, headSize: c.headSize, armLen: c.limbLen, legLen: c.limbLen }),
-    eyeGlow: c.glow, grim: true };
+    eyeGlow: c.glow, grim: true, held: c.held };
 }
 // A skeleton's own bones, hung on the figure's joints so every pose still works. It crouches: knees out, back hunched,
 // skull thrust forward, in what is left of its war gear.

@@ -11,7 +11,7 @@ const deviceKey = () => {
     return id;
   } catch { return "device-session"; }
 };
-const playerKey = () => { let me = null; try { me = JSON.parse(localStorage.getItem("vtt-me")); } catch { /* ignore */ } return me?.id || deviceKey(); };
+export const playerKey = () => { let me = null; try { me = JSON.parse(localStorage.getItem("vtt-me")); } catch { /* ignore */ } return me?.id || deviceKey(); };
 const redraw = () => S.exploredRedraw?.();
 const levelNow = () => S.level ?? S.map.level ?? 0;
 function current() { const lv = levelNow(); S.exploredByLevel = floors; return (S.exploredCells = floors[lv] ||= new Set()); }

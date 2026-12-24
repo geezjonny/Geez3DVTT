@@ -1,5 +1,6 @@
 // Build Controls > Blast (GM): click a wall, a floor, a tree or the ground to blow it up. Ctrl+Z puts it back.
 import { patch } from "./undo.js";
+import { now } from "../store.js";
 import { S } from "./state.js";
 import { toolbar, svg } from "./ui.js";
 import { planBlast } from "./destroy-rules.js";
@@ -38,7 +39,7 @@ export function initDestroy() {
     e.stopPropagation();
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6; down = null;
     const spot = !moved && S.v3d.spotAt(e.clientX, e.clientY); if (!spot) return;
-    const got = planBlast({ map: S.map, objects: S.objects }, { at: spot, size, level: S.level ?? 0, onFloor: !spot.wall });
+    const got = planBlast({ map: S.map, objects: S.objects }, { at: spot, size, level: S.level ?? 0, onFloor: !spot.wall, now: now() });
     if (got) patch(got.changes);
   }, true);
 }

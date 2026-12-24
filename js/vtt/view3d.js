@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { S, mapSize } from "./state.js";
-import { watch, put } from "../store.js";
+import { watch, put, now as dbNow } from "../store.js";
 import { isPcToken, wallPieces, PROP_CATALOG } from "./draw.js";
 import { propInSight } from "./propsight.js";
 import { visibleToPlayer } from "./visibility.js";
@@ -15,7 +15,8 @@ import { isCurrentlyVisible } from "./explored-vtt.js";
 import { getRefImage } from "./refimage.js";
 import { doorSeg } from "./reach.js";
 import { doorKind } from "./door-segment.js";
-import { makeMini } from "./blockfolk.js";
+import { makeMini, itemOnGround } from "./blockfolk.js";
+import { cleanItem } from "./blockitem-data.js";
 import { makeDragon, mindBlast } from "./dragon.js";
 import { buildDebris } from "./destroy-view.js";
 import { cleanHero } from "./blockfolk-data.js";
@@ -142,7 +143,7 @@ const brickCreature = brick && (await import("./brickmini.js")).brickCreature;
 const bakeFigure = brick && (await import("./bake.js")).bake; // one draw call per brick figure
 const bake = (group, ghost) => bakeFigure(group, ghost, ...(Q.blocks ? [0.03, 0.09] : [0.07, 0.12])); // rougher on the low setting
 // heroes become Blockfolk 2 minifigs; if their STL files do not load, they keep the old figure
-const brickHero = brick && (await import("./brickhero.js").catch((e) => (console.warn("brick heroes", e.message), {}))).brickHero;
+const { brickHero, brickMonster } = brick ? await import("./brickhero.js").catch((e) => (console.warn("brick heroes", e.message), {})) : {};
 
 /* ---------------- scene, renderer, camera ---------------- */
 const scene = new THREE.Scene(); scene.background = new THREE.Color(); scene.fog = new THREE.Fog(0x000000, 40, 120);
@@ -351,6 +352,16 @@ function kit(kind) {
   }
   return kits.get(kind);
 }
+// A Blockitem lying on the table, drawn in the props' own materials.
+function itemKit(design) {
+  const key = JSON.stringify(design);
+  if (!kits.has(key)) try {
+    kit("crate"); // makes the shared materials
+    const [body, glowing, sheer] = itemOnGround(cleanItem(design));
+    kits.set(key, [[body, solidMat], [glowing, glowMat], [sheer, solidMat]].filter(([geo]) => geo));
+  } catch (err) { console.warn("item on the table", err.message); kits.set(key, kit("crate")); }
+  return kits.get(key);
+}
 let offMat = null, ghostMat = null; // a glowing piece switched off, and the GM's view of something hidden
 const unlit = () => (offMat ||= shared(lit(new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x505050, flatShading: true }))));
 const ghost3 = () => (ghostMat ||= shared(lit(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false, flatShading: true }))));
@@ -361,7 +372,7 @@ const lidSwings = new Map(); // prop id -> how far open, kept across rebuilds so
 // shortcut: the code-built chest has no separate lid, so it opens without moving
 function prop(p, pid) {
   const g = new THREE.Group(); g.position.set(p.x / U, p.elevation || 0, p.y / U); g.rotation.y = -(p.rot || 0) * Math.PI / 180; g.scale.set((p.flip ? -1 : 1) * (p.s || 1), p.s || 1, p.s || 1); g.userData.pick = { type: "prop", id: pid }; root.add(g);
-  const model = kit(p.kind);
+  const model = p.kind === "block_item" ? itemKit(p.item) : kit(p.kind);
   const add = (into, [geo, m]) => { const mesh = new THREE.Mesh(geo, p.hidden ? ghost3() : p.off && m === glowMat ? unlit() : p.color ? tinted(p.color) : m); mesh.castShadow = mesh.receiveShadow = (m === solidMat || !!m.userData.solid) && !p.hidden; into.add(mesh); return mesh; };
   for (const part of model) if (!(p.off && part[2])) add(g, part);
   if (!model.lid) return;
@@ -1023,7 +1034,7 @@ function buildRubble() {
   for (const [id, d] of Object.entries(S.map.debris || {})) {
     if (!d || lvOf(d) > nowLv()) continue;
     if (!blasts.has(id)) {
-      const fresh = Date.now() - d.t < 8000;
+      const fresh = dbNow() - d.t < 8000;   // the database's clock: PCs may disagree
       blasts.set(id, fresh ? performance.now() : -1e9);
       if (fresh) quakeUntil = performance.now() + QUAKE_MS * (d.fell ? 4 : 1.5);
     }
@@ -1347,23 +1358,24 @@ function buildToken(id, t, i) {
   else if (wind) g.add(entry.aura = windRing(faint));
   else if (flames) g.add(entry.aura = flameRing(faint));
   else if (aura) g.add(entry.aura = auraRing(aura, faint));
+  let held; if (t.held) try { held = cleanItem(t.held); } catch (err) { console.warn("held item", id, err.message); }
   if (t.model === "illithid_dragon") {
     const { group, height, pose, hover } = brick ? brickDragon(ghost) : makeDragon(ghost);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
   } else if (brickHero && t.mini && !t.mini.creature) try {
-    const { group, height, pose, hover } = brickHero(t.mini, changed, ghost);
+    const { group, height, pose, hover } = brickHero(t.mini, { ...changed, held }, ghost);
     bake(group, ghost);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
   } catch (err) { console.warn("token mini", id, err.message); }
   else if (brick && t.mini?.creature) try { // monsters are translated into bricks
-    const { group, height, pose, hover } = brickCreature(THREE, cleanHero(t.mini), ghost);
+    const { group, height, pose, hover } = (brickMonster ? brickMonster({ ...cleanHero(t.mini), held }, ghost) : brickCreature(THREE, cleanHero(t.mini), ghost));
     bake(group, ghost);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
   } catch (err) { console.warn("token mini", id, err.message); }
   else if (t.mini) try { // an optional Blockfolk figure stands on the base instead of the floating picture
     const body = { vertexColors: true, side: THREE.DoubleSide, ...ghost };
     const looks = [new THREE.MeshLambertMaterial({ ...body, flatShading: true }), new THREE.MeshBasicMaterial({ vertexColors: true, ...ghost })];
-    const { group, height, pose, hover } = makeMini({ ...cleanHero(t.mini), ...changed }, looks);
+    const { group, height, pose, hover } = makeMini({ ...cleanHero(t.mini), ...changed, ...(held && { held }) }, looks);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
   } catch (err) { console.warn("token mini", id, err.message); } // a bad code keeps the picture
   const grow = Math.max(1, 1 / (Number(t.size) || 1)); // a small token keeps a readable name and HP bar
@@ -1398,7 +1410,7 @@ function syncTokens() {
     if (!here(t) && !S.isGM) return; // other floors: only the GM sees who is there
     if (!S.isGM && !own && (!seenByRules(t) || (S.map.exploredEnabled !== false && !isCurrentlyVisible(t.x, t.y)))) return;
     seen.add(id);
-    const sig = JSON.stringify([t.img, t.label, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.model, t.rot, t.ring, S.glow?.[S.tokPc?.[id]], S.look?.[S.tokPc?.[id]]]);
+    const sig = JSON.stringify([t.img, t.label, t.color, t.hidden, t.size, here(t), conditionsOf(t), S.turn === id, hpOf(id, t), t.pc, !!fp, t.mini, t.held, t.model, t.rot, t.ring, S.glow?.[S.tokPc?.[id]], S.look?.[S.tokPc?.[id]]]);
     let e = tokens.get(id);
     if (!e || e.sig !== sig) { const old = e?.group.position.clone(); if (e) { tokenRoot.remove(e.group); disposeTree(e.group); } e = buildToken(id, t, i); e.sig = sig; if (old) e.group.position.copy(old); dirty = true; }
     const base = (lvOf(t) - nowLv()) * floorGap();

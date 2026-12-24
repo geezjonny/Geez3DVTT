@@ -12,7 +12,7 @@ test("every race, class, hair, beard and outfit gets a value", () => {
 });
 
 test("choices carry over, and what has no brick version is left off", () => {
-  const d = brickDesign({ race:"Dwarf", cls:"Fighter", hairC:"#c94a2a", off:"torch" });
+  const d = brickDesign({ race:"Dwarf", cls:"Fighter", hairC:"#c94a2a", off:"potion" });
   assert.equal(d.hairC, "#c94a2a");
   assert.equal(d.beard, "full");
   assert.equal(d.hand, "sword");
@@ -28,4 +28,15 @@ test("junk and monsters are refused", () => {
 test("the table's PCs keep their gear", () => {
   const d = brickDesign({ race: "Halfling", cls: "Bard", hat: "cap", main: "mace", off: "lute" });
   assert.deepEqual([d.hat, d.hand, d.off], ["cap", "mace", "lute"]);
+});
+
+test("weapons, torch, hood, crown and the thrall look have brick versions", () => {
+  const d = (more) => brickDesign({ race: "Human", cls: "Monk", ...more });
+  for (const main of ["axe", "spear", "hammer", "torch"]) assert.equal(d({ main }).hand, main);
+  assert.equal(d({ off: "torch" }).off, "offtorch");
+  assert.equal(d({ hat: "hood" }).hat, "hood");
+  assert.equal(d({ hat: "crown" }).hat, "crown");
+  const thrall = d({ alt: "thrall", skin: "#ffffff" });
+  assert.ok(thrall.thrall && !d({}).thrall);
+  assert.equal(thrall.skin, "#cbc9d8");
 });

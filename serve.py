@@ -10,4 +10,6 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+# The default of 5 refuses files when a page loads many at once.
+ThreadingHTTPServer.request_queue_size = 128
 ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8000), Handler).serve_forever()

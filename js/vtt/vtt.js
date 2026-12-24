@@ -61,6 +61,7 @@ import { initTools, setTool, makeShip, duplicate, snapFor, toolDown, toolMove, t
 import { renderPanel, openLogic } from "./panel.js";
 import { initAttack, attackOptions, beginAttack, sheetOf, parseDice } from "./attack.js";
 import { openChest } from "./chest.js";
+import { savedItems } from "./blockitem-use.js";
 import { initJoin } from "./join.js";
 import { initLoot } from "./loot.js";
 import { initTable } from "./table.js";
@@ -518,7 +519,7 @@ map.addEventListener("contextmenu", (e) => {
   }
   if (propEl) {
     const id = propEl.dataset.id, a = S.map.props[id]; if (!a) return; e.preventDefault();
-    return showActionMenu(e, a.kind, [...chestItem(id, a), ["Replace all like this...", () => openReplace({ category: "prop", from: a.kind })], ...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], [a.locked ? "Unlock" : "Lock in place", () => put(`map/props/${id}/locked`, a.locked ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields);
+    return showActionMenu(e, a.item?.name || a.kind, [...chestItem(id, a), ["Replace all like this...", () => openReplace({ category: "prop", from: a.kind })], ...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], [a.locked ? "Unlock" : "Lock in place", () => put(`map/props/${id}/locked`, a.locked ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields);
   }
   const labelEl = e.target.closest(".map-label");
   if (labelEl) { const id = labelEl.dataset.id, a = S.map.labels?.[id]; if (!a) return; e.preventDefault(); return showActionMenu(e, a.text || "Label", [["Delete", () => put(`map/labels/${id}`, null)]], settingsFor("label", id).fields); }
@@ -542,7 +543,12 @@ function groundMenu(e, p) {
   const im = imageAt(p);
   if (im) { e.preventDefault(); return showActionMenu(e, "Image", [["Delete", () => removeImage(im)]], imageFields(im).map((f) => ({ ...f, path: `map/images/${im}/${f.key}`, to: (v) => (f.key === "op" ? Math.max(0, Math.min(1, v)) : Math.max(f.key === "w" || f.key === "h" ? 1 : -99, v) * 40) }))); }
   const fl = floorAt(p);
-  if (fl) { e.preventDefault(); showActionMenu(e, "Floor", [["Replace all like this...", () => openReplace({ category: "floor", from: S.map.floors[fl]?.mat || "" })], ["Delete", () => put(`map/floors/${fl}`, null)]], settingsFor("floor", fl).fields); }
+  if (fl) { e.preventDefault(); showActionMenu(e, "Floor", [["Replace all like this...", () => openReplace({ category: "floor", from: S.map.floors[fl]?.mat || "" })], ["Place an item…", () => itemMenu(e, p)], ["Delete", () => put(`map/floors/${fl}`, null)]], settingsFor("floor", fl).fields); }
+}
+// Your saved Blockitems (blockitem.html), to lay on the table at p.
+function itemMenu(e, p) {
+  const at = cellOf(p), lay = (item) => put(`map/props/i${Date.now().toString(36)}`, { kind: "block_item", item, ...at, lv: S.level ?? S.map.level ?? 0 });
+  showActionMenu(e, "Place an item", [...savedItems().map((i) => [i.name, () => lay(i)]), ["Open the item creator", () => window.open("blockitem.html", "_blank")]]);
 }
 // Token animations and attack effects everyone sees: acts/<token id> = the latest one.
 const sendAct = (id, what) => rawPut(`acts/${id}`, { ...what, n: Date.now() + Math.random() }).catch((err) => console.warn("animation not shared", err));   // not part of undo
@@ -707,6 +713,8 @@ function miniMenu(e, id) {
     ...saved("blockcreature-saved").map((m) => [`${m?.name || "Unnamed"} (monster)`, () => use(m)]),
     ["Paste mini code…", () => { const text = prompt("Paste a hero or monster code (Copy code in a creator)"); if (!text) return; let code; try { code = JSON.parse(text); } catch { return toast("That is not a mini code."); } use(code); }],
     brickLook() ? ["Edit in monster creator", () => editMonster(id)] : ["Open the monster creator", () => window.open("blockcreature.html", "_blank")],
+    ...(S.tokens[id]?.mini ? savedItems().map((i) => [`Hold ${i.name}`, () => put(`tokens/${id}/held`, i)]) : []),
+    ...(S.tokens[id]?.held ? [[`Put away ${S.tokens[id].held.name || "item"}`, () => put(`tokens/${id}/held`, null)]] : []),
     ["Squishy (glowing octopus)", () => use({ creature: "octopus" })],
     ["Illithid dragon", () => patch({ [`tokens/${id}/model`]: "illithid_dragon", [`tokens/${id}/size`]: 3, [`tokens/${id}/mini`]: null })],
     ...(S.tokens[id]?.model ? [["Remove dragon (use picture)", () => put(`tokens/${id}/model`, null)]] : []),
@@ -798,7 +806,7 @@ function open3dMenu(e, hit) {
   if (type === "token") return showTokenMenu(e, id);
   if (!S.isGM) return type === "object" ? interactMenu(e, id) : type === "prop" && chestMenu(e, id);
   if (type === "object") { const o = S.objects[id]; if (o) showActionMenu(e, o.label || o.kind, [...(o.kind === "door" ? [[o.state === "open" ? "Close" : "Open", () => put(`objects/${id}/state`, o.state === "open" ? "closed" : "open")], [o.locked ? "Unlock" : "Lock", () => put(`objects/${id}/locked`, o.locked ? null : true)]] : []), ...(o.kind !== "door" ? [["Logic", () => openLogic(id)]] : []), [o.hidden ? "Reveal to players" : "Hide from players", () => put(`objects/${id}/hidden`, !o.hidden)], ["Duplicate", () => duplicate("object", id)], ["Delete", () => put(`objects/${id}`, null)]], settingsFor("object", id).fields, (m) => linkMenu(m, id)); }
-  else if (type === "prop") { const a = S.map.props[id]; if (a) showActionMenu(e, a.kind, [...chestItem(id, a), ...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], [a.locked ? "Unlock" : "Lock in place", () => put(`map/props/${id}/locked`, a.locked ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields); }
+  else if (type === "prop") { const a = S.map.props[id]; if (a) showActionMenu(e, a.item?.name || a.kind, [...chestItem(id, a), ...lightItem(id, a), ...fxItems(id, a), [a.hidden ? "Reveal to players" : "Hide from players", () => put(`map/props/${id}/hidden`, a.hidden ? null : true)], [a.locked ? "Unlock" : "Lock in place", () => put(`map/props/${id}/locked`, a.locked ? null : true)], ["Duplicate", () => duplicate("prop", id)], ["Delete", () => put(`map/props/${id}`, null)]], settingsFor("prop", id).fields); }
   else if (type === "wall") showActionMenu(e, "Wall", [wallItem(id), ["Delete", () => put(`map/walls/${id}`, null)]], settingsFor("wall", id).fields);
 }
 const toast = (text) => { const t = $("#toast"); t.textContent = text; t.style.display = "block"; setTimeout(() => (t.style.display = "none"), 3000); };

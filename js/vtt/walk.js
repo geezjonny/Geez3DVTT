@@ -1,25 +1,31 @@
 // Players walk their own token smoothly: hold WASD or the arrow keys. Walls, closed doors and windows stop you
 // and stairs, ladders and portals take you to another floor (rules in movement.js).
 // The token moves on this screen at once; the position is shared about ten times a second.
-import { patch } from "../store.js";
+import { patch, put, now as dbNow } from "../store.js";
 import { S, mapSize } from "./state.js";
 import { solidSegments } from "./reach.js";
-import { moveCircle, exitAt, leadsTo } from "./movement.js";
+import { moveCircle, exitAt, leadsTo, onlySpot, freshMove } from "./movement.js";
 
 export const SPEED = 4 * 40, RADIUS = 12;   // px: 4 squares a second, a token 0.6 of a square wide
 const SEND_EVERY = 90;
 const KEYS = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyA: [0, -1], ArrowLeft: [0, -1], KeyD: [0, 1], ArrowRight: [0, 1] };   // [forward, right]
 
 export function initWalk({ myToken, onStart, onStop }) {
-  const held = new Set();
+  const held = new Set(), dropped = new Set();   // dropped: keys still down after the GM moved us; they count again once released
+  const seen = {};   // token id -> the last GM move acted on
   let raf = 0, last = 0, sentAt = 0, me = null;   // me: { id, x, y, lv, mine: positions we sent, exit }
   const blocked = () => S.isGM || S.paused || S.combat;
   const round = (v) => Math.round(v * 10) / 10;
   function send() {
-    if (!me || !S.tokens[me.id] || S.tokens[me.id].frozen) return;
+    if (!me || !S.tokens[me.id] || S.tokens[me.id].frozen || onlySpot(S.tokens[me.id]) !== me.bare) return;
     me.mine.push(`${round(me.x)},${round(me.y)}`); if (me.mine.length > 40) me.mine.shift();
     sentAt = performance.now();
-    patch({ [`tokens/${me.id}/x`]: round(me.x), [`tokens/${me.id}/y`]: round(me.y), ...(me.lv !== (S.tokens[me.id].lv ?? 0) ? { [`tokens/${me.id}/lv`]: me.lv } : {}) }).catch((e) => console.warn("move not saved", e));
+    share(me.id, me, me.bare);
+  }
+  function share(id, at, bare) {
+    patch({ [`tokens/${id}/x`]: round(at.x), [`tokens/${id}/y`]: round(at.y), ...(at.lv !== (S.tokens[id].lv ?? 0) ? { [`tokens/${id}/lv`]: at.lv } : {}) })
+      .then(() => { if (!bare && onlySpot(S.tokens[id])) return put(`tokens/${id}`, null); })   // the GM removed it (or changed scene) as we stepped: leave no nameless token behind
+      .catch((e) => console.warn("move not saved", e));
   }
   function direction() {
     let forward = 0, right = 0;
@@ -38,7 +44,7 @@ export function initWalk({ myToken, onStart, onStop }) {
     const id = blocked() ? null : myToken(), t = id && S.tokens[id];
     if (!t || t.frozen) { held.clear(); me = null; return; }   // frozen: the GM disabled movement
     if (!me || me.id !== id) {
-      me = { id, x: t.x, y: t.y, lv: t.lv ?? 0, mine: [] };
+      me = { id, x: t.x, y: t.y, lv: t.lv ?? 0, mine: [], bare: onlySpot(t) };
       me.exit = exitAt(S.map.props, me, me.lv);   // standing on stairs already: step off before they work again
       onStart?.(id);
     } else if ((t.lv ?? 0) !== me.lv || (Math.hypot(t.x - me.x, t.y - me.y) > 1 && !me.mine.includes(`${t.x},${t.y}`))) {
@@ -64,12 +70,29 @@ export function initWalk({ myToken, onStart, onStop }) {
   }
   function stop() { if (me) { send(); onStop?.(); } me = null; }
   document.addEventListener("keydown", (e) => {
+    if (dropped.has(e.code)) return e.preventDefault();
     if (!KEYS[e.code] || blocked() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input, textarea, select, [contenteditable]") || !myToken()) return;
     e.preventDefault();
     held.add(e.code);
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
   });
   const release = () => { if (!held.size) { cancelAnimationFrame(raf); raf = 0; stop(); } };
-  document.addEventListener("keyup", (e) => { if (held.delete(e.code)) release(); });
-  addEventListener("blur", () => { if (held.size) { held.clear(); release(); } });
+  document.addEventListener("keyup", (e) => { dropped.delete(e.code); if (held.delete(e.code)) release(); });
+  addEventListener("blur", () => { dropped.clear(); if (held.size) { held.clear(); release(); } });
+  // The GM moved our token: stop, and if a step of ours was still on its way, put the token back where the GM left it.
+  function yieldTo(id, t) {
+    const n = t.moved?.n || 0, fresh = id in seen && freshMove(t.moved, seen[id], dbNow());
+    seen[id] = Math.max(seen[id] || 0, n);
+    if (!fresh) return;
+    const { x, y, lv } = t.moved, walking = me?.id === id;
+    if (walking) { held.forEach((k) => dropped.add(k)); held.clear(); cancelAnimationFrame(raf); raf = 0; me = null; onStop?.(); }
+    if (t.x !== x || t.y !== y || (t.lv ?? 0) !== lv) { share(id, t.moved, onlySpot(t)); Object.assign(t, { x, y, lv }); }
+  }
+  // Anyone else moving reloads every token, ours at the spot last sent: keep it where we have walked to, or it jerks back.
+  document.addEventListener("tokenschanged", () => {
+    const own = !S.isGM && myToken();
+    if (own && S.tokens[own]) yieldTo(own, S.tokens[own]);
+    const t = me && S.tokens[me.id];
+    if (t && (t.lv ?? 0) === me.lv && me.mine.includes(`${t.x},${t.y}`)) { t.x = round(me.x); t.y = round(me.y); }
+  });
 }

@@ -1,6 +1,7 @@
 // GM Loot window: roll a tier's treasure, then give it to a character's sheet (the bag companion.html shows).
 import { txnAt } from "../store.js";
 import { addBarButton, floatWindow } from "./ui.js";
+import { savedItems, bagEntry } from "./blockitem-use.js";
 import { LOOT_TIERS, generateLoot, addToBag, addCoins } from "./lootroll.js";
 
 export function initLoot({ loadPcs }) {
@@ -9,8 +10,15 @@ export function initLoot({ loadPcs }) {
   const tier = el("select", { title: "Loot tier" }, ...LOOT_TIERS.map((t, i) => el("option", { value: i + 1, textContent: t.label })));
   const who = el("select", { title: "Character" });
   const roll = el("button", { type: "button", textContent: "Roll loot" }), give = el("button", { type: "button", textContent: "Give" });
+  const mine = el("select", { title: "Your saved Blockitems" });
   const list = el("div"), status = el("div"); status.setAttribute("role", "status");
 
+  mine.addEventListener("change", () => {
+    const item = savedItems()[mine.value]; mine.value = "";
+    if (!item || busy) return;
+    loot ||= { coins: {}, items: [] }; loot.items.push(bagEntry(item)); status.textContent = ""; draw();
+  });
+  const listMine = () => { const items = savedItems(); mine.replaceChildren(el("option", { value: "", textContent: items.length ? "Add my item…" : "No saved items (make them in the item creator)" }), ...items.map((i, n) => el("option", { value: n, textContent: i.name }))); mine.disabled = !items.length; };
   function draw() {
     const coins = Object.entries(loot?.coins || {}).map(([k, n]) => `${n} ${k}`).join(", ");
     list.replaceChildren(...(coins ? [el("div", { className: "inv-item", textContent: coins })] : []),
@@ -47,8 +55,8 @@ export function initLoot({ loadPcs }) {
     if (win) { win.toggle(); } else {
       win = floatWindow({ id: "loot", title: "Loot", x: 240, y: 120 });
       win.body.classList.add("invwin");
-      win.body.append(el("div", { className: "inv-add" }, tier, roll), list, el("div", { className: "inv-add" }, who, give), status);
+      win.body.append(el("div", { className: "inv-add" }, tier, roll), el("div", { className: "inv-add" }, mine), list, el("div", { className: "inv-add" }, who, give), status);
     }
-    if (win.visible()) characters();
+    if (win.visible()) { characters(); listMine(); }
   } });
 }

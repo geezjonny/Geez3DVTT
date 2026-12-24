@@ -77,10 +77,10 @@ textarea{width:100%;height:180px;font:13px ui-monospace,monospace;border-radius:
     <h2>Start from</h2><div class="chips" id="c-preset"></div>
     <h2>Monster list</h2><select id="list" aria-label="Monster list" style="width:100%;padding:8px;border-radius:8px"></select>
     <div class="sec"><h2>Body</h2><div class="chips" id="c-body"></div><div class="slides"><label>Size <input type="range" data-s="size"></label><label>Bulk <input type="range" data-s="bulk"></label></div></div>
-    <div class="sec"><h2>Head</h2><div class="chips" id="c-head"></div><h2>Mouth</h2><div class="chips" id="c-mouth"></div><div class="slides"><label>Head size <input type="range" data-s="headSize"></label><label>Eyes <input type="range" data-s="eyes"></label><label>Eye size <input type="range" data-s="eyeSize"></label></div></div>
-    <div class="sec"><h2>Legs</h2><div class="chips" id="c-limbs"></div><h2>Arms</h2><div class="chips" id="c-arms"></div><div id="held"><h2>Main hand</h2><div class="chips" id="c-main"></div><h2>Off hand</h2><div class="chips" id="c-off"></div></div><div class="slides"><label>How many legs <input type="range" data-s="count"></label><label>Limb length <input type="range" data-s="limbLen"></label></div></div>
+    <div class="sec"><h2>Head</h2><div class="chips" id="c-head"></div><h2>How many heads</h2><div class="chips" id="c-heads"></div><h2>Mouth</h2><div class="chips" id="c-mouth"></div><div class="slides"><label>Head size <input type="range" data-s="headSize"></label><label>Eyes <input type="range" data-s="eyes"></label><label>Eye size <input type="range" data-s="eyeSize"></label></div></div>
+    <div class="sec"><h2>Legs</h2><div class="chips" id="c-limbs"></div><h2>Arms</h2><div class="chips" id="c-arms"></div><div id="held"><h2>People</h2><div class="chips" id="c-folk"></div><h2>Clothes</h2><div class="chips" id="c-wear"></div><h2>Hat</h2><div class="chips" id="c-hat"></div><h2>Beard</h2><div class="chips" id="c-beard"></div><h2>Main hand</h2><div class="chips" id="c-main"></div><h2>Off hand</h2><div class="chips" id="c-off"></div></div><div class="slides"><label>How many legs <input type="range" data-s="count"></label><label>Limb length <input type="range" data-s="limbLen"></label></div></div>
     <div class="sec"><h2>Horns</h2><div class="chips" id="c-horns"></div><h2>Back</h2><div class="chips" id="c-back"></div><h2>Tail</h2><div class="chips" id="c-tail"></div><h2>Markings</h2><div class="chips" id="c-markings"></div><h2>Floats</h2><div class="chips" id="c-float"></div><h2>Glowing aura</h2><div class="chips" id="c-aura"></div></div>
-    <div class="sec"><h2>Material</h2><div class="chips" id="c-material"></div><h2>Colours</h2><div class="cols"><label>Skin<input type="color" id="k-skin"></label><label>Accent<input type="color" id="k-accent"></label><label>Eyes and glow<input type="color" id="k-glow"></label></div></div>
+    <div class="sec"><h2>Material</h2><div class="chips" id="c-material"></div><h2>Colours</h2><div class="cols"><label>Skin<input type="color" id="k-skin"></label><label>Accent<input type="color" id="k-accent"></label><label>Eyes and glow<input type="color" id="k-glow"></label><label>Hair (people)<input type="color" id="k-hair"></label></div></div>
     <div class="sec">
       <h2>Save and export</h2>
       <div class="row"><button class="btn pri" id="save">Save monster</button><button class="btn" id="cjson">Copy code</button><button class="btn" id="ljson">Load code</button><button class="btn" id="export-json">Export JSON</button><button class="btn" id="import-json">Import JSON</button></div>
@@ -100,7 +100,7 @@ import * as THREE from "three";
 import { MONSTER_PARTS, MONSTER_SLIDERS, MONSTER_COLORS, PRESETS, cleanCreature, switchLimbs } from "./js/vtt/blockcreature-data.js";
 import { MONSTER_LIST } from "./js/vtt/monsterlist-data.js";
 import { makeMini, forgetMini } from "./js/vtt/blockfolk.js";
-import { brickCreature } from "./js/vtt/brickmini.js";
+import { brickMonster } from "./js/vtt/brickhero.js";
 import { creatorStore, say, onUndoKey, NO_ROOM, designFiles } from "./js/vtt/creator.js";
 import { EMOTES } from "./js/vtt/acts.js";
 const $=s=>document.querySelector(s),view=$('#view'),store=creatorStore('blockcreature-saved');
@@ -120,7 +120,7 @@ const looks=[new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,s
 
 function build(){
  if(mini){root.remove(mini.group);mini.group.traverse(o=>{if(brick){o.material?.dispose();if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose()}else if(o.isSprite)o.material.dispose()});if(!brick)forgetMini(shown)}
- shown=cleanCreature(S);mini=brick?brickCreature(THREE,shown):makeMini(shown,looks);root.add(mini.group);frame()}
+ shown=cleanCreature(S);mini=brick?brickMonster(shown):makeMini(shown,looks);root.add(mini.group);frame()}
 function frame(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
  const H=Math.max(mini?.height||1,.9);let d=Math.max(H*2.9,3.4)/zoom;if(cam.aspect<.9)d*=.9/cam.aspect;cam.position.set(0,H*.5+d*.3,d);cam.lookAt(0,H*.45,0)}
 new ResizeObserver(frame).observe(view);
@@ -137,7 +137,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(e.deltaY>0?.92:1.08)}
 $('#zin').onclick=()=>setZoom(1.15);$('#zout').onclick=()=>setZoom(.87);
 
 
-const NAMES={batwings:'Bat wings',featherwings:'Feather wings',spider:'Spider legs',maw:'Maw of teeth',orb:'Ball',auto:'Plain',eaglewings:'Eagle wings',paws:'Lion paws',figure:'Upright',croc:'Crocodile',cat:'Big cat'};
+const NAMES={batwings:'Bat wings',featherwings:'Feather wings',spider:'Spider legs',maw:'Maw of teeth',orb:'Ball',auto:'Plain',eaglewings:'Eagle wings',paws:'Lion paws',figure:'Upright',race:'As the people',croc:'Crocodile',cat:'Big cat'};
 const cap1=v=>NAMES[v]||v[0].toUpperCase()+v.slice(1);
 const POSES=['idle','walk','attack','hurt',...EMOTES.map(e=>e[1])];
 const renderPoses=()=>{$('#poses').innerHTML=POSES.map(p=>`<button data-v="${p}" class="${p===pose?'on':''}">${cap1(p)}</button>`).join('')};
@@ -147,6 +147,7 @@ function renderUI(){
  $('#c-preset').innerHTML=Object.keys(PRESETS).map(n=>chip(n,false,n)).join('');
  for(const [k,list] of Object.entries(MONSTER_PARTS))$('#c-'+k).innerHTML=list.map(v=>chip(v,v===S[k],cap1(v))).join('');
  $('#held').hidden=S.body!=='figure';
+ for(const k of ['wear','hat','beard'])document.querySelectorAll('#c-'+k+' button').forEach(b=>b.disabled=S.folk==='none'); // only people get dressed
  for(const k of Object.keys(MONSTER_COLORS))$('#k-'+k).value=S[k];
  document.querySelectorAll('[data-s]').forEach(r=>{const k=r.dataset.s,[lo,hi,,step]=MONSTER_SLIDERS[k];r.min=lo;r.max=hi;r.step=k==='count'&&['legs','spider','paws','hooves'].includes(S.limbs)?2:step;r.value=S[k]});
  $('#name').value=S.name;$('#nm').textContent=S.name||'Unnamed monster';$('#sub').textContent=`${cap1(S.body)} · about ${Math.max(1,Math.round(mini.height/1.15*5.7*2)/2)} ft tall`}
@@ -169,6 +170,7 @@ document.querySelectorAll('.panel input').forEach(i=>i.addEventListener('change'
 const pick=a=>a[Math.random()*a.length|0],hex=()=>'#'+new THREE.Color().setHSL(Math.random(),.35+Math.random()*.4,.28+Math.random()*.3).getHexString();
 $('#rand').onclick=()=>{const c={creature:'monster',name:pick(['Grub','Maw','Skit','Gloom','Fang','Murk','Bog','Zil'])+pick(['ling','jaw','tooth','back','eye','spawn']),skin:hex(),accent:hex(),glow:'#'+new THREE.Color().setHSL(Math.random(),.9,.6).getHexString()};
  for(const [k,list] of Object.entries(MONSTER_PARTS))c[k]=pick(list);
+ if(Math.random()<.8)c.heads='one';
  for(const [k,[lo,hi,start,step]] of Object.entries(MONSTER_SLIDERS))c[k]=step===1?lo+Math.floor(Math.random()*(hi-lo+1)):start*(.8+Math.random()*.4);
  if(c.limbs==='spider')c.count=8;S=cleanCreature(c);change()};
 

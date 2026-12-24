@@ -6,7 +6,7 @@
 //     results: { <tokenId>: { name, total, detail, nat, dice: [{ s, v, drop? }], t } } }
 // A result is written once per token (first answer wins, through a transaction).
 // Initiative calls also drop the total into initiative/order/<tokenId>.
-import { watch, put, patch, read, readAt, txn, gaiaRef } from "../store.js";
+import { watch, put, patch, read, readAt, txn, gaiaRef, now } from "../store.js";
 import { S, tokenName } from "./state.js";
 import { floatWindow, addBarButton } from "./ui.js";
 import { rollDice } from "./dice.js";
@@ -218,7 +218,7 @@ function followCompanions(call) {
 
 // Open a roll call from code (the command console uses this). Same record the setup window writes.
 export async function callRoll({ kind, key = "", title = "", dc = null, showDc = false, mode = "normal", tokenIds }) {
-  const call = { id: uid(), kind, key, title: title.trim(), dc: kind !== "init" && dc > 0 ? dc : null, showDc: !!showDc, mode, open: true, t: Date.now() };
+  const call = { id: uid(), kind, key, title: title.trim(), dc: kind !== "init" && dc > 0 ? dc : null, showDc: !!showDc, mode, open: true, t: now() };
   const companions = {};   // { campaign: { character id: token id } }
   try {
     const sheets = (await readAt("characters/pcs")) || {};
@@ -251,7 +251,7 @@ export function initRollCall() {
   watch("rollcall/current", (value) => {
     const first = !ready; ready = true; current = value || null; followCompanions(current);
     if (!value?.open) { callWin.hide(); return; }
-    const stale = first && Date.now() - (value.t || 0) > 60000;   // an old call found on page load: stays closed until opened from the bar
+    const stale = first && now() - (value.t || 0) > 60000;   // an old call found on page load: stays closed until opened from the bar
     render().then(() => { if (stale) callWin.hide(); });   // new results never close the window
   });
 }
