@@ -21,7 +21,7 @@ test("the female body and heroic head are kept, and every sculpted race has both
   const h = cleanHero({ race: "Elf", cls: "Wizard", sex: "female", head: "heroic" });
   assert.deepEqual([h.sex, h.head, cleanHero({ race: "Elf", cls: "Wizard" }).sex], ["female", "heroic", "male"]);
   // these have no sculpt of their own; blockfolk.js lends them a neighbour's
-  const borrowed = ["Zombie", "Kobold", "Dryad", "Mermaid", "Half-Elf", "Demon", "Changeling", "Mushroomkin", "Slime"];
+  const borrowed = ["Zombie", "Kobold", "Dryad", "Mermaid", "Spiderkin", "Half-Elf", "Demon", "Changeling", "Mushroomkin", "Slime"];
   for (const race of Object.keys(RACES).filter((r) => !borrowed.includes(r))) {
     for (const name of ["head." + race, "head." + race + ".f"]) {
       assert.equal(RACE_FACE[name.slice(5)]?.filter(Number.isFinite).length, 4, name);
@@ -43,6 +43,7 @@ test("an extended race starts with its own legs, head and wings, and a chosen va
   const c = cleanHero({ race: "Centaur", cls: "Fighter" }), f = cleanHero({ race: "Fairy", cls: "Wizard" });
   assert.deepEqual([c.legs, c.head, c.tail, f.cape], ["centaur", "heroic", "race", "fairywings"]);
   assert.equal(cleanHero({ race: "Centaur", cls: "Fighter", legs: "normal" }).legs, "normal");
+  assert.equal(cleanHero({ race: "Spiderkin", cls: "Rogue" }).legs, "spider");
 });
 
 test("a monster code is checked as a monster, and the first Squishy mini still loads", () => {

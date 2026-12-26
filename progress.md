@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-25
+
+- **Blockfolk: Spiderkin.** The 32nd race, so Blockfolk has the same races as Spritefolk: a person on a spider's body with eight legs that step in turn. Any race can pick spider legs. Creator page and table mini checked, all tests pass. Left: long capes hang through the abdomen, not tried on a live table, GeezQuest's own copy of Blockfolk does not have it.
+
 ## 2026-12-24
 
 - **Several players at once:** a GM and 4 simulated players against an in-memory database. Fixed: a walking token jerked back when others moved; ghost tokens after a delete; the GM's move now beats a walking player (`tokens/<id>/moved`); pings in the same instant all show. Blasts and initiative calls use the database clock.

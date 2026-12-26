@@ -62,7 +62,7 @@ function racePart(p,name,colors,fit=v=>v,muzzle){const {v,f}=RACE_PARTS[name];
    const mid=a=>(v[t[0]*3+a]+v[t[1]*3+a]+v[t[2]*3+a])/3,out=muzzle&&(slot==='skin'||slot==='shade')&&mid(2)>112&&mid(1)<115?nose:pos;
    for(const k of t){const [x,y,z]=fit([v[k*3]/100,v[k*3+1]/100,v[k*3+2]/100]);out.push(s*x,y,z)}}
   for(const [points,hex] of [[pos,colors[slot]],[nose,muzzle]])if(points.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));add(p,g,hex)}}}
-const BORROWS={'Half-Elf':'Elf',Dryad:'Elf',Mermaid:'Elf',Changeling:'Human',Zombie:'Human',Mushroomkin:'Human',Slime:'Human',Demon:'Tiefling',Kobold:'Dragonborn'};
+const BORROWS={'Half-Elf':'Elf',Dryad:'Elf',Mermaid:'Elf',Spiderkin:'Elf',Changeling:'Human',Zombie:'Human',Mushroomkin:'Human',Slime:'Human',Demon:'Tiefling',Kobold:'Dragonborn'};
 // races with no sculpt of their own borrow the closest head, until they get one
 for(const [race,from] of Object.entries(BORROWS))
  for(const f of ['','.f']){RACE_PARTS['head.'+race+f]=RACE_PARTS['head.'+from+f];RACE_FACE[race+f]=RACE_FACE[from+f]}
@@ -325,7 +325,7 @@ export function buildHero(hero){
  // torso, coloured in bands: pants / belt / shirt / collar  (slim, reference proportions)
  T(model,shaped([[-.45,.86*w,.68*dw],[.3,1.42*w,.84*dw,0,-.05],[1.0,1.3*w,.8*dw],[1.4,1.24*w,.78*dw],[2.6,1.44*w,.88*dw,0,.08],[3.8,1.7*w,.96*dw,0,.12],[4.6,1.78*w,.88*dw,0,.04],[5.25,.46,.44]]),
   {n:7,cols:[bot,bot,beltC,shirt,shirt,shirt,bare?flesh:metal?METAL:trim]},0,hipY,0);
- const horse=S.legs==='centaur';
+ const horse=S.legs==='centaur',spider=S.legs==='spider',wide=horse||spider; // no long skirts over a wide body
  const ring=(rings,c,o={})=>T(model,shaped(rings),{n:7,dbl:1,cols:[c],cap0:false,cap1:false,...o},0,hipY,0);
  if(stalk){}else if(!bare){ring([[.98,1.35*w,.85*dw],[1.42,1.29*w,.82*dw]],beltC);const z=.88*dw*deep(1.2);box(model,.62,.52,.1,MM(gold),0,hipY+1.2,z);box(model,.34,.28,.06,beltC,0,hipY+1.2,z+.05);box(model,.3,.07,.05,MM(gold),.05,hipY+1.2,z+.09);
   if(!metal)ring([[4.82,1.38*w,.78*dw,0,.04],[5.12,.82*w,.6*dw,0,.02]],trim)}
@@ -341,13 +341,18 @@ export function buildHero(hero){
   else if(bird){[-.55,0,.55].forEach(a=>{const g=grp(ank,0,-.3,0);g.rotation.y=a;cone(g,.16,1.5,fur,0,0,.75,4).rotation.x=Math.PI/2;cone(g,.09,.4,'#3a2a20',0,-.05,1.6,3).rotation.x=Math.PI/2});cone(ank,.13,.9,fur,0,-.3,-.45,4).rotation.x=-Math.PI/2}
   else cyl(ank,.3*wl,.52*wl,.85,'#2a1e18',0,-.13,.05,6);
   return{hip,knee,s}};
- refs.back=null;
+ refs.back=refs.spider=null;
  if(horse){const y=hipY-.35;T(model,[[1.1,.95*w,.95],[.2,1.5*w,1.45],[-2.4,1.38*w,1.3],[-5,1.55*w,1.5],[-6.8,1.1*w,1.15],[-7.3,.5*w,.6]],{n:8,axis:'z',cols:[hc]},0,y,0);
   refs.back=[-1,1].map(s=>animalLeg(s*.95*w,-5.6,s,'centaur'))}
+ if(spider){const y=hipY-.5,shell='#3a3446',joint=mix(sk,'#2a2433',.3),limb=(p,x0,y0,x1,y1,r0,r1,c)=>{cyl(p,r1,r0,Math.hypot(x1-x0,y1-y0),c,(x0+x1)/2,(y0+y1)/2,0,6).rotation.z=Math.atan2(x0-x1,y1-y0)};
+  T(model,[[1.9,.7*w,.55],[.9,1.6*w,1.1],[-.9,1.7*w,1.15],[-2,.7*w,.6]],{n:8,axis:'z',cols:[shell]},0,y,0);
+  T(model,[[-1.6,.6*w,.6],[-2.7,1.9*w,1.7],[-4.6,2.5*w,2.3],[-6.4,2*w,1.85],[-7.8,.5*w,.5]],{n:8,axis:'z',cols:[joint,shell,joint,shell]},0,y+.7,0);
+  refs.spider=[-1,1].flatMap(s=>[.8,.28,-.28,-.8].map((a,i)=>{const hip=grp(model,s*1.2*w,y,1-i*.75),turn=-s*a,far=i%3?5.4:6.2;hip.rotation.y=turn;
+   limb(hip,0,0,s*2.7,2.1,.55,.42,joint);sph(hip,.55,joint,s*2.7,2.1,0);limb(hip,s*2.7,2.1,s*far,.35-y,.45,.16,shell);return{hip,s,turn,step:(i+(s>0?1:0))%2}}))}
  const fish=S.legs==='fish',fc=mix(sk,'#2e7a8a',.6); // a tail: the legs stay as empty joints so poses still work
  if(fish){T(model,[[.3,1.3*w,.85],[-2,1.18*w,.8],[-4.5,.85*w,.6],[-hipY+1.4,.38*w,.32]],{n:8,cols:[fc]},0,hipY,0);
   const fin=grp(model,0,1.0,-.2);[-1,1].forEach(s=>{const f=cone(fin,1.1,4,shade(fc,.1),s*1.8,0,0,4);f.rotation.z=-s*1.2;f.scale.z=.25})}
- refs.legs=fish?[-1,1].map(s=>{const hip=grp(model,s*.76*w,hipY,0);return{hip,knee:grp(hip,0,-thighL,0),s}}):['goat','paws','talons','centaur'].includes(S.legs)?[-1,1].map(s=>animalLeg(s*(horse?.9*w:.76*w*(B?B.hip:1)),horse?-.2:0,s,horse?'front':S.legs)):[-1,1].map(s=>{const hip=grp(model,s*.76*w*(B?B.hip:1),hipY,0);
+ refs.legs=fish||spider?[-1,1].map(s=>{const hip=grp(model,s*.76*w,hipY,0);return{hip,knee:grp(hip,0,-thighL,0),s}}):['goat','paws','talons','centaur'].includes(S.legs)?[-1,1].map(s=>animalLeg(s*(horse?.9*w:.76*w*(B?B.hip:1)),horse?-.2:0,s,horse?'front':S.legs)):[-1,1].map(s=>{const hip=grp(model,s*.76*w*(B?B.hip:1),hipY,0);
   const ld=dw*S.thick*(S.legs==='bone'?.55:1)*(B?B.leg:1),peg=S.legs==='peg'&&s>0,plain=S.legs==='normal'||S.legs==='peg',lm=S.legs==='metal'?1:0;
   T(hip,[[.3,.68*wl,.7*ld],[0,.74*wl,.74*ld],[-1.5*lk,.66*wl,.68*ld,0,.04],[-3.6*lk,.45*wl,.48*ld],[-thighL,.42*wl,.44*ld]],{n:6,metal:lm,cols:[legC]});
   const knee=grp(hip,0,-thighL,0);
@@ -360,16 +365,16 @@ export function buildHero(hero){
   else if(S.boots==='leather'&&plain)boot(grp(ank)),ank.scale.set(wl,1,wl);
   else T(ank,[[-.35,.28*wl,.24,0,-.2],[.25,.32*wl,.27,0,-.24],[1.0,.3*wl,.18,0,-.33],[1.4,.2*wl,.11,0,-.38]],{n:6,axis:'z',metal:lm,cols:[plain?bootC:legC]});
   return{hip,knee,s}});
- if(!horse&&!stalk&&(st==='cloth'||leathery||bare||hide||chain||st==='scale')){const L=bare?-1.1:st==='cloth'?-1.9:hide?-1.6:chain?-1.5:-1.0;T(model,shaped([[1.4,1.28*w,.82*dw],[.4,1.5*w,.95*dw],[L,1.66*w,1.04*dw]]),{n:7,dbl:1,cols:[bare?'#8a6a4a':hide?FUR:chain?shade(METAL,-.28):top],cap0:false,cap1:false},0,hipY,0);const up=.28/(.4-L);ring([[L+.28,(1.66-.16*up)*w*1.015,(1.04-.09*up)*dw*1.015],[L-.03,1.69*w,1.06*dw]],bare?'#6b4a2e':hide?shade(FUR,-.25):chain?shade(METAL,-.4):trim)}
- if(st==='coat'&&!horse){T(model,shaped([[4.7,1.84*w,.98*dw],[3.8,1.8*w,1.04*dw,0,.1],[1.4,1.36*w,.88*dw],[0,1.6*w,1.0*dw],[-thighL+.3,1.95*w,1.18*dw]]),{n:9,dbl:1,cols:[top],cap0:false,cap1:false},0,hipY,0);
+ if(!wide&&!stalk&&(st==='cloth'||leathery||bare||hide||chain||st==='scale')){const L=bare?-1.1:st==='cloth'?-1.9:hide?-1.6:chain?-1.5:-1.0;T(model,shaped([[1.4,1.28*w,.82*dw],[.4,1.5*w,.95*dw],[L,1.66*w,1.04*dw]]),{n:7,dbl:1,cols:[bare?'#8a6a4a':hide?FUR:chain?shade(METAL,-.28):top],cap0:false,cap1:false},0,hipY,0);const up=.28/(.4-L);ring([[L+.28,(1.66-.16*up)*w*1.015,(1.04-.09*up)*dw*1.015],[L-.03,1.69*w,1.06*dw]],bare?'#6b4a2e':hide?shade(FUR,-.25):chain?shade(METAL,-.4):trim)}
+ if(st==='coat'&&!wide){T(model,shaped([[4.7,1.84*w,.98*dw],[3.8,1.8*w,1.04*dw,0,.1],[1.4,1.36*w,.88*dw],[0,1.6*w,1.0*dw],[-thighL+.3,1.95*w,1.18*dw]]),{n:9,dbl:1,cols:[top],cap0:false,cap1:false},0,hipY,0);
   [-1,1].forEach(s=>{box(model,.34,3.6,.16,trim,s*.5,hipY+3.1,1.12*dw*deep(3.1)).rotation.z=-s*.2;for(let k=0;k<3;k++)sph(model,.15,MM(GOLD),s*.28,hipY+1.9+k*.55,1.07*dw*deep(1.9+k*.55))});ring([[-thighL+.68,1.9*w,1.15*dw],[-thighL+.27,1.98*w,1.21*dw]],trim)}
  if(st==='studded')for(let row=0;row<4;row++)for(let k=-2;k<=2;k++)sph(model,.14,MM(METAL),k*.52*w+(row%2)*.2,hipY+1.9+row*.65,(1.07-Math.abs(k)*.11)*dw*deep(1.9+row*.65));
  if(st==='scale')for(let row=0;row<5;row++)for(let k=-2;k<=2;k++){const sf=cone(model,.36*w,.75,MM(row%2?trim:shade(trim,-.25)),(k+(row%2?.25:-.25))*.55*w,hipY+1.7+row*.6,(1.05-Math.abs(k)*.12)*dw*deep(1.7+row*.6),4);sf.rotation.x=Math.PI;sf.scale.z=.3}
  if(chain){for(let k=0;k<9;k++){const y=1.6+k*.38,r=y<2.6?1.36:y<3.8?1.64:1.8;T(model,shaped([[y,r*w*1.03,.96*dw,0,.07],[y+.13,r*w*1.03,.96*dw,0,.07]]),{n:7,metal:1,cols:[METAL],cap0:false,cap1:false},0,hipY,0)}box(model,1.9*w,.5,.14,top,0,hipY+1.3,1.02*dw*deep(1.3))}
- if(hide&&!horse)for(let k=0;k<14;k++){const a=k/14*Math.PI*2;cone(model,.34,1,k%2?FUR:shade(FUR,-.2),Math.sin(a)*1.55*w,hipY-1.5,Math.cos(a)*1.0*dw*deep(-1.5),3).rotation.x=Math.PI}
- if(st==='robe'&&!horse)T(model,(B?shaped:r=>r)([[1.4,1.28*w,.82*dw],[0,1.55*w,.98*dw],[-hipY*.5,1.7*w,1.08*dw],[-hipY+.9,1.95*w,1.22*dw],[-hipY+.35,2.0*w,1.26*dw]]),{n:8,dbl:1,cols:[top,top,top,trim],cap0:false,cap1:false},0,hipY,0);
+ if(hide&&!wide)for(let k=0;k<14;k++){const a=k/14*Math.PI*2;cone(model,.34,1,k%2?FUR:shade(FUR,-.2),Math.sin(a)*1.55*w,hipY-1.5,Math.cos(a)*1.0*dw*deep(-1.5),3).rotation.x=Math.PI}
+ if(st==='robe'&&!wide)T(model,(B?shaped:r=>r)([[1.4,1.28*w,.82*dw],[0,1.55*w,.98*dw],[-hipY*.5,1.7*w,1.08*dw],[-hipY+.9,1.95*w,1.22*dw],[-hipY+.35,2.0*w,1.26*dw]]),{n:8,dbl:1,cols:[top,top,top,trim],cap0:false,cap1:false},0,hipY,0);
  if(metal){ring([[1.2,1.36*w,.87*dw],[1.55,1.38*w,.89*dw,0,.02]],gold,{metal:1});ring([[4.85,1.6*w,.86*dw,0,.04],[5.22,.7,.6]],gold,{metal:1});T(model,shaped([[1.25,1.32*w,.84*dw],[2.6,1.5*w,.96*dw,0,.08],[3.8,1.78*w,1.05*dw,0,.12],[4.6,1.86*w,.96*dw,0,.04],[5.2,.66,.56]]),{n:7,metal:1,cols:[METAL]},0,hipY,0);
-  if(!horse){box(model,1.36*w,3.2,.1,top,0,hipY-.3,.95*dw*deep(-.3));box(model,.3,3.2,.12,gold,0,hipY-.3,.96*dw*deep(-.3));box(model,1.42*w,.24,.14,gold,0,hipY-1.85,.96*dw*deep(-.3))}}
+  if(!wide){box(model,1.36*w,3.2,.1,top,0,hipY-.3,.95*dw*deep(-.3));box(model,.3,3.2,.12,gold,0,hipY-.3,.96*dw*deep(-.3));box(model,1.42*w,.24,.14,gold,0,hipY-1.85,.96*dw*deep(-.3))}}
  if((leathery||bare)&&!stalk){const sp=box(model,.32,4.9,.1,bare?top:trim,0,hipY+3.0,1.1*dw*deep(3));sp.rotation.z=.66}
  if(st==='cloth'||leathery)box(model,.55,.65,.35,LEATHER,.95*w,hipY+1.0,.72*dw*deep(1)).rotation.y=-.4;
  // bone and metal arms replace sleeves, armour and hands; bare skin shows on muscular and clawed arms
@@ -443,7 +448,7 @@ export function buildHero(hero){
  else if(R.cat)cone(head,.12,.2,'#d98a9a',0,.92,1.08,3).rotation.x=Math.PI/2;
  else cone(head,R.nose?.3:.17,R.nose?.62:.42,R.nose?shade(sk,.04):sk,0,.95,R.nose?1.25:1.12,3).rotation.x=Math.PI/2;
  if(heroic){ // modelled ears, horns and tusks; the Ears and Horns choices still apply
-  const own={Human:['round'],Elf:['long'],Dwarf:['round'],Halfling:['small'],Gnome:['small'],'Half-Orc':['long',.62],Tiefling:['long',.55],Tabaxi:['cat'],Goliath:['round'],Aasimar:['round'],Goblin:['goblin'],Fairy:['long',.75],Dhampir:['long',.5],Werewolf:['cat',1.05],Centaur:['long',.45],Satyr:['goblin',.55],Minotaur:['goblin',.6],Firbolg:['goblin',.7],'Half-Elf':['long',.62],Dryad:['long',.75],Mermaid:['long',.75],Zombie:['round'],Demon:['goblin',.8]}[S.race];
+  const own={Human:['round'],Elf:['long'],Dwarf:['round'],Halfling:['small'],Gnome:['small'],'Half-Orc':['long',.62],Tiefling:['long',.55],Tabaxi:['cat'],Goliath:['round'],Aasimar:['round'],Goblin:['goblin'],Fairy:['long',.75],Dhampir:['long',.5],Werewolf:['cat',1.05],Centaur:['long',.45],Satyr:['goblin',.55],Minotaur:['goblin',.6],Firbolg:['goblin',.7],'Half-Elf':['long',.62],Dryad:['long',.75],Mermaid:['long',.75],Spiderkin:['long',.62],Zombie:['round'],Demon:['goblin',.8]}[S.race];
   const [ear,size=1]=S.ears==='race'?own||[]:[{elf:'long'}[S.ears]||S.ears];
   if(ear&&ear!=='none'&&ear!=='rabbit'&&!(ear==='cat'&&covered))racePart(head,'ear.'+ear,heroC,v=>v.map((c,i)=>[.95,1.18,-.08][i]+(c-[.95,1.18,-.08][i])*size));
   if(horns==='tief'||horns==='drag')racePart(head,'horn.'+horns,{...heroC,horn:horns==='tief'?'#4a3238':heroC.horn});
@@ -685,6 +690,8 @@ export function applyPose(r,pose,t){const [A,B]=r.arms,[L0,L1]=r.legs;
  else if(pose==='facepalm'){toFace(free);r.neck.rotation.x=.35;tilt=.06}
  else if(pose==='jump'){const h=Math.sin(Math.PI*once(.9));r.arms.forEach(a=>a.sh.rotation.set(0,0,a.s*(.1+2.4*h)));r.legs.forEach(l=>{l.hip.rotation.x=-.4*h;l.knee.rotation.x=.8*h});y=h*3.5;cw=.3*h}
  else if(pose==='flex'){const k=ease(2.2),p=Math.sin(t*9)*.12;r.arms.forEach(a=>{a.sh.rotation.set(0,0,a.s*(.1+1.45*k));a.el.rotation.set(0,0,a.s*(1.6+p)*k)});r.neck.rotation.x=-.15*k;tilt=-.1*k}
+ else if(r.spider&&(pose==='sit'||pose==='sleep')){y=-2.6; // it sinks between its legs
+  if(pose==='sleep'){r.neck.rotation.set(.55,0,.3);r.arms.forEach(a=>{a.sh.rotation.set(-.35,0,a.s*.05);a.el.rotation.set(-.9,0,-a.s*.3)})}}
  else if(r.back&&(pose==='sit'||pose==='sleep')){ // a horse body rests on its belly with its legs folded under
   r.legs.forEach(l=>{l.hip.rotation.set(-1.45,0,l.s*.22);l.knee.rotation.x=2.9});y=1.85-hipY;
   if(pose==='sleep'){r.neck.rotation.set(.55,0,.3);r.arms.forEach(a=>{a.sh.rotation.set(-.35,0,a.s*.05);a.el.rotation.set(-.9,0,-a.s*.3)})}}
@@ -698,6 +705,7 @@ export function applyPose(r,pose,t){const [A,B]=r.arms,[L0,L1]=r.legs;
   R.sh.rotation.set(-.5,0,-R.s*.2);R.el.rotation.set(-1.15,0,-R.s*.75);L.sh.rotation.set(-.6,0,-L.s*.15);L.el.rotation.set(-1.0,0,-L.s*.85);
   if(pose==='idle'){r.legs.forEach(l=>{l.hip.rotation.set(-.35,0,l.s*.2);l.knee.rotation.x=.7});y-=.8}}
  r.back?.forEach((b,i)=>{const l=r.legs[1-i];b.hip.rotation.set(l.hip.rotation.x,l.hip.rotation.y,-l.hip.rotation.z);b.knee.rotation.copy(l.knee.rotation)}); // diagonal pairs step together, splayed to their own side
+ r.spider?.forEach(l=>{const {hip,knee}=r.legs[l.step];l.hip.rotation.set(0,l.turn-l.s*hip.rotation.x*.5,l.s*(Math.max(0,knee.rotation.x)*.22+(pose==='sit'||pose==='sleep'?.5:0)))}); // four legs step with each of the two hidden ones
  return{y,z,cw,tilt,sway,spin}}
 
 // ---- minis for the table: a human about 1.15 squares tall ----
@@ -884,12 +892,12 @@ function template(hero) {
   if (beast) model.scale.setScalar(beast.sc); else { const { y } = applyPose(r, "idle", 0); if (r.guardian) model.position.y = y * r.sc; } // bent knees: drop to stay on the ground
   if (size !== 1) model.scale.multiplyScalar(size);
   model.updateMatrixWorld(true);
-  const joints = beast ? [model, ...beast.limbs.map((l) => l.node)] : [model, ...r.legs.flatMap((l) => [l.hip, l.knee]), ...r.arms.flatMap((a) => [a.sh, a.el]), r.neck, ...(r.back || []).flatMap((l) => [l.hip, l.knee])], owned = joints.map(() => []), all = [], live = new Map(); // live: groups marked userData.live stay separate so they can move
+  const joints = beast ? [model, ...beast.limbs.map((l) => l.node)] : [model, ...r.legs.flatMap((l) => [l.hip, l.knee]), ...r.arms.flatMap((a) => [a.sh, a.el]), r.neck, ...(r.back || []).flatMap((l) => [l.hip, l.knee]), ...(r.spider || []).map((l) => l.hip)], owned = joints.map(() => []), all = [], live = new Map(); // live: groups marked userData.live stay separate so they can move
   model.traverse((o) => { if (!o.isMesh) return; let p = o, own = null; while (!joints.includes(p)) { if (p.userData.live) own = p; p = p.parent; } if (own) live.set(own, [...(live.get(own) || []), o]); else owned[joints.indexOf(p)].push(o); all.push(o); });
   const fit = new THREE.Matrix4().makeScale(SIZE, SIZE, SIZE);
   const out = {
     creature: beast && { limbs: beast.limbs.map(({ kind, side, phase, node }) => ({ kind, side, phase, rest: node.rotation.clone() })), floating: beast.floating, aura: beast.aura },
-    height: (beast ? beast.height : r.H * size) * SIZE, sc: beast ? beast.sc : r.sc * size, fwd: r.fwd, thrall: r.thrall, guardian: r.guardian, pulse: !beast && hero.crystal && '#2fbfff', sides: beast ? [] : r.arms.map((a) => a.s),
+    height: (beast ? beast.height : r.H * size) * SIZE, sc: beast ? beast.sc : r.sc * size, fwd: r.fwd, thrall: r.thrall, guardian: r.guardian, spider: r.spider?.map(({ s, turn, step }) => ({ s, turn, step })), pulse: !beast && hero.crystal && '#2fbfff', sides: beast ? [] : r.arms.map((a) => a.s),
     still: bake(owned.flat(), (o) => fit.clone().multiply(o.matrixWorld)),
     live: [...live].map(([g, meshes]) => { let j = g; while (!joints.includes(j)) j = j.parent; const inv = g.matrixWorld.clone().invert();
       return { move: g.userData.live, joint: joints.indexOf(j), stand: fit.clone().multiply(g.matrixWorld), hang: j.matrixWorld.clone().invert().multiply(g.matrixWorld), parts: bake(meshes, (o) => inv.clone().multiply(o.matrixWorld)) }; }),
@@ -921,7 +929,7 @@ export function makeMini(hero, looks) {
   }));
   const bob = new THREE.Group();   // what floats
   rig.scale.setScalar(m.sc * SIZE); rig.visible = false; bob.add(still, rig); group.add(bob);
-  const [, h0, k0, h1, k1, s0, e0, s1, e1, neck, h2, k2, h3, k3] = nodes, limbs = { neck, fwd: m.fwd, thrall: m.thrall, guardian: m.guardian, back: h3 && !m.creature ? [{ hip: h2, knee: k2 }, { hip: h3, knee: k3 }] : null, legs: [{ hip: h0, knee: k0, s: -1 }, { hip: h1, knee: k1, s: 1 }], arms: [{ sh: s0, el: e0, s: m.sides[0] }, { sh: s1, el: e1, s: m.sides[1] }] };
+  const [, h0, k0, h1, k1, s0, e0, s1, e1, neck, h2, k2, h3, k3] = nodes, limbs = { neck, fwd: m.fwd, thrall: m.thrall, guardian: m.guardian, spider: m.spider?.map((l, i) => ({ ...l, hip: nodes[10 + i] })), back: h3 && !m.creature && !m.spider ? [{ hip: h2, knee: k2 }, { hip: h3, knee: k3 }] : null, legs: [{ hip: h0, knee: k0, s: -1 }, { hip: h1, knee: k1, s: 1 }], arms: [{ sh: s0, el: e0, s: m.sides[0] }, { sh: s1, el: e1, s: m.sides[1] }] };
   const pose = (name, t) => {
     still.visible = !name; rig.visible = !!name; if (!name) return;
     const body = m.creature ? moveCreature(m.creature.limbs.map((l, i) => ({ ...l, node: nodes[i + 1] })), name, t) : applyPose(limbs, name, t); rig.position.set(0, body.y * m.sc * SIZE, body.z * m.sc * SIZE); rig.rotation.set(body.tilt, body.spin, body.sway);
