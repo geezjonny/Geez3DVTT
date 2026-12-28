@@ -1,6 +1,5 @@
 // Low-poly props as plain data: a few flat-shaded shapes each, which view3d.js merges into one mesh per kind.
 // 1 unit = one grid cell, y = 0 is the floor, +z is the front. Boxes and cylinders sit ON y; balls, rocks and rings are centred.
-import { statesOf, startOf } from "../puzzle/objects.js";
 
 const box = (c, w, h, d, x = 0, y = 0, z = 0, rot) => ({ g: "box", c, a: [w, h, d], at: [x, y + h / 2, z], rot });
 const cyl = (c, r, h, x = 0, y = 0, z = 0, top = r, n = 7, rot) => ({ g: "cyl", c, a: [top, r, h, n], at: [x, y + h / 2, z], rot });
@@ -174,6 +173,7 @@ const MODELS = {
   display_case: () => [box(DARK, 0.8, 0.55, 0.5), box(RED, 0.74, 0.03, 0.44, 0, 0.55), legs(BRASS, 0.38, 0.23, 0.3, 0.03, 0.55), box(BRASS, 0.8, 0.03, 0.5, 0, 0.85), glow(ball(CRYSTAL, 0.06, -0.18, 0.65, 0), ball(FLAME, 0.05, 0.16, 0.64, 0.04))],
 
   // mine, cave and nature
+  rampart: () => [box(STONE, 1, 2.2, 0.5), box(SLATE, 0.34, 0.45, 0.54, -0.3, 2.2), box(SLATE, 0.34, 0.45, 0.54, 0.3, 2.2)],   // a castle wall, one square long
   rock: () => [rock(STONE, 0.36, 0, 0.24, 0)],
   rocks: () => [rock(STONE, 0.24, -0.16, 0.15, -0.08), rock(SLATE, 0.18, 0.22, 0.12, 0.05), rock(STONE, 0.13, -0.02, 0.08, 0.27)],
   boulder: () => [rock(SLATE, 0.48, 0, 0.4, 0, 0.9), rock(STONE, 0.16, 0.38, 0.1, 0.25)],
@@ -186,6 +186,8 @@ const MODELS = {
   pine_tree: () => [trunk(0.08, 0.5), cone(LEAF, 0.55, 0.75, 0, 0.3, 0, 7), cone(LIME, 0.43, 0.68, 0, 0.75, 0, 7), cone(LEAF, 0.3, 0.6, 0, 1.2, 0, 7)],
   pine: () => MODELS.pine_tree(),
   dead_tree: () => [trunk(0.12, 1.1), cyl(DARK, 0.05, 0.65, -0.18, 0.7, 0, 0.015, 5, [0, 0, 0.8]), cyl(DARK, 0.05, 0.6, 0.18, 0.88, 0, 0.015, 5, [0, 0, -0.75]), cyl(DARK, 0.04, 0.5, 0, 1.02, -0.1, 0.01, 5, [-0.5, 0, 0.1])],
+  willow_tree: () => [trunk(0.12, 0.9), ball(LIME, 0.55, 0, 1.35, 0, 0.75), ball(LEAF, 0.36, 0.14, 1.55, -0.08), [0, 1, 2, 3, 4, 5, 6, 7].map((i) => cyl(i % 2 ? LEAF : LIME, 0.03, 0.75, Math.sin(i * 0.785) * 0.46, 0.55, Math.cos(i * 0.785) * 0.46, 0.14, 5))],
+  palm_tree: () => [cyl(DARK, 0.11, 1.6, 0, 0, 0, 0.07, 6), [0, 1, 2, 3, 4, 5, 6].map((i) => box(i % 2 ? LEAF : LIME, 0.2, 0.04, 0.75, Math.sin(i * 0.898) * 0.33, 1.45, Math.cos(i * 0.898) * 0.33, [0.35, i * 0.898, 0])), ball(DARK, 0.08, 0.08, 1.52, 0.06), ball(DARK, 0.08, -0.08, 1.5, -0.03)],
   bush: () => [ball(LEAF, 0.28, -0.14, 0.2, -0.08), ball(LIME, 0.3, 0.14, 0.24, 0.04), ball(LEAF, 0.22, -0.02, 0.17, 0.22)],
   stump: () => [cyl(DARK, 0.32, 0.3, 0, 0, 0, 0.26, 8), cyl(STRAW, 0.22, 0.02, 0, 0.3, 0, 0.22, 8), box(DARK, 0.7, 0.07, 0.12), box(DARK, 0.12, 0.07, 0.6)],
   fallen_log: () => [cyl(DARK, 0.2, 0.95, 0, -0.27, 0, 0.17, 8, ALONG_X), cyl(STRAW, 0.155, 0.02, -0.485, 0.195, 0, 0.155, 8, ALONG_X), cyl(DARK, 0.05, 0.28, 0.15, 0.3, 0.05, 0.03, 5, [0.5, 0, 0])],
@@ -203,6 +205,8 @@ const MODELS = {
   signpost: () => [box(DARK, 0.08, 1.15, 0.08), box(WOOD, 0.52, 0.16, 0.05, 0.18, 0.9, 0.05), box(WOOD, 0.46, 0.15, 0.05, -0.15, 0.68, -0.05)],
   hay_bale: () => [box(STRAW, 0.82, 0.44, 0.58), box(DARK, 0.05, 0.46, 0.6, -0.22), box(DARK, 0.05, 0.46, 0.6, 0.22)],
   fence: () => [each([-0.45, 0, 0.45], (x) => box(DARK, 0.09, 0.62, 0.09, x)), each([0.22, 0.45], (y) => box(WOOD, 1.0, 0.07, 0.05, 0, y))],
+  iron_fence: () => [each([-0.4, -0.2, 0, 0.2, 0.4], (x) => [box(IRON, 0.035, 0.85, 0.035, x), cone(IRON, 0.045, 0.13, x, 0.85, 0, 4)]), each([0.14, 0.7], (y) => box(IRON, 1.0, 0.045, 0.045, 0, y))],
+  iron_gate: () => [box(SLATE, 0.34, 1.5, 0.34), box(STONE, 0.44, 0.12, 0.44, 0, 1.5), ball(STONE, 0.14, 0, 1.75), each([0.3, 0.48, 0.66, 0.84, 1.02], (z) => [box(IRON, 0.035, 1.25, 0.035, 0, 0.05, z), cone(IRON, 0.045, 0.14, 0, 1.3, z, 4)]), each([0.18, 1.1], (y) => box(IRON, 0.05, 0.06, 0.85, 0, y, 0.6))],
   woodpile: () => [[-0.26, 0.13], [0, 0.13], [0.26, 0.13], [-0.13, 0.35], [0.13, 0.35], [0, 0.57]].map(([x, y]) => [cyl(DARK, 0.13, 0.7, x, y - 0.35, 0, 0.13, 7, ALONG_Z), cyl(STRAW, 0.1, 0.02, x, y - 0.01, 0.355, 0.1, 7, ALONG_Z)]),
   cart: () => [box(WOOD, 0.58, 0.07, 0.72, 0, 0.3), box(DARK, 0.05, 0.22, 0.72, -0.28, 0.37), box(DARK, 0.05, 0.22, 0.72, 0.28, 0.37), box(DARK, 0.58, 0.22, 0.05, 0, 0.37, -0.34), wheel(-0.38, 0.25, -0.05), wheel(0.38, 0.25, -0.05), box(DARK, 0.04, 0.05, 0.4, -0.2, 0.3, 0.5), box(DARK, 0.04, 0.05, 0.4, 0.2, 0.3, 0.5)],
   tent: () => [cone(LINEN, 1.3, 1.5, 0, 0, 0, 4), cone(BLACK, 0.4, 0.8, 0, 0, 0.74, 3), cyl(DARK, 0.03, 0.35, 0, 1.45, 0, 0.03, 4), box(RED, 0.26, 0.15, 0.02, 0.13, 1.62)],
@@ -233,19 +237,11 @@ const DECALS = {
   ash: () => patches(0xa09c9c, [[0, 0, 0.3], [0.2, -0.16, 0.14], [-0.22, 0.18, 0.1]]),
 };
 
+export const PROP_KINDS = [...Object.keys(MODELS), ...Object.keys(DECALS).map((k) => "decal_" + k)];
+
 // The shapes of one prop kind, or null for a kind nobody has modelled.
 export function propParts(kind) {
   const [name, n] = kind.split(":");
   const make = name.startsWith("decal_") ? DECALS[name.slice(6)] : Object.hasOwn(MODELS, name) ? MODELS[name] : null;
   return make ? [make(Number(n) || undefined)].flat(Infinity) : null;
-}
-
-// Which model a trap or trigger shows in its present state.
-export function modelName(o) {
-  if (o.kind === "switch") return o.state === "on" ? "lever_on" : "lever";
-  if (o.kind === "plate") return o.state === "down" ? "plate_down" : "plate";
-  if (o.kind === "tripwire") return `${o.state === "tripped" ? "tripwire_down" : "tripwire"}:${o.len || 3}`;
-  if (o.kind === "button") return "button";
-  const n = ["dial", "gauge"].includes(o.kind) ? Math.max(0, statesOf(o).indexOf(o.state)) : Number(o.state !== startOf(o));
-  return `trap_${o.kind}:${n}`;
 }

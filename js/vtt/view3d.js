@@ -23,7 +23,7 @@ import { cleanHero } from "./blockfolk-data.js";
 import { cleanCreature, PRESETS as MONSTERS } from "./blockcreature-data.js";
 import { SAYS, restOf, RESTS, conditionPose } from "./acts.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
-import { propParts, modelName } from "./propmodels.js";
+import { propParts } from "./propmodels.js"; import { modelName } from "./propstate.js";
 import { SOURCES, statesOf, startOf } from "../puzzle/objects.js";
 import { animate, animKey, animPixels, moves } from "./anim.js";
 import { vehicleImage, vehicleSolid } from "./mapimg.js";

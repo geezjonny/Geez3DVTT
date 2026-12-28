@@ -1,17 +1,17 @@
 // A shell is just a roof that sits on the map's own walls. Pure geometry: takes THREE so tests can pass a stub.
 // parts: [{ x, y, w, h }] in cells from the shell's top-left, biggest first (see splitRects in shell.js).
 // loops: the outline in table cells, used by the castle's flat roof instead of parts.
-export const ROOF_STYLES = [["tavern", "Tavern"], ["keep", "Castle"], ["chapel", "Chapel"], ["palace", "Palace"], ["hut", "Hut"]];
+export const ROOF_STYLES = [["tavern", "Tavern"], ["keep", "Castle"], ["chapel", "Chapel"], ["palace", "Palace"], ["hut", "Hut"], ["mausoleum", "Mausoleum"]];
 
-const COL = { wood: 0x4a3018, batten: 0x1a120c, chimney: 0x77747a, stone: 0x77747a, plaster: 0xe2d5af, gold: 0xd9ad45, slate: 0x4a5260, tile: 0x7a4430, thatch: 0xbda459, blue: 0x3d5a8a, castle: 0x777980, merlon: 0x92959a };
-const SKINS = { slate: ["roof", "stone"], tile: ["roof", "tile"], thatch: ["roof", "thatch"], blue: ["roof", "tile"], castle: ["roof", "stone"], plaster: ["wall", "plaster"], wood: ["wall", "wood"], stone: ["wall", "stone"], chimney: ["wall", "stone"], merlon: ["wall", "stone"] };
+const COL = { wood: 0x4a3018, batten: 0x1a120c, chimney: 0x77747a, stone: 0x77747a, plaster: 0xe2d5af, gold: 0xd9ad45, slate: 0x4a5260, tile: 0x7a4430, thatch: 0xbda459, marble: 0xd6d4ca, blue: 0x3d5a8a, castle: 0x777980, merlon: 0x92959a };
+const SKINS = { slate: ["roof", "stone"], tile: ["roof", "tile"], thatch: ["roof", "thatch"], blue: ["roof", "tile"], castle: ["roof", "stone"], plaster: ["wall", "plaster"], wood: ["wall", "wood"], stone: ["wall", "stone"], chimney: ["wall", "stone"], merlon: ["wall", "stone"], marble: ["wall", "marble"] };
 const GABLED = {
   tavern: { roof: "tile", gable: "plaster", rise: (s) => Math.min(3.4, s * 0.38), battens: true },
   hut: { roof: "thatch", gable: "wood", rise: (s) => Math.min(2, s * 0.3), battens: true },
   chapel: { roof: "slate", gable: "stone", rise: (s) => Math.min(5, s * 0.65) },
 };
 
-export function buildRoof(THREE, { style, parts = [], loops = [], floors = 1, open = false }, { deep = 3.1 } = {}) {
+export function buildRoof(THREE, { style, parts = [], loops = [], floors = 1, open = false }, { deep = 3.1, wall = 3 } = {}) {
   const group = new THREE.Group(), dummy = new THREE.Object3D(), geo = new THREE.BoxGeometry(1, 1, 1), top = floors * deep - 0.12, ov = 0.5;
   const material = (kind, color = COL[kind]) => {
     const made = new THREE.MeshLambertMaterial({ color, flatShading: true, side: THREE.DoubleSide });
@@ -63,6 +63,12 @@ export function buildRoof(THREE, { style, parts = [], loops = [], floors = 1, op
   }
   if (open) return group;
 
+  if (style === "mausoleum") for (const loop of loops) for (const [x, z] of loop.slice(0, -1)) {   // a column, base and capital at every corner of the walls
+    solid(group, "marble", new THREE.CylinderGeometry(0.17, 0.2, wall, 8), x, top - wall / 2, z);
+    solid(group, "marble", new THREE.BoxGeometry(0.55, 0.2, 0.55), x, top - wall + 0.1, z);
+    solid(group, "marble", new THREE.BoxGeometry(0.55, 0.2, 0.55), x, top - 0.1, z);
+  }
+
   parts.forEach((p, i) => {   // each part is built in its own frame (ridge along the longer side) and turned into place
     const L = Math.max(p.w, p.h), S = Math.min(p.w, p.h), holder = new THREE.Group(), main = i === 0;
     holder.position.set(p.x + p.w / 2, 0, p.y + p.h / 2); holder.rotation.y = p.h > p.w ? Math.PI / 2 : 0; group.add(holder);
@@ -76,6 +82,19 @@ export function buildRoof(THREE, { style, parts = [], loops = [], floors = 1, op
         solid(holder, "gold", new THREE.SphereGeometry(r * 1.08, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0, drum + rise, 0);
         box("gold", 0, drum + rise + r * 1.08 + 0.4, 0, 0.12, 0.9, 0.12);
       }
+      build(holder);
+      return;
+    }
+    if (style === "mausoleum") {   // a stone cornice, a low roof with a pediment at each end, a cross
+      const rise = Math.min(1.4, S * 0.22), run = S / 2 + 0.3, tilt = Math.atan2(rise, run), base = top + 0.35;
+      box("marble", 0, top + 0.12, 0, L + 0.7, 0.24, S + 0.7);
+      box("stone", 0, top + 0.3, 0, L + 0.5, 0.12, S + 0.5);
+      for (const side of [-1, 1]) box("stone", 0, base + rise / 2, side * run / 2, L + 0.6, 0.16, Math.hypot(run, rise), side * tilt, 0.1);
+      for (const e of [-1, 1]) {
+        const gable = new THREE.Shape([new THREE.Vector2(-run + 0.1, 0), new THREE.Vector2(run - 0.1, 0), new THREE.Vector2(0, rise - 0.05)]);
+        solid(holder, "marble", new THREE.ShapeGeometry(gable), e * (L / 2 + 0.25), base, 0).rotation.y = Math.PI / 2;
+      }
+      if (main) { box("marble", L / 2, base + rise + 0.55, 0, 0.14, 1.1, 0.14); box("marble", L / 2, base + rise + 0.75, 0, 0.14, 0.14, 0.6); }
       build(holder);
       return;
     }

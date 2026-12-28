@@ -231,7 +231,7 @@ test('every roof style builds finite shapes above the walls, and Open top remove
     const boxes = built.flatMap(o => o.matrices || []);
     assert.ok(boxes.length, style);
     assert.ok(boxes.every(m => m.every(Number.isFinite) && m[1] >= 5.8), style);
-    assert.ok(built.some(o => o.material?.userData?.skin?.[0] === 'roof'), style);
+    if (style !== 'mausoleum') assert.ok(built.some(o => o.material?.userData?.skin?.[0] === 'roof'), style); // that one is stone all over
     const open = all(buildRoof(THREE, { style, parts, loops, floors: 2, open: true }, { deep: 3 }));
     assert.ok(!open.some(o => o.material?.userData?.skin?.[0] === 'roof'), style);
   }
