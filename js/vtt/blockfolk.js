@@ -427,6 +427,11 @@ export function buildHero(hero){
  // heroic heads are sculpted, so the same face sits wherever that head's surface is
  const F=heroic&&RACE_FACE[S.race+(fem?'.f':'')],eyeY=F?1.1:1.0,dragon=heroic&&['Dragonborn','Werewolf','Lizardfolk','Minotaur','Aarakocra','Kobold'].includes(S.race); // muzzles and beaks have their own mouth
  refs.eyes=[-1,1].map(s=>{const g=grp(head,s*.38,eyeY,F?F[0]+.035:.915);g.rotation.y=s*(F?.3:.42);
+  if(S.stern&&shape!=='skull'&&!S.eyeGlow&&!S.eyeSpark){ // narrow eyes under a heavy lid and a low brow, no sparkle
+   box(g,.36,.15,.012,R.glow?glow(shade(S.eye,.15)):'#cfc8ba',0,-.01,.01);if(!R.glow)box(g,.15,.15,.012,shade(S.eye,-.3),s*-.02,-.01,.018);box(g,.07,.1,.012,'#0d090c',s*-.02,-.01,.026);
+   box(g,.44,.07,.03,'#1a1214',s*.01,.085,.02).rotation.z=s*.12;
+   if(S.hat!=='helm'&&S.hat!=='horned'&&!shroom)box(g,.46,fem?.07:.1,.05,S.hair==='bald'||covered?shade(S.skin,-.45):shade(S.hairC,-.15),s*.01,.24,F?F[3]-F[0]+.015:.03).rotation.z=s*.2;
+   return g}
   if(fem&&heroic)box(g,.13,.032,.02,'#140d10',s*.15,.15,.03).rotation.z=s*.6; // lashes
   if(shape==='skull')disc(g,.27,'#140d10',0,0,.004,1,1);
   if(S.eyeGlow){disc(g,.3,S.eyeDark||'#0a0406',0,0,.014,1,1);disc(g,.18,glow(S.eyeGlow),0,0,.03,1,1)}
@@ -438,8 +443,8 @@ export function buildHero(hero){
   disc(g,.025,glow('#ffffff'),s*-.04,-.06,.026,1,1,6)}                             // small sparkle
   if(S.hat!=='helm'&&S.hat!=='horned'&&!shroom)box(g,.2,.045,.02,S.hair==='bald'||covered?shade(S.skin,-.4):S.hairC,s*.02,.32,F?F[3]-F[0]+.015:.02).rotation.z=s*.18} // short soft brow
   return g});
- if(!bearded&&!noFace&&!dragon&&!thrall&&!shroom&&!S.grim)[-1,1].forEach(s=>{const c=grp(head,s*.52,.72,F?F[1]+.025:.83);c.rotation.y=s*.55;disc(c,.13,mix(S.skin,'#ff7f86',.42),0,0,.01,1.25,.62)}); // blush
- if(!bearded&&!beast&&!noFace&&!dragon&&!S.grim&&!(heroic&&S.race==='Harengon')){const m=grp(head,0,.56,F?F[2]+.03:1.035);disc(m,.08,'#5a2a2e',0,0,.012,1.3,1,8,thrall?Math.PI*2:Math.PI,-Math.PI/2)} // tiny smile (a thrall's mouth hangs open)
+ if(!bearded&&!noFace&&!dragon&&!thrall&&!shroom&&!S.grim&&!S.stern)[-1,1].forEach(s=>{const c=grp(head,s*.52,.72,F?F[1]+.025:.83);c.rotation.y=s*.55;disc(c,.13,mix(S.skin,'#ff7f86',.42),0,0,.01,1.25,.62)}); // blush
+ if(!bearded&&!beast&&!noFace&&!dragon&&!S.grim&&!(heroic&&S.race==='Harengon')){const m=grp(head,0,.56,F?F[2]+.03:1.035);if(S.stern&&!thrall)box(m,.34,.045,.02,'#4a2428',0,0,.012);else disc(m,.08,'#5a2a2e',0,0,.012,1.3,1,8,thrall?Math.PI*2:Math.PI,-Math.PI/2)} // tiny smile (a thrall's mouth hangs open)
  // the mind flayer's hold: a ring over the head, easy to spot from above
  if(thrall){const hold=add(head,new THREE.TorusGeometry(.95,.1,4,14),glow('#a45cff'),0,3.1);hold.rotation.x=Math.PI/2}
  if(beast){T(head,[[.3,.62,.42,0,.62],[.9,.56,.4,0,.6],[1.5,.4,.3,0,.58],[1.85,.22,.18,0,.58]],{n:6,axis:'z',cols:[sk]});if(shape==='beast')sph(head,.17,'#2a1a1a',0,.7,1.86)}
