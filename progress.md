@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-12-27
+
+- **Import > Battlemap** reads the whole map (floors, walls, roofs, doors, windows, props, stairs, levels) from a dd2vtt made by GeezViewer Pixel, not only its walls and picture. Other dd2vtt files import as before.
+- Checked: 258 tests pass, and the demo inn in the GM page with a fake database. Not tried on a live table.
+
 ## 2026-12-25
 
 - **Blockfolk: Spiderkin.** The 32nd race, so Blockfolk has the same races as Spritefolk: a person on a spider's body with eight legs that step in turn. Any race can pick spider legs. Creator page and table mini checked, all tests pass. Left: long capes hang through the abdomen, not tried on a live table, GeezQuest's own copy of Blockfolk does not have it.

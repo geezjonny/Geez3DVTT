@@ -266,6 +266,7 @@ const ours = (accept, otherwise) => pickFile(accept, async (f) => {
 export const importMapFile = () => ours(".geezmap,.geezscene,.geezship,.dd2vtt,.json,.uvtt", async (f) => {
   const text = await f.text(), json = JSON.parse(text);
   if (json?.format === "geezship") return (await import("./shipfile.js")).importShip(json);
+  if (json?.geezmap) return importGeezChoice(f);   // a dd2vtt from GeezViewer that carries the whole map
   return importWithChoice(f.name, async () => parseDD2VTT(json));
 });
 export const importSceneFile = (button) => ours(".geezscene,.geezmap,.json", (f) => importGeezChoice(f, button));
