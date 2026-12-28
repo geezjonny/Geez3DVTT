@@ -2,6 +2,9 @@
 
 ## 2026-12-27
 
+- Figures, items and props now come from `GeezViewer/kit`: change them there, then run its `publish.py`. A test fails if the copy here is edited.
+- The 3D mini menu and the item lists also offer what GeezViewer marks for the public table (`js/vtt/library.js`, empty so far).
+- Checked: 259 tests pass. Not tried on the live table.
 - **Import > Battlemap** reads the whole map (floors, walls, roofs, doors, windows, props, stairs, levels) from a dd2vtt made by GeezViewer Pixel, not only its walls and picture. Other dd2vtt files import as before.
 - Checked: 258 tests pass, and the demo inn in the GM page with a fake database. Not tried on a live table.
 
