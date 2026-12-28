@@ -1,5 +1,6 @@
 // Blockfolk heroes (blockfolk.html): the choices, and the check every saved or pasted hero code goes through.
 import { cleanCreature } from './blockcreature-data.js';
+import { cleanItem } from './blockitem-data.js';
 export const HUM=['#f1c7a5','#d9a27c','#b97a52','#8a5636','#5c3a24'];
 export const RACES={
  Human:{skins:HUM,hair:'short',face:'heroic'},
@@ -67,14 +68,16 @@ export const UPI=17.85/68; // model units per inch (base human = 5'8")
 const HEX=/^#[0-9a-f]{6}$/i;
 // A hero code with every value checked; anything missing or unknown takes the class or race default. Throws without a race and class.
 export function cleanHero(c){
- if(c&&c.creature)return cleanCreature(c); // a monster (blockcreature.html)
+ if(c&&c.creature)return withHeld(cleanCreature(c),c); // a monster (blockcreature.html)
  if(!c||!Object.hasOwn(RACES,c.race)||!Object.hasOwn(CLASSES,c.cls))throw new Error('That code is missing a valid race or class.');
  const R=RACES[c.race],K=CLASSES[c.cls],n={race:c.race,cls:c.cls,name:String(c.name||'').slice(0,40)};
  for(const [k,list,d] of [['hair',HAIRS,R.hair],['beard',BEARDS,R.beard||'none'],['hat',HATS,R.hat||K.hat],['main',ITEMS,K.main],['off',ITEMS,K.off],['style',STYLES,R.style||K.style],['cape',CAPES,R.cape||K.cape]])n[k]=list.includes(c[k])?c[k]:d;
  for(const [k,d] of [['skin',R.skins[0]],['hairC',HAIRC[0]],['eye',EYES[0]],['top',R.top||K.top],['bot',R.bot||K.bot],['trim',R.trim||K.trim]])n[k]=HEX.test(c[k])?c[k]:d;
  for(const [k,list] of Object.entries(PARTS))n[k]=list.includes(c[k])?c[k]:(k==='legs'&&R.legs)||(k==='head'&&R.face)||(k==='mark'&&R.mark)||(k==='neck'&&R.neck)||(k==='boots'&&R.boots)||(k==='shoulders'&&R.shoulders)||list[0];
  for(const [k,[lo,hi]] of Object.entries(SLIDERS)){const v=Number(c[k]??1),[min,max]=k==='height'&&R.heights||[lo,hi];n[k]=Number.isFinite(v)?Math.min(max,Math.max(min,v)):1}
- return n}
+ return withHeld(n,c)}
+// held: an item of your own (Blockitem) in the main hand, instead of `main`
+function withHeld(n,c){if(c.held)try{n.held=cleanItem(c.held)}catch{}return n}
 // An upright monster that is one of the hero races, as the hero code it is drawn from. Its race gives the shape of the
 // head, ears, legs and tail; its size stays the monster's own, whatever the race's height.
 export function folkHero(c){

@@ -427,8 +427,8 @@ export function buildHero(hero){
  // heroic heads are sculpted, so the same face sits wherever that head's surface is
  const F=heroic&&RACE_FACE[S.race+(fem?'.f':'')],eyeY=F?1.1:1.0,dragon=heroic&&['Dragonborn','Werewolf','Lizardfolk','Minotaur','Aarakocra','Kobold'].includes(S.race); // muzzles and beaks have their own mouth
  refs.eyes=[-1,1].map(s=>{const g=grp(head,s*.38,eyeY,F?F[0]+.035:.915);g.rotation.y=s*(F?.3:.42);
-  if(S.stern&&shape!=='skull'&&!S.eyeGlow&&!S.eyeSpark){ // narrow eyes under a heavy lid and a low brow, no sparkle
-   box(g,.36,.15,.012,R.glow?glow(shade(S.eye,.15)):'#cfc8ba',0,-.01,.01);if(!R.glow)box(g,.15,.15,.012,shade(S.eye,-.3),s*-.02,-.01,.018);box(g,.07,.1,.012,'#0d090c',s*-.02,-.01,.026);
+  if(S.stern&&shape!=='skull'&&!S.eyeSpark){const lit=S.eyeGlow||R.glow&&shade(S.eye,.15); // narrow eyes under a heavy lid and a low brow, no sparkle
+   box(g,.36,.15,.012,lit?glow(lit):'#cfc8ba',0,-.01,.01);if(!lit)box(g,.15,.15,.012,shade(S.eye,-.3),s*-.02,-.01,.018);box(g,.07,.1,.012,'#0d090c',s*-.02,-.01,.026);
    box(g,.44,.07,.03,'#1a1214',s*.01,.085,.02).rotation.z=s*.12;
    if(S.hat!=='helm'&&S.hat!=='horned'&&!shroom)box(g,.46,fem?.07:.1,.05,S.hair==='bald'||covered?shade(S.skin,-.45):shade(S.hairC,-.15),s*.01,.24,F?F[3]-F[0]+.015:.03).rotation.z=s*.2;
    return g}
@@ -744,11 +744,11 @@ function slimeHero(hero) {
 // An upright monster is a Blockfolk figure wearing the monster's choices, so it walks, fights and waves like a hero.
 function figureHero(c) {
   const bones = c.head === "skull", corpse = c.head === "zombie";
-  if (c.folk !== "none" && !bones && !corpse) return { ...folkHero(c), grim: true, held: c.held };
+  if (c.folk !== "none" && !bones && !corpse) return { ...folkHero(c), grim: true, stern: c.stern, held: c.held };
   return { ...cleanHero({ race: "Human", cls: "Monk", style: corpse ? "cloth" : "bare", shoulders: "none", skin: c.skin, top: c.accent, bot: c.accent, trim: c.accent, head: bones ? "skull" : "heroic", torso: "heroic",
     arms: bones ? "bone" : c.arms === "claws" ? "claws" : "muscular", legs: bones ? "bone" : "normal", hair: "bald", main: c.main, off: c.off, hat: "none", cape: c.back,
     horns: { horns: "drag", spikes: "tief", antlers: "antlers" }[c.horns] || "none", tail: c.tail === "none" ? "none" : "tief", build: c.bulk, headSize: c.headSize, armLen: c.limbLen, legLen: c.limbLen }),
-    eyeGlow: c.glow, grim: true, held: c.held };
+    eyeGlow: c.glow, grim: true, stern: c.stern, held: c.held };
 }
 // A skeleton's own bones, hung on the figure's joints so every pose still works. It crouches: knees out, back hunched,
 // skull thrust forward, in what is left of its war gear.
@@ -939,6 +939,17 @@ export function makeMini(hero, looks) {
     still.visible = !name; rig.visible = !!name; if (!name) return;
     const body = m.creature ? moveCreature(m.creature.limbs.map((l, i) => ({ ...l, node: nodes[i + 1] })), name, t) : applyPose(limbs, name, t); rig.position.set(0, body.y * m.sc * SIZE, body.z * m.sc * SIZE); rig.rotation.set(body.tilt, body.spin, body.sway);
   };
+  // A recorded motion (GeezViewer/motions): how each part is turned, so it fits any proportions. False when this body can not do it.
+  const parts = [neck, s0, e0, s1, e1, h0, k0, h1, k1], above = [-1, -1, 1, -1, 3, -1, 5, -1, 7], turns = Array.from({ length: 10 }, () => new THREE.Quaternion()), next = new THREE.Quaternion(), hip = new THREE.Vector3(), unit = m.sc * SIZE;
+  const motion = (clip, t) => {
+    if (m.creature || m.spider || h3 || hero.legs === "fish") return false;
+    const n = clip.frames.length, at = clip.loop ? (t / clip.secs * n) % n : Math.min(t / clip.secs, 1) * (n - 1), i = Math.floor(at), a = clip.frames[i], b = clip.frames[clip.loop ? (i + 1) % n : Math.min(i + 1, n - 1)], f = at - i;
+    still.visible = false; rig.visible = true; turns.forEach((q, j) => q.fromArray(a, 3 + j * 4).slerp(next.fromArray(b, 3 + j * 4), f)); // body, head, then upper and lower: right arm, left arm, right leg, left leg
+    parts.forEach((p, j) => p.quaternion.copy(turns[above[j] + 1]).invert().multiply(turns[j + 1]));
+    hip.set(0, h0.position.y, 0); const high = hip.y, shift = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * f); // the body turns around the hips
+    rig.quaternion.copy(turns[0]); rig.position.set(shift[0] * high, high + shift[1] * high, shift[2] * high).sub(hip.applyQuaternion(turns[0])).multiplyScalar(unit);
+    return true;
+  };
   if (m.creature?.aura) {
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloT, color: m.creature.aura, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.4 * (looks[0].opacity ?? 1), depthWrite: false }));
     halo.position.y = m.height * 0.55; halo.scale.setScalar(m.height * 1.7); halo.raycast = () => {}; bob.add(halo);
@@ -950,7 +961,7 @@ export function makeMini(hero, looks) {
     core = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloT, color: m.pulse, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.3, depthWrite: false }));
     core.position.y = m.height * 0.5; core.scale.set(m.height * 0.9, m.height * 1.35, 1); core.raycast = () => {}; bob.add(core); looks[0].emissive.set(m.pulse).multiplyScalar(0.25);
   }
-  return { group, height: m.height, pose, hover: m.creature?.floating || moving.length || core ? (t) => {
+  return { group, height: m.height, pose, motion, hover: m.creature?.floating || moving.length || core ? (t) => {
     if (m.creature?.floating) bob.position.y = Math.sin(t * 2.2) * 0.05;
     if (core) { const k = 0.5 + 0.5 * Math.sin(t * 2.8); looks[0].emissive.set(m.pulse).multiplyScalar(0.08 + 0.7 * k * k); core.material.opacity = (0.12 + 0.5 * k * k) * solid; core.scale.set(m.height * (0.8 + 0.25 * k), m.height * (1.25 + 0.2 * k), 1); }
     for (const { part, sway, flick, zap, frame } of moving)

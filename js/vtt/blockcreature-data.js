@@ -84,3 +84,14 @@ export function fitToToken(monster) {
   const size = [0.5, 0.75, 1, 2, 3].reduce((a, b) => (Math.abs(b - monster.size) < Math.abs(a - monster.size) ? b : a));
   return { size, mini: { ...monster, size: monster.size / size } };
 }
+
+// A random monster.
+export function randomCreature(random = Math.random) {
+  const pick = (a) => a[Math.floor(random() * a.length)], hex = (s, l) => { const h = random() * 12, a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return "#" + f(0) + f(8) + f(4); };
+  const c = { creature: "monster", name: pick(["Grub", "Maw", "Skit", "Gloom", "Fang", "Murk", "Bog", "Zil"]) + pick(["ling", "jaw", "tooth", "back", "eye", "spawn"]), skin: hex(0.35 + random() * 0.4, 0.28 + random() * 0.3), accent: hex(0.35 + random() * 0.4, 0.28 + random() * 0.3), glow: hex(0.9, 0.6) };
+  for (const [k, list] of Object.entries(MONSTER_PARTS)) c[k] = pick(list);
+  if (random() < 0.8) c.heads = "one";
+  for (const [k, [lo, hi, start, step]] of Object.entries(MONSTER_SLIDERS)) c[k] = step === 1 ? lo + Math.floor(random() * (hi - lo + 1)) : start * (0.8 + random() * 0.4);
+  if (c.limbs === "spider") c.count = 8;
+  return cleanCreature(c);
+}

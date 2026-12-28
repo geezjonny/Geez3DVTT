@@ -62,6 +62,7 @@ import { renderPanel, openLogic } from "./panel.js";
 import { initAttack, attackOptions, beginAttack, sheetOf, parseDice } from "./attack.js";
 import { openChest } from "./chest.js";
 import { savedItems } from "./blockitem-use.js";
+import library from "./library.js";
 import { initJoin } from "./join.js";
 import { initLoot } from "./loot.js";
 import { initTable } from "./table.js";
@@ -709,8 +710,8 @@ function miniMenu(e, id) {
   };
   showActionMenu(e, "3D mini", [
     ["Edit in Blockfolk", () => editHero(id)],
-    ...saved("blockfolk-party").map((h) => [`${h?.name || "Unnamed"} (${h?.race} ${h?.cls})`, () => use(h)]),
-    ...saved("blockcreature-saved").map((m) => [`${m?.name || "Unnamed"} (monster)`, () => use(m)]),
+    ...[...saved("blockfolk-party"), ...library.characters].map((h) => [`${h?.name || "Unnamed"} (${h?.race} ${h?.cls})`, () => use(h)]),
+    ...[...saved("blockcreature-saved"), ...library.monsters].map((m) => [`${m?.name || "Unnamed"} (monster)`, () => use(m)]),
     ["Paste mini code…", () => { const text = prompt("Paste a hero or monster code (Copy code in a creator)"); if (!text) return; let code; try { code = JSON.parse(text); } catch { return toast("That is not a mini code."); } use(code); }],
     brickLook() ? ["Edit in monster creator", () => editMonster(id)] : ["Open the monster creator", () => window.open("blockcreature.html", "_blank")],
     ...(S.tokens[id]?.mini ? savedItems().map((i) => [`Hold ${i.name}`, () => put(`tokens/${id}/held`, i)]) : []),
