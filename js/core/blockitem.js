@@ -26,6 +26,7 @@ function headGeometry({ form, outline, thick }) {
     const points = [[0, outline[0][1]], ...outline, [0, outline.at(-1)[1]]].map(([x, y]) => new THREE.Vector2(x, y));
     return new THREE.LatheGeometry(points, 8);
   }
+  if (form === "ring") return new THREE.LatheGeometry([...outline, outline[0]].map(([x, y]) => new THREE.Vector2(Math.max(0.2, x), y)), 14);
   const all = form === "side" ? outline : [...outline, ...[...outline].reverse().filter(([x]) => x > 0).map(([x, y]) => [-x, y])];
   const shape = new THREE.Shape(all.map(([x, y]) => new THREE.Vector2(x, y)));
   const g = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelThickness: thick * 0.4, bevelSize: 0.15, bevelOffset: -0.15, bevelSegments: 1 });
@@ -45,6 +46,8 @@ function hilt(group, item) {
   if (guard === "disc") mesh(group, new THREE.CylinderGeometry(w + 0.6, w + 0.4, 0.5, 8), gold);
   const y = -grip - 0.6;
   if (pommel === "ball") mesh(group, new THREE.IcosahedronGeometry(0.9), gold, 0, y);
+  if (pommel === "gem" && item.form === "ring") { mesh(group, new THREE.OctahedronGeometry(1.2), gem, 0, item.outline.reduce((s, p) => s + p[1], 0) / item.outline.length, Math.max(...item.outline.map(([x]) => x)) + 0.7); return; } // set in the band
+  if (pommel === "spike" && item.form === "ring") { const top = Math.max(...item.outline.map((p) => p[1])), r = item.outline.find((p) => p[1] === top)[0]; for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; mesh(group, new THREE.ConeGeometry(0.75, 2.6, 4), solid(item.metal, item.material), Math.sin(a) * r, top + 1.1, Math.cos(a) * r); } return; } // points of a crown
   if (pommel === "gem") { mesh(group, new THREE.OctahedronGeometry(0.9), gem, 0, y); mesh(group, new THREE.CylinderGeometry(0.6, 0.6, 0.3, 6), gold, 0, y + 0.6); }
   if (pommel === "ring") mesh(group, new THREE.TorusGeometry(0.8, 0.22, 4, 10), gold, 0, y - 0.2);
   if (pommel === "spike") mesh(group, new THREE.ConeGeometry(0.55, 2.4, 5), gold, 0, y - 0.4).rotation.x = Math.PI;

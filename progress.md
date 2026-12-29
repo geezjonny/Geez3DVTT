@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- New from the core: 13 items (ring to key) and faces for characters. GeezViewer is now called GeezCreateAPI.
+- Checked: all tests pass.
 - **The shared files moved to `js/core/`**, written only by GeezViewer's `kit/publish.py`. Everything in `js/vtt/` is the table's own. Nothing should look different.
 - Checked: 315 tests, and every page loads without errors. Not tried on a live table with players.
 - Left: run the 3D drawing and the map format on GeezViewer's core too.

@@ -57,6 +57,8 @@ export const ITEMS=['none','sword','greatsword','rapier','dagger','axe','mace','
 // body parts and extras: the first choice is the default ('race' and 'auto' follow the race or outfit)
 export const PARTS={alt:['normal','thrall'],sex:['male','female'],head:['normal','round','square','long','skull','beast','bird','heroic'],torso:['normal','slim','broad','belly','heroic'],arms:['normal','muscular','bone','claws','metal'],legs:['normal','bone','metal','hooves','peg','goat','paws','talons','centaur','spider','fish'],
  ears:['race','none','round','elf','goblin','cat','rabbit'],horns:['race','none','tief','drag','antlers','ram','bull'],tail:['race','none','drag','cat','tief','wolf','horse','bull','bunny'],face:['none','glasses','eyepatch','mask','monocle'],neck:['none','scarf','amulet','apron'],mark:['none','scar','tattoo','burn','bitten','extra','missing'],markAt:['cheek','forehead','eye','nose','mouth','ear'],gloves:['none','leather'],boots:['none','leather'],shoulders:['auto','none','pauldrons','spikes','fur']};
+// how the face looks: [how open the eyes are, brow tilt (inner end down: +), brow up, mouth wide, mouth open, corners up]. Only kept when it is not calm, so older codes stay the same
+export const MOODS={calm:null,smile:[.95,.1,.03,.4,.045,.09],grin:[.8,.12,.05,.46,.15,.1],angry:[.8,.5,-.05,.36,.045,-.07],shout:[.9,.5,-.04,.36,.24,0],sad:[.85,-.38,.05,.3,.045,-.09],afraid:[1.45,-.32,.12,.24,.13,-.04],surprised:[1.6,0,.17,.18,.2,0],tired:[.45,-.12,.02,.28,.045,-.03],smug:[.6,.12,.04,.34,.045,.06]};
 export const SLIDERS={height:[.7,1.4],build:[.75,1.4],headSize:[.7,1.45],armLen:[.75,1.35],legLen:[.7,1.35],thick:[.6,1.6]}; // all 1 to start
 export const HAIRC=['#2a1d14','#5a3a22','#8a5a2a','#c98a3a','#e8d08a','#c94a2a','#e8e6e0','#4a5aa6','#7a3a8a','#1c1c1c'];
 export const EYES=['#3a6ab0','#4a8a3a','#6b4a2a','#c9a03a','#d94a4a','#a64ac9','#e8e8e8','#1c1c1c'];
@@ -75,6 +77,7 @@ export function cleanHero(c){
  for(const [k,d] of [['skin',R.skins[0]],['hairC',HAIRC[0]],['eye',EYES[0]],['top',R.top||K.top],['bot',R.bot||K.bot],['trim',R.trim||K.trim]])n[k]=HEX.test(c[k])?c[k]:d;
  for(const [k,list] of Object.entries(PARTS))n[k]=list.includes(c[k])?c[k]:(k==='legs'&&R.legs)||(k==='head'&&R.face)||(k==='mark'&&R.mark)||(k==='neck'&&R.neck)||(k==='boots'&&R.boots)||(k==='shoulders'&&R.shoulders)||list[0];
  for(const [k,[lo,hi]] of Object.entries(SLIDERS)){const v=Number(c[k]??1),[min,max]=k==='height'&&R.heights||[lo,hi];n[k]=Number.isFinite(v)?Math.min(max,Math.max(min,v)):1}
+ if(Object.hasOwn(MOODS,c.mood)&&c.mood!=='calm')n.mood=c.mood;
  return withHeld(n,c)}
 // held: an item of your own (Blockitem) in the main hand, instead of `main`
 function withHeld(n,c){if(c.held)try{n.held=cleanItem(c.held)}catch{}return n}

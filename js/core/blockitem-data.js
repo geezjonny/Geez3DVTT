@@ -1,7 +1,7 @@
 // Blockitem (blockitem.html): the choices, presets, the roll, and the check every saved or opened item goes through.
 import { CARDS } from "./cards.js";
 
-export const FORMS = { mirror: "Flat, both sides", side: "Flat, free outline", round: "Round (turned)" };
+export const FORMS = { mirror: "Flat, both sides", side: "Flat, free outline", round: "Round (turned)", ring: "Hoop (turned, open)" };
 export const GUARDS = ["none", "bar", "wings", "crescent", "disc"];
 export const POMMELS = ["none", "ball", "gem", "ring", "spike"];
 export const MATERIALS = ["metal", "matte", "crystal"];
@@ -28,6 +28,19 @@ export const PRESETS = {
   Wand: P("round", [[0.45, 0], [0.25, 5], [0.7, 5.8], [0, 7]], 1, 2.5, "none", "gem"),
   Shield: P("mirror", [[0, 0], [4, 3], [6, 8], [6, 13], [0, 14]], 0.8, 0, "none", "none"),
   Potion: P("round", [[2, 0], [3.2, 2], [2.8, 4.5], [0.9, 6], [0.9, 8], [1.3, 8.4], [0, 8.6]], 1, 0, "none", "none", { material: "crystal", metal: "#d9363e" }),
+  Ring: P("ring", [[3, 0], [3.8, 0.3], [3.8, 1.5], [3, 1.8]], 1, 0, "none", "gem", { metal: "#e0b84a" }),
+  Bracelet: P("ring", [[3.2, 0], [3.9, 1], [3.6, 2.5], [3.9, 4], [3.2, 5]], 1, 0, "none", "none"),
+  Crown: P("ring", [[3.4, 0], [4, 0], [4.3, 3.2], [3.7, 3.2]], 1, 0, "none", "spike", { metal: "#e0b84a" }),
+  Amulet: P("mirror", [[0, 0], [2.4, 2], [2.9, 4.5], [1.2, 6.6], [0.5, 8], [0, 8.4]], 0.7, 0, "none", "none", { metal: "#e0b84a" }),
+  Helmet: P("round", [[4, 0], [4.3, 1], [4.1, 4], [3, 6.6], [1, 8], [0.7, 9.4], [0, 10]], 1, 0, "none", "none"),
+  Breastplate: P("mirror", [[3, 0], [3.6, 1.5], [4.6, 6], [5.4, 9], [4.2, 11.5], [2.4, 12], [1.5, 10.6], [0, 10]], 3, 0, "none", "none"),
+  Gauntlet: P("side", [[-1.6, 0], [1.8, 0], [1.5, 4], [2, 5.5], [3.2, 6.6], [2.6, 7.8], [1.7, 7.4], [1.5, 10.4], [-1.5, 10.2], [-1.7, 6]], 1.8, 0, "none", "none"),
+  Boot: P("side", [[-1.6, 0], [4.4, 0], [4.6, 1.4], [1.9, 3], [1.7, 8.6], [-1.9, 8.6], [-1.6, 4]], 2.2, 0, "none", "none", { material: "matte", metal: "#6b4a2e" }),
+  Orb: P("round", [[1.6, 0], [2, 0.8], [1.2, 1.4], [3, 3], [3.6, 5], [3, 7], [1.4, 8.3], [0, 8.6]], 1, 0, "none", "none", { material: "crystal", metal: "#6f5ad0" }),
+  Goblet: P("round", [[2.2, 0], [1.8, 0.5], [0.5, 1], [0.5, 4], [2.2, 5.4], [2.6, 9], [2.2, 9], [1.8, 6.2], [0, 5.8]], 1, 0, "none", "none", { metal: "#e0b84a" }),
+  Scroll: P("round", [[0.5, 0], [0.8, 0.5], [0.4, 1], [1.3, 1], [1.3, 9], [0.4, 9], [0.8, 9.5], [0, 10]], 1, 0, "none", "none", { material: "matte", metal: "#dccba0" }),
+  Book: P("side", [[-3.2, 0], [3.2, 0], [3.4, 0.4], [3.4, 8.6], [3.2, 9], [-3.2, 9]], 1.8, 0, "none", "none", { material: "matte", metal: "#6e2f33" }),
+  Key: P("side", [[-0.4, 0], [1.8, 0], [1.8, 0.8], [0.9, 0.8], [0.9, 1.6], [1.8, 1.6], [1.8, 2.4], [0.4, 2.4], [0.4, 6], [1.9, 7], [1.9, 9.4], [0, 10.4], [-1.9, 9.4], [-1.9, 7], [-0.4, 6]], 0.6, 0, "none", "none", { metal: "#c9a03a" }),
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -69,12 +82,12 @@ export function rollItem(random = Math.random) {
   const noun = pick(Object.keys(PRESETS)), base = fromPreset(noun);
   const wide = range(0.75, 1.35), tall = range(0.8, 1.2), card = Math.floor(random() * CARDS.length);
   const outline = base.outline.map(([x, y]) => [x ? x * wide * range(0.85, 1.15) : 0, y ? y * tall * range(0.93, 1.07) : 0].map((v) => Math.round(v * 10) / 10));
-  const bottle = noun === "Potion", held = base.grip > 0;
+  const bottle = noun === "Potion", held = base.grip > 0, set = { Potion: "crystal", Orb: "crystal", Boot: "matte", Scroll: "matte", Book: "matte" }[noun]; // what it is always made of
   return empower({ ...base, outline,
     grip: base.grip * range(0.8, 1.2),
     guard: held && !["Axe", "Battle axe", "Hammer"].includes(noun) ? pick(GUARDS) : base.guard,
     pommel: held ? pick(POMMELS) : "none",
-    material: bottle ? "crystal" : pick(["metal", "metal", "metal", "matte", "crystal"]),
+    material: set ? set : pick(["metal", "metal", "metal", "matte", "crystal"]),
     metal: hsl(random(), bottle ? 0.7 : range(0.05, 0.45), range(0.35, 0.75)),
     wrap: hsl(random(), range(0.2, 0.5), range(0.15, 0.35)),
     accent: hsl(range(0.05, 0.15), range(0.4, 0.75), range(0.4, 0.65)),

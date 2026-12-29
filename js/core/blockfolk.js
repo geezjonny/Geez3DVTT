@@ -1,7 +1,7 @@
 // Blockfolk's faceted low-poly heroes, built in code. blockfolk.html poses them; the table uses them as token minis.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { RACES, SCALE, UPI, PARTS, SLIDERS, cleanHero, folkHero } from "./blockfolk-data.js";
+import { RACES, SCALE, UPI, PARTS, SLIDERS, MOODS, cleanHero, folkHero } from "./blockfolk-data.js";
 import { buildCreature, moveCreature, clipped, oozeHand } from "./blockcreature.js";
 import { buildItem } from "./blockitem.js";
 import { cleanCreature, PRESETS } from "./blockcreature-data.js";
@@ -426,11 +426,12 @@ export function buildHero(hero){
  const bearded=S.beard==='short'||S.beard==='long';
  // heroic heads are sculpted, so the same face sits wherever that head's surface is
  const F=heroic&&RACE_FACE[S.race+(fem?'.f':'')],eyeY=F?1.1:1.0,dragon=heroic&&['Dragonborn','Werewolf','Lizardfolk','Minotaur','Aarakocra','Kobold'].includes(S.race); // muzzles and beaks have their own mouth
+ const M=MOODS[S.mood];
  refs.eyes=[-1,1].map(s=>{const g=grp(head,s*.38,eyeY,F?F[0]+.035:.915);g.rotation.y=s*(F?.3:.42);
-  if(S.stern&&shape!=='skull'&&!S.eyeSpark){const lit=S.eyeGlow||R.glow&&shade(S.eye,.15); // narrow eyes under a heavy lid and a low brow, no sparkle
-   box(g,.36,.15,.012,lit?glow(lit):'#cfc8ba',0,-.01,.01);if(!lit)box(g,.15,.15,.012,shade(S.eye,-.3),s*-.02,-.01,.018);box(g,.07,.1,.012,'#0d090c',s*-.02,-.01,.026);
-   box(g,.44,.07,.03,'#1a1214',s*.01,.085,.02).rotation.z=s*.12;
-   if(S.hat!=='helm'&&S.hat!=='horned'&&!shroom)box(g,.46,fem?.07:.1,.05,S.hair==='bald'||covered?shade(S.skin,-.45):shade(S.hairC,-.15),s*.01,.24,F?F[3]-F[0]+.015:.03).rotation.z=s*.2;
+  if((S.stern||M)&&shape!=='skull'&&!S.eyeSpark){const [open,tilt,up]=M||[1,.2,0],eh=.15*open,ey=-.01+(eh-.15)*.3;const lit=S.eyeGlow||R.glow&&shade(S.eye,.15); // narrow eyes under a heavy lid and a low brow, no sparkle
+   box(g,.36,eh,.012,lit?glow(lit):'#cfc8ba',0,ey,.01);if(!lit)box(g,.15,Math.min(.17,eh),.012,shade(S.eye,-.3),s*-.02,ey,.018);box(g,.07,Math.min(.1,eh*.7),.012,'#0d090c',s*-.02,ey,.026);
+   box(g,.44,.07,.03,'#1a1214',s*.01,ey+eh/2+.02,.02).rotation.z=s*(M?tilt*.3:.12);
+   if(S.hat!=='helm'&&S.hat!=='horned'&&!shroom)box(g,.46,fem?.07:.1,.05,S.hair==='bald'||covered?shade(S.skin,-.45):shade(S.hairC,-.15),s*.01,.24+up,F?F[3]-F[0]+.015:.03).rotation.z=s*tilt;
    return g}
   if(fem&&heroic)box(g,.13,.032,.02,'#140d10',s*.15,.15,.03).rotation.z=s*.6; // lashes
   if(shape==='skull')disc(g,.27,'#140d10',0,0,.004,1,1);
@@ -444,7 +445,8 @@ export function buildHero(hero){
   if(S.hat!=='helm'&&S.hat!=='horned'&&!shroom)box(g,.2,.045,.02,S.hair==='bald'||covered?shade(S.skin,-.4):S.hairC,s*.02,.32,F?F[3]-F[0]+.015:.02).rotation.z=s*.18} // short soft brow
   return g});
  if(!bearded&&!noFace&&!dragon&&!thrall&&!shroom&&!S.grim&&!S.stern)[-1,1].forEach(s=>{const c=grp(head,s*.52,.72,F?F[1]+.025:.83);c.rotation.y=s*.55;disc(c,.13,mix(S.skin,'#ff7f86',.42),0,0,.01,1.25,.62)}); // blush
- if(!bearded&&!beast&&!noFace&&!dragon&&!S.grim&&!(heroic&&S.race==='Harengon')){const m=grp(head,0,.56,F?F[2]+.03:1.035);if(S.stern&&!thrall)box(m,.34,.045,.02,'#4a2428',0,0,.012);else disc(m,.08,'#5a2a2e',0,0,.012,1.3,1,8,thrall?Math.PI*2:Math.PI,-Math.PI/2)} // tiny smile (a thrall's mouth hangs open)
+ if(!bearded&&!beast&&!noFace&&!dragon&&!S.grim&&!(heroic&&S.race==='Harengon')){const m=grp(head,0,.56,F?F[2]+.03:1.035);if(M&&!thrall){const [,,,w,o,c]=M;box(m,w,o,.02,'#4a2428',0,0,.012);if(o>.1)box(m,w*.8,.035,.02,'#e6dfd0',0,o/2-.03,.018);if(c)[-1,1].forEach(s=>{box(m,.13,.045,.02,'#4a2428',s*(w/2+.03),c*.45,.008).rotation.z=s*Math.sign(c)*.75})}
+  else if(S.stern&&!thrall)box(m,.34,.045,.02,'#4a2428',0,0,.012);else disc(m,.08,'#5a2a2e',0,0,.012,1.3,1,8,thrall?Math.PI*2:Math.PI,-Math.PI/2)} // tiny smile (a thrall's mouth hangs open)
  // the mind flayer's hold: a ring over the head, easy to spot from above
  if(thrall){const hold=add(head,new THREE.TorusGeometry(.95,.1,4,14),glow('#a45cff'),0,3.1);hold.rotation.x=Math.PI/2}
  if(beast){T(head,[[.3,.62,.42,0,.62],[.9,.56,.4,0,.6],[1.5,.4,.3,0,.58],[1.85,.22,.18,0,.58]],{n:6,axis:'z',cols:[sk]});if(shape==='beast')sph(head,.17,'#2a1a1a',0,.7,1.86)}
@@ -939,7 +941,7 @@ export function makeMini(hero, looks) {
     still.visible = !name; rig.visible = !!name; if (!name) return;
     const body = m.creature ? moveCreature(m.creature.limbs.map((l, i) => ({ ...l, node: nodes[i + 1] })), name, t) : applyPose(limbs, name, t); rig.position.set(0, body.y * m.sc * SIZE, body.z * m.sc * SIZE); rig.rotation.set(body.tilt, body.spin, body.sway);
   };
-  // A recorded motion (GeezViewer/motions): how each part is turned, so it fits any proportions. False when this body can not do it.
+  // A recorded motion (GeezCreateAPI/motions): how each part is turned, so it fits any proportions. False when this body can not do it.
   const parts = [neck, s0, e0, s1, e1, h0, k0, h1, k1], above = [-1, -1, 1, -1, 3, -1, 5, -1, 7], turns = Array.from({ length: 10 }, () => new THREE.Quaternion()), next = new THREE.Quaternion(), hip = new THREE.Vector3(), unit = m.sc * SIZE;
   const motion = (clip, t) => {
     if (m.creature || m.spider || h3 || hero.legs === "fish") return false;
