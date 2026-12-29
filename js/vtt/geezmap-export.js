@@ -4,10 +4,11 @@ import { mapLights } from "./light-types.js";
 // Pure (no DOM, no Firebase) so it runs in Node tests. The geezmap half is what geezmap.js `parseGeezMap` reads;
 // the dd2vtt half (resolution / line_of_sight / portals / lights / image) is what any dd2vtt reader or
 // dd2vtt.js `parseDD2VTT` reads. See GeezForge/docs/geezsheets_bridge.md for the geezmap format.
+import * as SURFACES from "./codetex.js";
 const CELL = 40;
-const FLOORS = new Set("stone slab cobble marble tile wood carpet dirt cave sand grass snow water mud shallow ice lava swamp bone void gravel moss iron".split(" "));
-const WALLS = new Set("stone ashlar marble brick fieldstone plaster timber wood palisade cave hedge earth cobble iron".split(" "));
-const ROOFS = new Set("thatch slate tile flat wood stone".split(" "));
+const FLOORS = new Set(Object.keys(SURFACES.FLOORS));
+const WALLS = new Set(Object.keys(SURFACES.WALLS));
+const ROOFS = new Set(Object.keys(SURFACES.ROOFS));
 const DOOR_KINDS = new Set("wood iron double portcullis bars secret arch curtain window".split(" "));
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const g = (px) => Math.round((num(px) / CELL) * 1000) / 1000;           // pixels -> grid units

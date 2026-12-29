@@ -256,6 +256,90 @@ export const ROOFS = {
   },
 };
 
+// ---------- the second set, in the same order as in pixel3d/textures.py ----------
+const facets = (e, count, size, c, under) => { e.fill(under, 0); for (let i = 0; i < count; i++) e.stone(rnd(0, e.w), rnd(0, e.h), rnd(size / 2, size), rnd(size / 2, size), pick(c), { square: 1.1, rough: 0.35, sides: 6, tone: rnd(0.75, 1.25) }); };
+const mossy = (e, c, count) => { for (let i = 0; i < count; i++) { const x = rnd(0, e.w), y = rnd(0, e.h); for (let k = 0; k < 14; k++) e.dot(x + rnd(-44, 44), y + rnd(-30, 30), rnd(5, 15), rgb(c, rnd(0.75, 1.25)), 190); } };
+const planks = (e, n, c, upright) => {
+  const long = upright ? e.h : e.w, b = (upright ? e.w : e.h) / n, put = (at, a, len, wide, ...more) => (upright ? e.rect(a, at, wide, len, ...more) : e.rect(at, a, len, wide, ...more));
+  e.fill(rgb(c, 0.25), 0);
+  for (let i = 0; i < n; i++) { put(0, i * b + 2, long, b - 4, rgb(c, rnd(0.85, 1.13)), 160); upright ? e.grain(i * b, 0, b, e.h, 14, true) : e.grain(0, i * b, e.w, b, 14, false); put(rnd(0, long), i * b, 4, b, rgb(c, 0.25), 0); }
+};
+const patches = (e, c) => {
+  e.fill(rgb(c, 0.5), 60);
+  for (let j = 0; j < Math.round(e.h / 128); j++) for (let i = 0; i < 4; i++) {
+    const x = i * 128 + 64 + rnd(-8, 8), y = j * 128 + 64 + rnd(-8, 8);
+    e.stone(x, y, rnd(62, 70), rnd(62, 70), c, { square: 0.45, rough: 0.12, sides: 9, tone: rnd(0.82, 1.18) });
+    for (let k = -2; k < 3; k++) { e.line([[x + 52, y + k * 20], [x + 74, y + k * 20 + 5]], "#d2c09a", 4, 235); e.line([[x + k * 20, y + 52], [x + k * 20 + 5, y + 74]], "#d2c09a", 4, 235); }
+  }
+};
+const TAN = ["#b0946a", "#a58a60", "#bb9f74"], HEX = ["#827e86", "#746f7a", "#8e8a92"];
+Object.assign(FLOORS, {
+  herringbone(e) {
+    e.fill("#2a1c14", 0); const u = 512 / 12;
+    for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) { const k = (i - j + 12) % 4, c = pick(["#8e6248", "#7e543c", "#9a6e52"]); if (k === 0) e.stone((i + 1) * u, (j + 0.5) * u, u - 2, u / 2 - 2, c, { square: 0.12, rough: 0.02 }); else if (k === 3) e.stone((i + 0.5) * u, (j + 1) * u, u / 2 - 2, u - 2, c, { square: 0.12, rough: 0.02 }); }
+  },
+  parquet(e) { e.fill("#2a1a0e", 0); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { const up = (i + j) % 2, c = rgb(up ? "#8d6a47" : "#7a5638", rnd(0.86, 1.12)); up ? e.rect(i * 128 + k * 32 + 1, j * 128 + 1, 30, 126, c, 160) : e.rect(i * 128 + 1, j * 128 + k * 32 + 1, 126, 30, c, 160); } e.grain(0, 0, 512, 512, 60, false); },
+  checker(e) { e.fill("#1c1b20", 0); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) e.rect(i * 128 + 2, j * 128 + 2, 124, 124, rgb((i + j) % 2 ? "#45444d" : "#b2b0a8", rnd(0.93, 1.06)), 170); e.veins(); },
+  hexagon(e) {
+    e.fill("#2a282e", 0);
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) { const x = (i + 0.5 + (j % 2) / 2) * 512 / 6, y = (j + 0.5) * 512 / 6, c = rgb(pick(HEX), rnd(0.9, 1.1)); e.wrap(x, y, 70, (px, py) => { const at = (r) => [0, 1, 2, 3, 4, 5].map((k) => [px + Math.sin(k * Math.PI / 3) * r * 0.95, py + Math.cos(k * Math.PI / 3) * r * 1.1]); e.poly(e.g, at(49), c); for (let k = 0; k < 4; k++) e.poly(e.d, at(49 - k * 3), grey(90 + k * 35)); }); }
+    e.blotch(300, 7, "rgba(255,255,255,.08)", "rgba(0,0,0,.12)");
+  },
+  mosaic(e) { e.fill("#8d8a80", 30); for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { const x = i * 16 + 8, y = j * 16 + 8, d = Math.hypot(x % 256 - 128, y % 256 - 128) / 128; e.rect(x - 7, y - 7, 13, 13, rgb(d > 0.92 ? "#b9ac8c" : d > 0.74 ? "#3d6c80" : d > 0.5 ? "#c2b48f" : d > 0.3 ? "#a4583f" : "#c79a45", rnd(0.86, 1.12)), 180); } },
+  brick(e) { e.courses(8, 122, 134, ["#8e5e4e", "#7c4e40", "#9a6a58"], "#6b5f58", { rough: 0.03 }); },
+  sandstone(e) { e.courses(3, 150, 220, TAN, "#4a3b26"); e.blotch(400, 8, "rgba(255,240,205,.12)", "rgba(80,55,25,.12)"); },
+  mossy_slab(e) { e.courses(3, 150, 220, ["#72746e", "#646660", "#7e8078"], "#23261e"); mossy(e, "#586b3c", 34); },
+  pale_wood(e) { planks(e, 6, "#ae9470"); },
+  farmland(e) { e.fill("#4a3524", 40); for (let j = 0; j < 6; j++) for (let k = 0; k < 6; k++) e.rect(0, j * 512 / 6 + 10 + k * 5, 512, 60 - k * 10, rgb("#6a4e36", 0.8 + k * 0.07), 70 + k * 30); e.blotch(500, 9, "rgba(160,120,80,.2)", "rgba(20,10,0,.25)"); e.pebbles(30, 7, ["#80705c"]); },
+  leaf_litter(e) { e.fill("#4a3c28", 70); e.blotch(200, 30, "rgba(120,95,60,.2)", "rgba(15,10,5,.3)"); e.blades(900, 26, 12, ["#8a6a35", "#74502b", "#6b6a38", "#9a6a30"]); },
+  straw(e) { e.fill("#7a663e", 60); e.blades(1900, 60, 4, ["#b09a5c", "#9c8448", "#c0aa6a"]); },
+  ash(e) { e.fill("#666264", 110); e.blotch(320, 40, "rgba(170,165,165,.14)", "rgba(20,18,20,.2)"); e.pebbles(50, 10, ["#3c393c", "#545054"]); },
+  obsidian(e) { facets(e, 70, 90, ["#35313f", "#2a2733", "#443e50"], "#0e0c12"); e.crack(6, "rgba(190,180,220,.35)", 2, 200, 40); },
+  crystal(e) { facets(e, 120, 64, ["#5f9aa8", "#4c8494", "#7ab4c0"], "#1c3a44"); e.crack(8, "rgba(225,250,255,.45)", 2, 220, 34); },
+});
+Object.assign(WALLS, {
+  mossy_stone(e) { WALLS.stone(e); mossy(e, "#586b3c", 40); },
+  sandstone(e) { e.courses(6, 160, 230, TAN, "#4e3e28", { square: 0.12, rough: 0.012 }); e.blotch(500, 9, "rgba(255,240,205,.12)", "rgba(80,55,25,.12)"); },
+  limestone(e) { e.courses(6, 130, 210, ["#b0a894", "#a49c88", "#bab29e"], "#56503f"); },
+  adobe(e) { e.fill("#a8805a", 130); e.blotch(420, 40, "rgba(225,180,130,.12)", "rgba(80,45,20,.12)"); e.crack(7, "rgba(70,40,20,.4)", 3, 70, 26); e.blades(160, 18, 2.5, ["#c8a878"]); },
+  white_plaster(e) { e.fill("#c8c2b2", 140); e.blotch(420, 30, "rgba(255,255,250,.12)", "rgba(110,100,80,.07)"); e.crack(3, "rgba(80,70,55,.3)", 2, 90, 22); },
+  timbered_brick(e) {
+    WALLS.brick(e);
+    const beam = (x, y, bw, bh) => { e.rect(x, y, bw, bh, "#4b3420", 235); e.grain(x, y, bw, bh, 10, bh > bw); };
+    for (const x of [-20, 236]) beam(x, 0, 40, e.h); for (const y of [0, 364, e.h - 40]) beam(0, y, e.w, 40);
+  },
+  pale_wood(e) { planks(e, 6, "#a68e68", true); },
+  blue_boards(e) { planks(e, 8, "#50697b", true); },
+  bamboo(e) {
+    e.fill("#2a2a12", 0); const b = e.w / 9;
+    for (let i = 0; i < 9; i++) { const tone = rnd(0.85, 1.12), off = rnd(0, 190); for (let k = 0; k < 6; k++) e.rect(i * b + 2 + k * 4, 0, b - 4 - k * 8, e.h, rgb("#9a9a54", tone * (0.68 + k * 0.08)), 80 + k * 28); for (let y = off; y < e.h; y += 192) e.rect(i * b + 1, y, b - 2, 9, rgb("#6e6c34", tone), 250); }
+  },
+  hide(e) { patches(e, "#8a6b4c"); },
+  bone(e) { FLOORS.bone(e); },
+  obsidian(e) { facets(e, 100, 95, ["#37323f", "#2b2833", "#474152"], "#0e0c12"); e.crack(8, "rgba(190,180,220,.35)", 2, 200, 40); },
+  crystal(e) { facets(e, 150, 78, ["#5c98a8", "#4a8294", "#78b4c2"], "#1c3a44"); e.crack(9, "rgba(225,250,255,.45)", 2, 220, 34); },
+  ice(e) { facets(e, 90, 120, ["#93b6c6", "#84a8ba", "#a6c6d4"], "#4c6c7e"); e.crack(16, "rgba(240,252,255,.6)", 2, 220, 40); },
+  lava_rock(e) { e.fill("#e07a2a", 20); for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) e.stone((i + (j % 2) / 2) * e.w / 5 + rnd(-10, 10), (j + 0.5) * e.h / 7 + rnd(-10, 10), rnd(48, 60), rnd(50, 62), pick(["#44373a", "#3a2f32", "#504044"]), { square: 0.8, rough: 0.2, sides: 8 }); },
+});
+Object.assign(ROOFS, {
+  blue_tile(e) { shingles(e, 6, 64, ["#46708f", "#3a6080", "#5480a0"], 0.6, 2); },
+  green_tile(e) { shingles(e, 6, 64, ["#527a60", "#456a52", "#60886c"], 0.6, 2); },
+  copper(e) { shingles(e, 4, 128, ["#64998a", "#568878", "#74a898"], 0.08, 2); e.blotch(160, 16, "rgba(170,220,200,.12)", "rgba(90,60,30,.12)"); },
+  gold(e) { shingles(e, 7, 64, ["#c09840", "#a88434", "#d0aa50"], 0.75, 2); },
+  moss(e) { shingles(e, 6, 64, ["#6a563e", "#5a4834"], 0.12, 2); mossy(e, "#5d713e", 46); },
+  snow(e) { shingles(e, 6, 85, ["#5e6874", "#525c68"], 0.15, 2); mossy(e, "#d0dade", 74); },
+  palm(e) { e.fill("#4c5028", 50); for (let j = 0; j < 8; j++) for (let i = 0; i < 110; i++) { const x = rnd(0, 512), y = j * 64 + rnd(-8, 8); e.line([[x, y], [x + rnd(-14, 14), y + rnd(56, 88)]], rgb("#868a50", rnd(0.65, 1.25)), rnd(4, 9), Math.round(rnd(90, 230))); } },
+  hide(e) { patches(e, "#7d6146"); },
+  planks(e) { planks(e, 6, "#785e46", false); },
+  bone(e) { shingles(e, 7, 57, ["#b0a486", "#a09476", "#bcb094"], 0.75, 2); },
+});
+// One flat colour for each of these, for a picture seen from too far away to paint: [floor, wall, roof]
+export const FLAT_COLOR = {
+  floor: { herringbone: "#8a6047", parquet: "#83603f", checker: "#7b7a77", hexagon: "#7d7a80", mosaic: "#a8976f", brick: "#83574a", sandstone: "#ab8d62", mossy_slab: "#646b56", pale_wood: "#a88d68", farmland: "#5d452f", leaf_litter: "#6b5231", straw: "#94804c", ash: "#5f5c5e", obsidian: "#35313f", crystal: "#5f9aa8" },
+  wall: { mossy_stone: "#667057", sandstone: "#b0905f", limestone: "#a8a08c", adobe: "#a8805a", white_plaster: "#c4beac", timbered_brick: "#77503f", pale_wood: "#a08662", blue_boards: "#4c6577", bamboo: "#94934f", hide: "#8a6b4c", bone: "#a89b7e", obsidian: "#37323f", crystal: "#5c98a8", ice: "#93b6c6", lava_rock: "#5a3a34" },
+  roof: { blue_tile: "#3f6484", green_tile: "#4b7058", copper: "#5f9484", gold: "#b48d3c", moss: "#5d6a3c", snow: "#ccd5da", palm: "#6f7440", hide: "#7d6146", planks: "#745a41", bone: "#a89b7e" },
+};
+
 const SIZES = { floor: [512, 512], wall: [512, 768], door: [512, 832], frame: [256, 256], roof: [512, 512] };
 const BUMP = { floor: 3, wall: 4, door: 3, frame: 4, roof: 4 };
 

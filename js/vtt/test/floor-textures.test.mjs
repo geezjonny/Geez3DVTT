@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
+import { FLOORS } from "../codetex.js";
 import { paintTile } from "../floor-textures.js";
 
 // A stand-in 2D context that writes down what was drawn.
@@ -10,7 +10,7 @@ function record(name) {
 }
 
 test("every floor material has its own pattern, the same each time", () => {
-  const list = /FLOOR_MATS = (\[[^\]]+\])/.exec(readFileSync(new URL("../tools.js", import.meta.url), "utf8"))[1], mats = JSON.parse(list);
+  const mats = Object.keys(FLOORS); // FLOOR_MATS in tools.js
   const drawn = mats.map(record), grit = record("nothing-by-this-name").length;
   assert.equal(new Set(drawn.map((d) => JSON.stringify(d))).size, mats.length);
   mats.forEach((m, i) => assert.ok(drawn[i].length > grit + 20, `${m} is only grit`));

@@ -1,5 +1,11 @@
 # Progress
 
+## 2026-12-29
+
+- **New from the kit:** 162 props (with a Cave group), 15 floors, 15 walls, 10 roofs, each with a flat pattern for the map view.
+- The lists of surfaces and of these props now come from the kit (`codetex.js`, `propmodels.js`), so new ones show up after `publish.py` without typing them here.
+- Checked: 314 tests pass, and GeezViewer's 63 buildings through the importer. Not tried on a live table.
+
 ## 2026-12-27
 
 - Figures, items and props now come from `GeezViewer/kit`: change them there, then run its `publish.py`. A test fails if the copy here is edited.

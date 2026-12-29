@@ -20,6 +20,7 @@ import { applyElevation } from "./elevation.js";
 import { paintAnim } from "./anim.js";
 import { hasParts } from "./vehicles.js";
 import { planClear, CLEAR_KINDS } from "./clear.js";
+import { FLAT_COLOR, FLOORS, ROOFS, WALLS } from "./codetex.js";
 import { put as rawPut } from "../store.js";
 
 const HINT = {
@@ -28,14 +29,14 @@ const HINT = {
   shell: "Drag over a building to put a roof on it. Right-click it to pick the roof.",
   label: "Click a cell to place a map label.", "obj:door": "Click or drag from one point to another to place doors.", room: "Drag to build a room.",
 };
-export const WALL_MATS = ["stone", "ashlar", "marble", "brick", "fieldstone", "plaster", "timber", "wood", "palisade", "cave", "hedge", "earth", "cobble", "iron"];
-export const FLOOR_MATS = ["stone", "slab", "cobble", "marble", "tile", "wood", "carpet", "dirt", "cave", "sand", "grass", "snow", "water", "mud", "shallow", "ice", "lava", "swamp", "bone", "void", "gravel", "moss", "iron"];
+export const WALL_MATS = Object.keys(WALLS);
+export const FLOOR_MATS = Object.keys(FLOORS);
 const matSel = (list) => `<select data-o="mat"><option value="">default</option>${list.map((m) => `<option value="${m}">${m}</option>`).join("")}</select>`;
 let wallsAround = true;   // the Floors window's "Draw walls around it" box
 let curMat = "", curMode = "", curElev = 5;   // the active window's choices
 const matOf = () => opt("mat")?.value || curMat;
-export const ROOF_MATS = ["thatch", "slate", "tile", "flat", "wood", "stone"];
-const FLOOR_COL = { thatch: "#c9a85c", slate: "#59636e", tile: "#b5532f", flat: "#77736c", wood: "#b88a52", stone: "#b5b2a8", slab: "#aaa69d", cobble: "#8f8a80", marble: "#d7d8d2", carpet: "#9a5364", dirt: "#856a4c", cave: "#635d61", iron: "#6f7882", gravel: "#a39a88", sand: "#e0cb8f", grass: "#8fae6a", snow: "#eef5f5", water: "#6aa3c2", mud: "#7a5f43", shallow: "#83b8c4", ice: "#cfe8f0", lava: "#d64b2f", swamp: "#64734b", bone: "#d8ceb0", void: "#252433", moss: "#718454", ashlar: "#9b9890", brick: "#9c5547", fieldstone: "#817c75", plaster: "#c8bca4", timber: "#80552e", palisade: "#69462c", hedge: "#50713f", earth: "#795b3f" };
+export const ROOF_MATS = Object.keys(ROOFS);
+const FLOOR_COL = { ...FLAT_COLOR.roof, ...FLAT_COLOR.wall, ...FLAT_COLOR.floor, thatch: "#c9a85c", slate: "#59636e", tile: "#b5532f", flat: "#77736c", wood: "#b88a52", stone: "#b5b2a8", slab: "#aaa69d", cobble: "#8f8a80", marble: "#d7d8d2", carpet: "#9a5364", dirt: "#856a4c", cave: "#635d61", iron: "#6f7882", gravel: "#a39a88", sand: "#e0cb8f", grass: "#8fae6a", snow: "#eef5f5", water: "#6aa3c2", mud: "#7a5f43", shallow: "#83b8c4", ice: "#cfe8f0", lava: "#d64b2f", swamp: "#64734b", bone: "#d8ceb0", void: "#252433", moss: "#718454", ashlar: "#9b9890", brick: "#9c5547", fieldstone: "#817c75", plaster: "#c8bca4", timber: "#80552e", palisade: "#69462c", hedge: "#50713f", earth: "#795b3f" };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = (p) => p + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
 // Floors, walls and doors may be drawn past the edge (the map grows to hold them), up to MAX_CELLS a side.
@@ -196,7 +197,7 @@ const kw = {};
 const remember = (kind, v) => { recent[kind] = [v, ...(recent[kind] || []).filter((x) => x !== v)].slice(0, 5); try { localStorage.setItem("vtt-recent-swatches", JSON.stringify(recent)); } catch { /* private mode */ } };
 const current = (k) => k === "elevation" ? curElev : KP[k].object ? palObj : KP[k].props ? palProp : bt.mats[k] || "default";
 const propGlyph = (k) => { const s = PROP_CATALOG[k]?.shape || "mark"; return s === "rect" ? "<rect x='4' y='8' width='24' height='16' rx='3'/><path d='M7 11l18 10'/>" : s === "round" ? "<circle cx='16' cy='16' r='11'/><circle cx='16' cy='16' r='5' fill='none'/>" : s === "leaf" ? "<circle cx='10' cy='17' r='8'/><circle cx='22' cy='13' r='8'/><circle cx='16' cy='16' r='2'/>" : s === "rock" ? "<path d='M3 23l5-15 14-3 7 14-10 5z'/>" : "<circle cx='16' cy='16' r='9'/><path d='M4 16h24M16 4v24'/>"; };
-const CAT_ORDER = ["Lights", "Traps", "Nature", "Dungeon", "Furniture", "Storage", "Magic", "Workshop & Shop", "Structures", "Decor", "Decals"];
+const CAT_ORDER = ["Lights", "Traps", "Nature", "Dungeon", "Cave", "Furniture", "Storage", "Magic", "Workshop & Shop", "Structures", "Decor", "Decals"];
 const isTrap = (v) => !!KINDS[v] && v !== "door";
 const chipHTML = (k, v) => KP[k].object || (KP[k].props && isTrap(v)) ? `<button type="button" class="swatch ico" data-v="${v}" title="${KINDS[v]?.label || v}">${OBJ_GLYPH[v] || "?"}</button>`
   : KP[k].props ? `<button type="button" class="swatch ico" data-v="${v}" title="${PROPS[v] || v}"><svg viewBox="0 0 32 32" aria-label="${PROPS[v] || v}">${propGlyph(v)}</svg></button>`

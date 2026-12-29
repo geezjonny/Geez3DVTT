@@ -23,6 +23,7 @@ import { cleanHero } from "./blockfolk-data.js";
 import { cleanCreature, PRESETS as MONSTERS } from "./blockcreature-data.js";
 import { SAYS, restOf, RESTS, conditionPose } from "./acts.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
+import { FLAT_COLOR } from "./codetex.js";
 import { propParts } from "./propmodels.js"; import { modelName } from "./propstate.js";
 import { SOURCES, statesOf, startOf } from "../puzzle/objects.js";
 import { animate, animKey, animPixels, moves } from "./anim.js";
@@ -307,7 +308,8 @@ const tone = (c) => { const col = new THREE.Color(c), hsl = col.getHSL({}); retu
 const mat = (c) => { if (!mats.has(c)) { const m = lit(new THREE.MeshLambertMaterial({ color: tone(c), flatShading: true })); m.userData.shared = true; mats.set(c, m); } return mats.get(c); };
 function carve(geo, amt) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), h = (k) => { const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + k * 19.3) * 43758.5453; return (n - Math.floor(n)) * 2 - 1; }; p.setXYZ(i, x + h(1) * amt, y + h(2) * amt, z + h(3) * amt); } p.needsUpdate = true; geo.computeVertexNormals(); return geo; }
 const boxGeo = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const ROOF_COL = { thatch: 0x8a7238, slate: 0x48505c, tile: 0x7a3a28, flat: 0x55524d, wood: 0x5a3a1c, stone: 0x6d6a78 }, ROOF_DEF = 0x6a3828;
+const flatHex = (list) => Object.fromEntries(Object.entries(list).map(([k, c]) => [k, parseInt(c.slice(1), 16)]));   // the kit's colours as numbers
+const ROOF_COL = { ...flatHex(FLAT_COLOR.roof), thatch: 0x8a7238, slate: 0x48505c, tile: 0x7a3a28, flat: 0x55524d, wood: 0x5a3a1c, stone: 0x6d6a78 }, ROOF_DEF = 0x6a3828;
 function roofMesh(a) {   // a gabled roof over a map rectangle: ridge along the long side, a little overhang, sitting on top of the walls
   const o = .25, w = a.w / U + 2 * o, d = a.h / U + 2 * o, hw = w / 2, hd = d / 2, alongX = w >= d, rh = Math.max(.6, Math.min(2.4, Math.min(w, d) * .4));
   const y0 = WALL_H, y1 = WALL_H + rh, V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -445,8 +447,8 @@ const party = () => Object.values(S.tokens).filter((t) => isPcToken(t) && !t.hid
 const occupied = () => [...new Set([nowLv(), ...party().map(lvOf)])].sort((a, b) => a - b);
 const seenByRules = (r) => visibleToPlayer(r, Object.values(S.map.fog || {}).filter(here), S.isGM, S.currentVisible, S.map.exploredEnabled !== false);
 const canExist = (r) => S.isGM || !r.hidden;
-const FLOOR_COL = { wood: "#6b4a2a", stone: "#6e6a72", slab: "#5e5b55", cobble: "#5d5566", marble: "#9a9a94", tile: "#7a4a3a", carpet: "#5a2a38", dirt: "#4a3a2a", cave: "#3a3438", iron: "#44525e", gravel: "#6a5f4c", sand: "#8a7648", grass: "#33502a", snow: "#aab4b8", water: "#1d4a62", shallow: "#3a6670", mud: "#4a321e", ice: "#6a98a8", lava: "#a02c14", swamp: "#33402a", bone: "#8a8270", void: "#0c0c14", moss: "#3a4a28" };
-const WALL_COL = { stone: 0x6a6672, ashlar: 0x6e6a66, marble: 0x8c8c86, brick: 0x6a362c, fieldstone: 0x56524e, plaster: 0x857a66, timber: 0x4a3018, wood: 0x5a3a1c, palisade: 0x3e2a1a, cave: 0x3c383a, hedge: 0x2c4024, earth: 0x4a3624, cobble: 0x4a4254, iron: 0x35444f };
+const FLOOR_COL = { ...FLAT_COLOR.floor, wood: "#6b4a2a", stone: "#6e6a72", slab: "#5e5b55", cobble: "#5d5566", marble: "#9a9a94", tile: "#7a4a3a", carpet: "#5a2a38", dirt: "#4a3a2a", cave: "#3a3438", iron: "#44525e", gravel: "#6a5f4c", sand: "#8a7648", grass: "#33502a", snow: "#aab4b8", water: "#1d4a62", shallow: "#3a6670", mud: "#4a321e", ice: "#6a98a8", lava: "#a02c14", swamp: "#33402a", bone: "#8a8270", void: "#0c0c14", moss: "#3a4a28" };
+const WALL_COL = { ...flatHex(FLAT_COLOR.wall), stone: 0x6a6672, ashlar: 0x6e6a66, marble: 0x8c8c86, brick: 0x6a362c, fieldstone: 0x56524e, plaster: 0x857a66, timber: 0x4a3018, wood: 0x5a3a1c, palisade: 0x3e2a1a, cave: 0x3c383a, hedge: 0x2c4024, earth: 0x4a3624, cobble: 0x4a4254, iron: 0x35444f };
 
 const imageCache = new Map();
 function cachedImage(url) {

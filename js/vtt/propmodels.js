@@ -1,5 +1,6 @@
 // Low-poly props as plain data: a few flat-shaded shapes each, which view3d.js merges into one mesh per kind.
 // 1 unit = one grid cell, y = 0 is the floor, +z is the front. Boxes and cylinders sit ON y; balls, rocks and rings are centred.
+import { more } from "./propmore.js";
 
 const box = (c, w, h, d, x = 0, y = 0, z = 0, rot) => ({ g: "box", c, a: [w, h, d], at: [x, y + h / 2, z], rot });
 const cyl = (c, r, h, x = 0, y = 0, z = 0, top = r, n = 7, rot) => ({ g: "cyl", c, a: [top, r, h, n], at: [x, y + h / 2, z], rot });
@@ -218,6 +219,11 @@ const MODELS = {
   blackship: () => [box(BLACK, 2.4, 0.7, 4.2, 0, 0), box(BLACK, 1.7, 0.7, 1.7, 0, 0, -2.1, [0, 0.785, 0]), box(DARK, 2.2, 0.08, 4.1, 0, 0.7), box(BLACK, 2.2, 0.6, 1.2, 0, 0.7, 1.7), box(DARK, 2.4, 0.08, 1.35, 0, 1.3, 1.7), each([-1.4, 0.3], (z) => [cyl(DARK, 0.09, 3.2, 0, 0.7, z, 0.05, 6), box(LINEN, 2.1, 1.1, 0.05, 0, 2.2, z + 0.08), box(DARK, 2.3, 0.08, 0.08, 0, 3.3, z + 0.08)]), box(RED, 0.5, 0.3, 0.02, 0.25, 3.9, 0.3), each([-1.22, 1.22], (x) => each([-1.0, 0, 1.0], (z) => box(IRON, 0.08, 0.22, 0.28, x, 0.28, z)))],
   rug: () => [box(RED, 0.92, 0.025, 0.92), box(BRASS, 0.7, 0.03, 0.7), box(RED, 0.52, 0.035, 0.52), box(BRASS, 0.2, 0.04, 0.2, 0, 0, 0, [0, 0.785, 0])],
 };
+
+// The larger half of the props, with what each is called and how it behaves: propmore.js
+const MORE = more({ box, cyl, cone, ball, rock, ring, glow, each, legs, top, fire, candle, bottle, mug, shelves, keg, wheel, skull, trunk, tufts, QUARTER, FLAT, ALONG_X, ALONG_Z, C: { WOOD, DARK, STONE, SLATE, IRON, BRASS, RED, LINEN, LEAF, LIME, BONE, STRAW, WATER, BLACK, PURPLE, FIRE, FLAME, CRYSTAL, GREEN } });
+for (const [kind, [, , model]] of Object.entries(MORE)) MODELS[kind] = model;
+export const MORE_PROPS = Object.fromEntries(Object.entries(MORE).map(([kind, [category, label, , extra = {}]]) => [kind, { category, label, size: [1, 1], ...extra }]));
 
 // Decals are a few flat patches on the floor.
 const patch = (c, r, x = 0, z = 0, y = 0, n = 7) => cyl(c, r, 0.008, x, 0.008 + y, z, r, n);

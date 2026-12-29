@@ -1,4 +1,5 @@
 // Light is built into things: these props, lava floors, and a token holding a torch. Pure: no DOM, Firebase, or VTT state.
+import { MORE_PROPS } from "./propmodels.js";
 const CELL = 40;
 // radius in cells; flame = [height, depth] in cells of a burning prop's fire, where the 3D view puts its halo and embers
 const lit = (radius, color, intensity, flame) => ({ radius, color, intensity, flame });
@@ -10,6 +11,8 @@ export const PROP_LIGHTS = {
   fireplace: lit(4, "#ff8a2a", 1.1, [.35, -.1]), hearth_oven: lit(2, "#ff8a2a", .8), forge: lit(3, "#ff8a2a", 1, [.75, -.08]),
   lamp, light: lamp, lamp_post: lamp, decal_rune_circle: rune, summoning_circle_stones: rune,
 };
+// The kit's newer lights: how far they reach follows from how strong they are.
+for (const [kind, { light }] of Object.entries(MORE_PROPS)) if (light) PROP_LIGHTS[kind] = lit(Math.min(5, Math.max(2, Math.round(light[1] * .6))), light[2] || "#ffb347", Math.min(1.2, .6 + light[1] * .07));
 
 // One glow per 2x2 block of lava, so a lake is not one light per square. A floor painted over lava puts it out.
 function lavaLights(floors) {
