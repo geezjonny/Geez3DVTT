@@ -45,6 +45,7 @@ export function visibilityFromHoles(holes) {
 }
 
 export function recordVisible(holes) {
+  if (!S.isGM && !(S.wallsIn && S.doorsIn)) return;   // still loading: without its doors a room would be seen, and remembered, through them
   const visible = visibilityFromHoles(holes); S.currentVisible = visible;
   const cells = current();
   if (S.isGM || S.map.exploredEnabled === false) return;

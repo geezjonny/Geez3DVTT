@@ -2,6 +2,9 @@
 
 ## 2026-12-29
 
+- Pixel look (still off by default, only on this PC): fog of war, player sight, secret doors, weather and wind.
+- Wind slider in the Weather window; it also slants the rain and snow of the normal look.
+- Fixed: while a player's page loaded, they could see through closed doors for a moment, and the map remembered it.
 - **Pixel look (first version):** `gm.html?look=pixel` draws the table with GeezCreateAPI (`js/vtt/pixelview.js`). GM only and off by default; it needs the GeezCreateAPI folder beside this one, so it does not work on the public site. Try it: `python -m http.server 8020` in the DnD folder.
 - Works: map, doors, props, floors, figures, dragging, ruler, ping, grid, top-down, first person. Checked: 315 tests and `tools/pixel-check.cjs` (a pretend table).
 - Left: fog and player sight (before any player may use it), vehicles, labels, damage, auras, effects. Not tried on a real campaign.

@@ -89,7 +89,7 @@ const loadedAt = Date.now();
     await rawPut("seeded", true);
   }
 })();
-for (const part of ["floors", "walls", "roofs", "shells", "props", "labels", "fog", "holes", "anims", "vehicles", "debris"]) watch(`map/${part}`, (v) => { S.map[part] = v || {}; drawMap(); drawObjects(); drawTokens(); carry(); document.dispatchEvent(new Event("vttvisibilitychange")); });
+for (const part of ["floors", "walls", "roofs", "shells", "props", "labels", "fog", "holes", "anims", "vehicles", "debris"]) watch(`map/${part}`, (v) => { S.map[part] = v || {}; if (part === "walls") S.wallsIn = true; drawMap(); drawObjects(); drawTokens(); carry(); document.dispatchEvent(new Event("vttvisibilitychange")); });
 function showLevel(lv) { S.level = S.map.level = lv; drawMap(); drawObjects(); drawTokens(); drawWalls(); document.dispatchEvent(new Event("levelchange")); }
 function followOwnFloor() {   // a player always looks at the floor their token is on
   const id = !S.isGM && myTokenId(); if (!id) return false;
@@ -129,7 +129,7 @@ async function retireLights(old) {
 }
 watch("objects", (v) => {
   const all = Object.entries(v || {}), old = all.filter(([, o]) => o.kind === "light");
-  const before = prevStates; S.objects = Object.fromEntries(all.filter(([, o]) => o.kind !== "light"));
+  const before = prevStates; S.doorsIn = true; S.objects = Object.fromEntries(all.filter(([, o]) => o.kind !== "light"));
   if (S.isGM && old.length) retireLights(old);
   if (before) for (const [id, o] of Object.entries(S.objects)) if (o.kind === "door" && before[id] && before[id] !== o.state && (S.isGM || visibleToPlayer(o, Object.values(S.map.fog || {}), false, S.currentVisible, S.map.exploredEnabled !== false))) play(o.state === "open" ? "door-open" : "door-close");
   prevStates = Object.fromEntries(Object.entries(S.objects).map(([id, o]) => [id, o.state]));
@@ -743,9 +743,9 @@ map.addEventListener("pointerup", release); map.addEventListener("pointercancel"
 // The 3D table: three.js loads once.
 const myTokenId = () => Object.keys(S.tokens).find((id) => isPcToken(S.tokens[id]) && canMove(id)) || null;   // players: their own token; GM: the first PC token
 let opening = null;
-// ?look=pixel (GM, this PC only) draws the table with GeezCreateAPI instead; see pixelview.js
-const viewFile = S.isGM && new URLSearchParams(location.search).get("look") === "pixel" ? "./pixelview.js" : "./view3d.js";
-const open3d = () => (opening ||= import(viewFile).then((v3d) => {
+// ?look=pixel draws the table with GeezCreateAPI instead, where that folder is served too (not on the public site); see pixelview.js
+const loadView = () => new URLSearchParams(location.search).get("look") === "pixel" ? import("./pixelview.js").catch((err) => { console.warn("Pixel look", err.message); return import("./view3d.js"); }) : import("./view3d.js");
+const open3d = () => (opening ||= loadView().then((v3d) => {
   v3d.open(); S.v3d = v3d; v3d.setControls(true);   // the bar tools (fit, ruler, ping) reach the scene through S.v3d
   document.dispatchEvent(new Event("view3dchange"));
 }).catch((err) => { opening = null; console.error(err); toast("The 3D table did not load. Check your connection and reload."); }));
