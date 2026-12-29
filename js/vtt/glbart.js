@@ -81,7 +81,8 @@ export function loadArt(THREE, lit) {
   const leafGeo = share(new THREE.BoxGeometry(1, 1, 0.6).translate(0.5, 0.5, 0));
 
   // Takes every square out of `cells` ("x,y" -> { mat, elev }) and returns one mesh per floor kind.
-  function floors(cells) {
+  // lift(x, y): the heights of a square's corners (nw, ne, se, sw), or nothing for a flat floor
+  function floors(cells, lift) {
     const paved = new Map();
     for (const [key, { mat, elev }] of cells) {
       if (!paved.has(mat)) paved.set(mat, []);
@@ -94,10 +95,18 @@ export function loadArt(THREE, lit) {
       squares.forEach(([x, y, up], i) => {
         const turn = (Math.abs(x * 7 + y * 13) % 4) & (mat === "wood" ? 2 : 3); // no rows; boards only turn end for end
         corners.forEach(([dx, dz], k) => { position.push(x + dx, up, y + dz); normal.push(0, 1, 0); uvs.push(...tex[(k + turn) % 4]); });
+        const high = lift?.(x, y);
+        if (high) { // a fan round the middle, so a slope is the same shape from every side
+          const at = position.length / 3 - 4, turned = [high[0], high[3], high[2], high[1]];
+          turned.forEach((h, k) => { position[(at + k) * 3 + 1] += h; }); position.push(x + 0.5, up + turned.reduce((a, h) => a + h / 4, 0), y + 0.5); normal.push(0, 1, 0); uvs.push(0.5, 0.5);
+          for (let k = 0; k < 4; k++) index.push(at + k, at + (k + 1) % 4, at + 4);
+          return;
+        }
         index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
       });
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.Float32BufferAttribute(position, 3)).setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3)).setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)).setIndex(index);
+      if (lift) geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, paint("floor", mat));
       mesh.receiveShadow = true;
       return mesh;
