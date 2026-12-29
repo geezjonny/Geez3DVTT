@@ -128,17 +128,17 @@ window.addEventListener('error',e=>{const v=document.getElementById('view');if(!
 <script type="module">
 import * as THREE from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
-import { RACES, CLASSES, HAIRS, BEARDS, HATS, STYLES, CAPES, ITEMS, HAIRC, EYES, SY1, SY2, UPI, PARTS, SLIDERS, cleanHero, switchHero, randomHero } from "./js/vtt/blockfolk-data.js";
-import { buildHero, makeMini, forgetMini, tex, applyPose } from "./js/vtt/blockfolk.js";
-import { EMOTES } from "./js/vtt/acts.js";
-import { creatorStore, say, onUndoKey, NO_ROOM, designFiles } from "./js/vtt/creator.js";
+import { RACES, CLASSES, HAIRS, BEARDS, HATS, STYLES, CAPES, ITEMS, HAIRC, EYES, SY1, SY2, UPI, PARTS, SLIDERS, cleanHero, switchHero, randomHero } from "./js/core/blockfolk-data.js";
+import { buildHero, makeMini, forgetMini, tex, applyPose } from "./js/core/blockfolk.js";
+import { EMOTES } from "./js/core/acts.js";
+import { creatorStore, say, onUndoKey, NO_ROOM, designFiles } from "./js/core/creator.js";
 const $=s=>document.querySelector(s);
 const store=creatorStore('blockfolk-party');
 const query=new URLSearchParams(location.search),token=query.get('token'); // opened from a token on the table
 // ?brick previews the same hero as the table's brick minifig; only projects that have that renderer offer it
-const brickHero=query.has('brick')?(await import('./js/vtt/brickhero.js').catch(()=>({}))).brickHero:null;
+const brickHero=query.has('brick')?(await import('./js/core/brickhero.js').catch(()=>({}))).brickHero:null;
 if(brickHero){$('#look').textContent=' Faceted version';$('#look').href=location.pathname;$('#look').hidden=false}
-else fetch('./js/vtt/brickhero.js',{method:'HEAD'}).then(r=>$('#look').hidden=!r.ok).catch(()=>{});
+else fetch('./js/core/brickhero.js',{method:'HEAD'}).then(r=>$('#look').hidden=!r.ok).catch(()=>{});
 const looks=[new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide}),new THREE.MeshBasicMaterial({vertexColors:true})];
 let shown=null; // the hero drawn as a mini, so its cached shapes can be let go
 let S=cleanHero({race:'Dwarf',cls:'Fighter',name:'Brannoc Ironvein',hairC:'#c94a2a',eye:'#3a6ab0'}),refs={},mini=null;

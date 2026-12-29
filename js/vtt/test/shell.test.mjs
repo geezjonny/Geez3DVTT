@@ -1,8 +1,8 @@
-import { splitRects } from "../shell.js";
+import { splitRects } from "../../core/shell.js";
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { footprint, wallMask, growLoops, pictureShape, pictureUV, moveFloor, shellLevels, shellLoops } from '../shell.js';
-import { buildRoof, ROOF_STYLES } from '../roofs.js';
+import { footprint, wallMask, growLoops, pictureShape, pictureUV, moveFloor, shellLevels, shellLoops } from '../../core/shell.js';
+import { buildRoof, ROOF_STYLES } from '../../core/roofs.js';
 import { planClear } from '../clear.js';
 import { buildFile, restorePlan } from '../scenefile.js';
 import { exportGeezMap } from '../geezmap-export.js';

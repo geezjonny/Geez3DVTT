@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { propParts } from "../propmodels.js"; import { modelName } from "../propstate.js";
+import { propParts } from "../../core/propmodels.js"; import { modelName } from "../propstate.js";
 
 const source = readFileSync(new URL("../draw.js", import.meta.url), "utf8");
 const kinds = [...new Set(source.match(/const PROP_NAMES = `([^`]+)`/)[1].split(" "))];

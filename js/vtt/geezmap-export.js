@@ -1,10 +1,10 @@
-import { doorKind, doorHalf } from "./door-segment.js";
+import { doorKind, doorHalf } from "../core/door-segment.js";
 import { mapLights } from "./light-types.js";
 // GeezMapper export: the VTT's scene state -> one `.geezmap.json` that is ALSO a Universal VTT (.dd2vtt).
 // Pure (no DOM, no Firebase) so it runs in Node tests. The geezmap half is what geezmap.js `parseGeezMap` reads;
 // the dd2vtt half (resolution / line_of_sight / portals / lights / image) is what any dd2vtt reader or
 // dd2vtt.js `parseDD2VTT` reads. See GeezForge/docs/geezsheets_bridge.md for the geezmap format.
-import * as SURFACES from "./codetex.js";
+import * as SURFACES from "../core/codetex.js";
 const CELL = 40;
 const FLOORS = new Set(Object.keys(SURFACES.FLOORS));
 const WALLS = new Set(Object.keys(SURFACES.WALLS));

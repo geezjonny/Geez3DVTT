@@ -1,6 +1,6 @@
 // GM map-building tools: the Build toolbar, its swatch windows, and drag/click handling for each tool.
-import { shellLevels } from "./shell.js";
-import { ROOF_STYLES } from "./roofs.js";
+import { shellLevels } from "../core/shell.js";
+import { ROOF_STYLES } from "../core/roofs.js";
 import { readAt } from "../store.js";
 import { put, patch } from "./undo.js";
 import { SOURCES, KINDS, newObject } from "../puzzle/index.js";
@@ -9,18 +9,18 @@ import { el, PROPS, PROP_CATALOG, drawObjects } from "./draw.js";
 import { renderPanel } from "./panel.js";
 import { floatWindow, addBarButton, toolbar, svg } from "./ui.js";
 import { generateDungeon } from "./gen.js";
-import { cutWall, segmentDoors, doorKind, doorHalf } from "./door-segment.js";
+import { cutWall, segmentDoors, doorKind, doorHalf } from "../core/door-segment.js";
 import { doorSeg } from "./reach.js";
 import { roomProps } from "./room.js";
 import { recentTokenRefs, tokenInitials, TOKEN_BASE, tokenFileName, artFor, cellsAround } from "./token-palette.js";
-import { randomHero } from "./blockfolk-data.js";
+import { randomHero } from "../core/blockfolk-data.js";
 import { loadArt } from "./tokenpics.js";
 import { grown, MAX_CELLS } from "./bounds.js";
 import { applyElevation } from "./elevation.js";
 import { paintAnim } from "./anim.js";
 import { hasParts } from "./vehicles.js";
 import { planClear, CLEAR_KINDS } from "./clear.js";
-import { FLAT_COLOR, FLOORS, ROOFS, WALLS } from "./codetex.js";
+import { FLAT_COLOR, FLOORS, ROOFS, WALLS } from "../core/codetex.js";
 import { put as rawPut } from "../store.js";
 
 const HINT = {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cutWall, segmentDoors, doorKind, doorHalf, doorSeg } from "../door-segment.js";
+import { cutWall, segmentDoors, doorKind, doorHalf, doorSeg } from "../../core/door-segment.js";
 
 test("snaps diagonal input to its dominant axis", () => {
   const s = segmentDoors({ x: 0, y: 0 }, { x: 125, y: 70 });

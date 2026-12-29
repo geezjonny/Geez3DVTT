@@ -1,7 +1,7 @@
 // node js/vtt/test/blockitem.test.mjs
 import assert from "node:assert/strict";
-import { CARDS } from "../cards.js";
-import { PRESETS, cleanItem, fromPreset, rollItem, empower, reshape } from "../blockitem-data.js";
+import { CARDS } from "../../core/cards.js";
+import { PRESETS, cleanItem, fromPreset, rollItem, empower, reshape } from "../../core/blockitem-data.js";
 
 for (const name of Object.keys(PRESETS)) assert.deepEqual(cleanItem(fromPreset(name)), fromPreset(name));
 let seed = 1;

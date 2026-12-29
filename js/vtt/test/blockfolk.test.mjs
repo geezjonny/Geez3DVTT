@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanHero, randomHero, RACES, CLASSES, SLIDERS } from "../blockfolk-data.js";
-import { PRESETS, MONSTER_COLORS } from "../blockcreature-data.js";
-import { RACE_PARTS, RACE_FACE } from "../raceparts-data.js";
+import { cleanHero, randomHero, RACES, CLASSES, SLIDERS } from "../../core/blockfolk-data.js";
+import { PRESETS, MONSTER_COLORS } from "../../core/blockcreature-data.js";
+import { RACE_PARTS, RACE_FACE } from "../../core/raceparts-data.js";
 
 test("a hero code keeps good values and replaces bad ones with defaults", () => {
   const h = cleanHero({ race: "Elf", cls: "Wizard", hat: "crown", top: "#112233", skin: "red", main: "<img>", junk: 1 });

@@ -1,5 +1,5 @@
 // Drawing: map objects, tokens. Reads shared state from state.js.
-import { doorKind, doorHalf, doorSeg } from "./door-segment.js";
+import { doorKind, doorHalf, doorSeg } from "../core/door-segment.js";
 import { $, S, mapSize } from "./state.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
 import { put } from "./undo.js";
@@ -11,7 +11,7 @@ import { mapLights, PROP_LIGHTS } from "./light-types.js";
 import { KINDS } from "../puzzle/objects.js";
 import { visibilityPolygon, blockingSegments, polygonPath } from "./vision.js";
 import { darknessFor } from "./atmosphere.js";
-import { MORE_PROPS } from "./propmodels.js";
+import { MORE_PROPS } from "../core/propmodels.js";
 
 
 const NS = "http://www.w3.org/2000/svg";

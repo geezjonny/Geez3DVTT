@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { savedItems, bagEntry } from "../blockitem-use.js";
-import { fromPreset, empower, cleanItem } from "../blockitem-data.js";
+import { fromPreset, empower, cleanItem } from "../../core/blockitem-data.js";
 import { addToBag } from "../lootroll.js";
 
 test("saved items are checked, and land in a bag with their story and design", () => {

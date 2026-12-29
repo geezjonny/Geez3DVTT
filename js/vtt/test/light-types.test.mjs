@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PROP_LIGHTS, mapLights, torchProps } from "../light-types.js";
-import { propParts } from "../propmodels.js";
+import { propParts } from "../../core/propmodels.js";
 
 test("every prop that shines has a model", () => {
   for (const kind of Object.keys(PROP_LIGHTS)) assert.ok(propParts(kind), kind);

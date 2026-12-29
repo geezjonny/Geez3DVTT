@@ -11,7 +11,7 @@ The file contains `{ "format": "blockfolk", "version": 1, "design": { ... } }`
 (or `"blockcreature"`), using the existing character code fields, without geometry.
 Copy code / Load code still use the original bare character codes.
 
-Copy these files from `js/vtt/`, keeping them together:
+Copy these files from `js/core/`, keeping them together:
 `creator.js`, `blockfolk-data.js`, `blockcreature-data.js`, `blockfolk.js`,
 `blockcreature.js`, `raceparts-data.js`, `monsterparts-data.js`, and `sphinxparts-data.js`. Supply three.js and its
 `three/addons/` imports through your game's bundler or import map (the creators
@@ -19,8 +19,8 @@ use three.js 0.170.0). No creator page or other VTT modules are needed.
 
 ```js
 import * as THREE from "three";
-import { parseDesignJSON } from "./js/vtt/creator.js";
-import { makeMini } from "./js/vtt/blockfolk.js";
+import { parseDesignJSON } from "./js/core/creator.js";
+import { makeMini } from "./js/core/blockfolk.js";
 
 // Run in a browser with your existing scene and render loop.
 const response = await fetch("./Brannoc_Ironvein.json");

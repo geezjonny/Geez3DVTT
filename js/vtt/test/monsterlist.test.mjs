@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MONSTER_LIST } from "../monsterlist-data.js";
-import { cleanCreature, MONSTER_PARTS, PRESETS } from "../blockcreature-data.js";
-import { folkHero, cleanHero } from "../blockfolk-data.js";
+import { MONSTER_LIST } from "../../core/monsterlist-data.js";
+import { cleanCreature, MONSTER_PARTS, PRESETS } from "../../core/blockcreature-data.js";
+import { folkHero, cleanHero } from "../../core/blockfolk-data.js";
 
 test("every listed monster uses only choices the maker has", () => {
   const names = Object.values(MONSTER_LIST).flatMap(Object.keys);

@@ -97,12 +97,12 @@ window.addEventListener('error',e=>{const v=document.getElementById('view');if(!
 </script>
 <script type="module">
 import * as THREE from "three";
-import { MONSTER_PARTS, MONSTER_SLIDERS, MONSTER_COLORS, PRESETS, cleanCreature, switchLimbs } from "./js/vtt/blockcreature-data.js";
-import { MONSTER_LIST } from "./js/vtt/monsterlist-data.js";
-import { makeMini, forgetMini } from "./js/vtt/blockfolk.js";
-import { brickMonster } from "./js/vtt/brickhero.js";
-import { creatorStore, say, onUndoKey, NO_ROOM, designFiles } from "./js/vtt/creator.js";
-import { EMOTES } from "./js/vtt/acts.js";
+import { MONSTER_PARTS, MONSTER_SLIDERS, MONSTER_COLORS, PRESETS, cleanCreature, switchLimbs } from "./js/core/blockcreature-data.js";
+import { MONSTER_LIST } from "./js/core/monsterlist-data.js";
+import { makeMini, forgetMini } from "./js/core/blockfolk.js";
+import { brickMonster } from "./js/core/brickhero.js";
+import { creatorStore, say, onUndoKey, NO_ROOM, designFiles } from "./js/core/creator.js";
+import { EMOTES } from "./js/core/acts.js";
 const $=s=>document.querySelector(s),view=$('#view'),store=creatorStore('blockcreature-saved');
 const brick=new URLSearchParams(location.search).has('brick'); // same monster codes, drawn in bricks
 if(brick){$('h1').textContent='Blockcreature Bricks';$('.lead').firstChild.textContent='Brick-built monsters. Start from a preset, then change anything. Each floor square is 5 ft. ';$('#look').textContent='Faceted version';$('#look').href=location.pathname}

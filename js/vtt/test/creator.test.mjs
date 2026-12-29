@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { creatorStore, designJSON, parseDesignJSON, designFiles } from "../creator.js";
-import { cleanHero, switchHero, RACES, CLASSES } from "../blockfolk-data.js";
-import { cleanCreature, fitToToken, switchLimbs, MONSTER_SLIDERS } from "../blockcreature-data.js";
+import { creatorStore, designJSON, parseDesignJSON, designFiles } from "../../core/creator.js";
+import { cleanHero, switchHero, RACES, CLASSES } from "../../core/blockfolk-data.js";
+import { cleanCreature, fitToToken, switchLimbs, MONSTER_SLIDERS } from "../../core/blockcreature-data.js";
 
 const memory = () => {
   const kept = new Map(), storage = { full: false, kept, getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { if (storage.full) throw new Error("full"); kept.set(k, String(v)); } };

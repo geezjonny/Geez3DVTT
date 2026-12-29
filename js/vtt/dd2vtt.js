@@ -2,7 +2,7 @@
 // of the browser, Firebase, and the rest of the VTT so it can be tested in Node.
 
 import { torchProps, mapLights } from "./light-types.js";
-import { doorSeg } from "./door-segment.js";
+import { doorSeg } from "../core/door-segment.js";
 import { MAX_CELLS } from "./bounds.js";
 import { asVehicle, shipsWithout, floorSlot } from "./vehicles.js";
 

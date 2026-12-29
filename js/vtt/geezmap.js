@@ -1,7 +1,7 @@
 import { applyDD2VTT } from "./dd2vtt.js";
 import { newObject, KINDS } from "../puzzle/objects.js";
-import { FLOORS, ROOFS, WALLS } from "./codetex.js";
-import { MORE_PROPS } from "./propmodels.js";
+import { FLOORS, ROOFS, WALLS } from "../core/codetex.js";
+import { MORE_PROPS } from "../core/propmodels.js";
 const CELL=40, finite=n=>typeof n==="number"&&Number.isFinite(n);
 const floors=Object.keys(FLOORS);
 const walls=Object.keys(WALLS);

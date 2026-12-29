@@ -1,4 +1,4 @@
-import { doorSeg } from "./door-segment.js";
+import { doorSeg } from "../core/door-segment.js";
 const EPSILON = 1e-7;
 const ANGLE_EPSILON = 1e-7;
 const CIRCLE_STEPS = 64;

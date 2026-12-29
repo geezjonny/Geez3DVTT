@@ -1,7 +1,7 @@
 // Blockitems at the table: the items this browser saved in blockitem.html, and how one is written in a bag or chest.
 // An item in play carries its whole design (`block` in a bag, `held` on a token, `item` on a prop), so every page can draw it.
-import { cleanItem, cardOf } from "./blockitem-data.js";
-import library from "./library.js";
+import { cleanItem, cardOf } from "../core/blockitem-data.js";
+import library from "../core/library.js";
 
 export function savedItems(storage = localStorage) {
   let list; try { list = JSON.parse(storage.getItem("blockitem-saved")); } catch { /* unreadable or blocked: none */ }

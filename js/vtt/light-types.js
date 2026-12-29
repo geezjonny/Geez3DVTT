@@ -1,5 +1,5 @@
 // Light is built into things: these props, lava floors, and a token holding a torch. Pure: no DOM, Firebase, or VTT state.
-import { MORE_PROPS } from "./propmodels.js";
+import { MORE_PROPS } from "../core/propmodels.js";
 const CELL = 40;
 // radius in cells; flame = [height, depth] in cells of a burning prop's fire, where the 3D view puts its halo and embers
 const lit = (radius, color, intensity, flame) => ({ radius, color, intensity, flame });

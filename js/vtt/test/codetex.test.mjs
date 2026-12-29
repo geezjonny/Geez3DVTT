@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FLAT_COLOR, WALLS, FLOORS, ROOFS, paintSurface } from "../codetex.js";
+import { FLAT_COLOR, WALLS, FLOORS, ROOFS, paintSurface } from "../../core/codetex.js";
 
 // Node has no canvas: a context that takes every call and hands back blank pixels.
 const pixels = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });

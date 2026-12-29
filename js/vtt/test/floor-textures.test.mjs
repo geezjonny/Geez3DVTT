@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FLOORS } from "../codetex.js";
+import { FLOORS } from "../../core/codetex.js";
 import { paintTile } from "../floor-textures.js";
 
 // A stand-in 2D context that writes down what was drawn.

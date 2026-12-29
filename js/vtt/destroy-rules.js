@@ -2,7 +2,7 @@
 // It takes the walls and floors where it lands and above, never below, and fells trees. Once COLLAPSE of a building's
 // ground-floor walls are gone, the rest of the building comes down with it.
 import { planClear, wallOutside } from "./clear.js";
-import { doorSeg } from "./door-segment.js";
+import { doorSeg } from "../core/door-segment.js";
 
 export const COLLAPSE = 0.3;
 export const TREES = ["tree", "pine_tree", "dead_tree"];

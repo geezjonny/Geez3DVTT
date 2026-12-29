@@ -1,5 +1,5 @@
 // What Build Controls > Clear removes, as database changes. Pure: no DOM, no Firebase.
-import { doorSeg } from "./door-segment.js";
+import { doorSeg } from "../core/door-segment.js";
 import { SOURCES } from "../puzzle/objects.js";
 
 export const CLEAR_KINDS = { "": "Everything", walls: "Walls", floors: "Floors", props: "Props", tokens: "Tokens" };

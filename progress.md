@@ -2,6 +2,9 @@
 
 ## 2026-12-29
 
+- **The shared files moved to `js/core/`**, written only by GeezViewer's `kit/publish.py`. Everything in `js/vtt/` is the table's own. Nothing should look different.
+- Checked: 315 tests, and every page loads without errors. Not tried on a live table with players.
+- Left: run the 3D drawing and the map format on GeezViewer's core too.
 - **New from the kit:** 162 props (with a Cave group), 15 floors, 15 walls, 10 roofs, each with a flat pattern for the map view.
 - The lists of surfaces and of these props now come from the kit (`codetex.js`, `propmodels.js`), so new ones show up after `publish.py` without typing them here.
 - `glbart.js` can lay floors over hills; only the fork `Geez3DVttTerrain` uses that, nothing changes here.

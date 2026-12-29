@@ -1,6 +1,6 @@
 
-import { FLOORS, ROOFS, WALLS } from "./codetex.js";
-import { MORE_PROPS } from "./propmodels.js";
+import { FLOORS, ROOFS, WALLS } from "../core/codetex.js";
+import { MORE_PROPS } from "../core/propmodels.js";
 
 export const REPLACE_VALUES = {
   wall: Object.keys(WALLS),

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { brickDesign } from "../blockfolk-port.js";
-import { RACES, CLASSES, HAIRS, BEARDS, STYLES } from "../blockfolk-data.js";
+import { brickDesign } from "../../core/blockfolk-port.js";
+import { RACES, CLASSES, HAIRS, BEARDS, STYLES } from "../../core/blockfolk-data.js";
 
 test("every race, class, hair, beard and outfit gets a value", () => {
   const whole = (hero) => { for (const [key, value] of Object.entries(brickDesign(hero))) assert.ok(value !== undefined && !Number.isNaN(value), `${JSON.stringify(hero)} ${key}`); };

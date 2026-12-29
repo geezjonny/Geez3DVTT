@@ -47,9 +47,9 @@ dialog input{background:#1b1a1f;color:inherit;border:1px solid #3a3742;padding:3
 <script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { FORMS, GUARDS, POMMELS, MATERIALS, SLIDERS, COLORS, PRESETS, MAX_POINTS, cleanItem, fromPreset, rollItem, cardOf, empower, reshape } from "./js/vtt/blockitem-data.js";
-import { buildItem, freeItem } from "./js/vtt/blockitem.js";
-import { CARDS } from "./js/vtt/cards.js";
+import { FORMS, GUARDS, POMMELS, MATERIALS, SLIDERS, COLORS, PRESETS, MAX_POINTS, cleanItem, fromPreset, rollItem, cardOf, empower, reshape } from "./js/core/blockitem-data.js";
+import { buildItem, freeItem } from "./js/core/blockitem.js";
+import { CARDS } from "./js/core/cards.js";
 
 const $ = s => document.querySelector(s), cap = s => s[0].toUpperCase() + s.slice(1);
 let sayTimer;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { companionAct, restOf, conditionPose } from "../acts.js";
+import { companionAct, restOf, conditionPose } from "../../core/acts.js";
 
 const sheet = { attacks: [{ name: "Longsword" }], spellcasting: { spells: [{ name: "Fire Bolt" }, { name: "Fireball" }] } };
 

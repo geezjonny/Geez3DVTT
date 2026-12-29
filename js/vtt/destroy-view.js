@@ -2,7 +2,7 @@
 // out the same pile from the saved pieces. Units are the table's: 1 = one square.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { propParts } from "./propmodels.js";
+import { propParts } from "../core/propmodels.js";
 import { STONE, WOOD, PLATE } from "./destroy-rules.js";
 
 const BW = 1 / 3 - 0.02, BH = 0.36;

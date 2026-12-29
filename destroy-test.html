@@ -8,10 +8,10 @@
 // 1 unit = 1 square = 40 map px, as in the app. Walls are cut by the app's own Clear code, trees are the app's models.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { propParts } from "./js/vtt/propmodels.js";
+import { propParts } from "./js/core/propmodels.js";
 import { planClear } from "./js/vtt/clear.js";
 import { brickArt } from "./js/vtt/brickart.js";
-import { loadArt } from "./js/vtt/glbart.js";
+import { loadArt } from "./js/core/glbart.js";
 
 const U = 40, H = 1.1, GAP = H + 0.14, $ = (id) => document.getElementById(id), rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; document.body.append(r.domElement);

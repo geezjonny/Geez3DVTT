@@ -14,23 +14,23 @@ import { visibleToPlayer } from "./visibility.js";
 import { isCurrentlyVisible } from "./explored-vtt.js";
 import { getRefImage } from "./refimage.js";
 import { doorSeg } from "./reach.js";
-import { doorKind } from "./door-segment.js";
-import { makeMini, itemOnGround } from "./blockfolk.js";
-import { cleanItem } from "./blockitem-data.js";
+import { doorKind } from "../core/door-segment.js";
+import { makeMini, itemOnGround } from "../core/blockfolk.js";
+import { cleanItem } from "../core/blockitem-data.js";
 import { makeDragon, mindBlast } from "./dragon.js";
 import { buildDebris } from "./destroy-view.js";
-import { cleanHero } from "./blockfolk-data.js";
-import { cleanCreature, PRESETS as MONSTERS } from "./blockcreature-data.js";
-import { SAYS, restOf, RESTS, conditionPose } from "./acts.js";
+import { cleanHero } from "../core/blockfolk-data.js";
+import { cleanCreature, PRESETS as MONSTERS } from "../core/blockcreature-data.js";
+import { SAYS, restOf, RESTS, conditionPose } from "../core/acts.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
-import { FLAT_COLOR } from "./codetex.js";
-import { propParts } from "./propmodels.js"; import { modelName } from "./propstate.js";
+import { FLAT_COLOR } from "../core/codetex.js";
+import { propParts } from "../core/propmodels.js"; import { modelName } from "./propstate.js";
 import { SOURCES, statesOf, startOf } from "../puzzle/objects.js";
 import { animate, animKey, animPixels, moves } from "./anim.js";
 import { vehicleImage, vehicleSolid } from "./mapimg.js";
 import { vehicleAt, pivotOf, turnOf, decks } from "./vehicles.js";
-import { shellLoops, shellLevels, shellMask, splitRects } from "./shell.js";
-import { buildRoof } from "./roofs.js";
+import { shellLoops, shellLevels, shellMask, splitRects } from "../core/shell.js";
+import { buildRoof } from "../core/roofs.js";
 import { buildHull } from "./hullmodel.js";
 import { floorTile, TILE } from "./floor-textures.js";
 import { BLOCKS, SCATTER, layFloor, scatterFloor } from "./floor-blocks.js";
@@ -133,18 +133,18 @@ const emberMaterial = (colour = "1.0, 0.25 + 0.45 * vLife, 0.05", spread = "0.18
 });
 
 // The painted look: walls, floors, doors and roofs drawn in code.
-const glb = (await import("./glbart.js")).loadArt(THREE, lit);
+const glb = (await import("../core/glbart.js")).loadArt(THREE, lit);
 // The brick look: floors, walls, doors and figures built from bricks instead. The GM picks it for the whole table; the
 // browser remembers it so the next load starts right, and ?look=brick or ?look=classic overrides it. The brick code
 // only loads when it is on.
 const chosenLook = new URLSearchParams(location.search).get("look") || stored("look", "classic");
 document.documentElement.dataset.look = chosenLook;
 const brick = chosenLook === "brick" ? (await import("./brickart.js")).brickArt(THREE, { lit, glb }) : null;
-const brickCreature = brick && (await import("./brickmini.js")).brickCreature;
+const brickCreature = brick && (await import("../core/brickmini.js")).brickCreature;
 const bakeFigure = brick && (await import("./bake.js")).bake; // one draw call per brick figure
 const bake = (group, ghost) => bakeFigure(group, ghost, ...(Q.blocks ? [0.03, 0.09] : [0.07, 0.12])); // rougher on the low setting
 // heroes become Blockfolk 2 minifigs; if their STL files do not load, they keep the old figure
-const { brickHero, brickMonster } = brick ? await import("./brickhero.js").catch((e) => (console.warn("brick heroes", e.message), {})) : {};
+const { brickHero, brickMonster } = brick ? await import("../core/brickhero.js").catch((e) => (console.warn("brick heroes", e.message), {})) : {};
 
 /* ---------------- scene, renderer, camera ---------------- */
 const scene = new THREE.Scene(); scene.background = new THREE.Color(); scene.fog = new THREE.Fog(0x000000, 40, 120);

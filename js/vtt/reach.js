@@ -1,6 +1,6 @@
 // Movement limits for players: tokens can't cross walls or closed doors/windows.
 // Cells are 40px, tokens sit on cell centres; a step is blocked if the line between two cell centres touches a wall.
-import { doorSeg } from "./door-segment.js";
+import { doorSeg } from "../core/door-segment.js";
 import { S, mapSize } from "./state.js";
 
 const ccw = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);

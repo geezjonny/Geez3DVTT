@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
-import { MONSTER_PARTS } from "../monsterparts-data.js";
-import { PARTS as SPHINX } from "../sphinxparts-data.js";
+import { MONSTER_PARTS } from "../../core/monsterparts-data.js";
+import { PARTS as SPHINX } from "../../core/sphinxparts-data.js";
 
 const root = new URL("../../../", import.meta.url);
 
@@ -50,7 +50,7 @@ test("the shared converter reproduces both data files byte for byte", () => {
       execFileSync(process.execPath, ["tools/blockbench-parts.cjs", `art/${source}.bbmodel`, out, ...args], { cwd: fileURLToPath(root) });
       // Git on Windows may check the data file out with CRLF
       const text = (file) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
-      assert.equal(text(out), text(new URL(`js/vtt/${data}-data.js`, root)));
+      assert.equal(text(out), text(new URL(`js/core/${data}-data.js`, root)));
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
