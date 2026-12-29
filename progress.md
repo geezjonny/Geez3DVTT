@@ -2,6 +2,9 @@
 
 ## 2026-12-29
 
+- **Pixel look (first version):** `gm.html?look=pixel` draws the table with GeezCreateAPI (`js/vtt/pixelview.js`). GM only and off by default; it needs the GeezCreateAPI folder beside this one, so it does not work on the public site. Try it: `python -m http.server 8020` in the DnD folder.
+- Works: map, doors, props, floors, figures, dragging, ruler, ping, grid, top-down, first person. Checked: 315 tests and `tools/pixel-check.cjs` (a pretend table).
+- Left: fog and player sight (before any player may use it), vehicles, labels, damage, auras, effects. Not tried on a real campaign.
 - New from the core: 13 items (ring to key) and faces for characters. GeezViewer is now called GeezCreateAPI.
 - Checked: all tests pass.
 - **The shared files moved to `js/core/`**, written only by GeezViewer's `kit/publish.py`. Everything in `js/vtt/` is the table's own. Nothing should look different.

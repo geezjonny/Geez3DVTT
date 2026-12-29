@@ -743,7 +743,9 @@ map.addEventListener("pointerup", release); map.addEventListener("pointercancel"
 // The 3D table: three.js loads once.
 const myTokenId = () => Object.keys(S.tokens).find((id) => isPcToken(S.tokens[id]) && canMove(id)) || null;   // players: their own token; GM: the first PC token
 let opening = null;
-const open3d = () => (opening ||= import("./view3d.js").then((v3d) => {
+// ?look=pixel (GM, this PC only) draws the table with GeezCreateAPI instead; see pixelview.js
+const viewFile = S.isGM && new URLSearchParams(location.search).get("look") === "pixel" ? "./pixelview.js" : "./view3d.js";
+const open3d = () => (opening ||= import(viewFile).then((v3d) => {
   v3d.open(); S.v3d = v3d; v3d.setControls(true);   // the bar tools (fit, ruler, ping) reach the scene through S.v3d
   document.dispatchEvent(new Event("view3dchange"));
 }).catch((err) => { opening = null; console.error(err); toast("The 3D table did not load. Check your connection and reload."); }));
