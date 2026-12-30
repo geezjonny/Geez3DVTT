@@ -246,7 +246,7 @@ function drawGrid() {
 }
 let moved = null; // the outline of a prop while it is dragged; the prop itself follows once it is saved
 export function dragPiece(type, id, to) { moved = wipe(moved); if (type === "vehicle") return; const x = X(to.x), z = Z(to.y), r = 0.45; moved = lines([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r], [x - r, z - r]]); clearTimeout(dragPiece.off); dragPiece.off = setTimeout(() => { moved = wipe(moved); }, 1500); }
-export function shipPicture() { throw Error("Ships can only be photographed in the Classic or Bricks look."); }
+export function shipPicture() { throw Error("Ships can only be photographed in the Classic look."); }
 
 /* ---------------- the loop ---------------- */
 const calm = matchMedia("(prefers-reduced-motion: reduce)");

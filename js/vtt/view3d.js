@@ -20,7 +20,6 @@ import { cleanItem } from "../core/blockitem-data.js";
 import { makeDragon, mindBlast } from "./dragon.js";
 import { buildDebris } from "./destroy-view.js";
 import { cleanHero } from "../core/blockfolk-data.js";
-import { cleanCreature, PRESETS as MONSTERS } from "../core/blockcreature-data.js";
 import { SAYS, restOf, RESTS, conditionPose } from "../core/acts.js";
 import { CONDITIONS, conditionsOf } from "./conditions.js";
 import { FLAT_COLOR } from "../core/codetex.js";
@@ -134,17 +133,6 @@ const emberMaterial = (colour = "1.0, 0.25 + 0.45 * vLife, 0.05", spread = "0.18
 
 // The painted look: walls, floors, doors and roofs drawn in code.
 const glb = (await import("../core/glbart.js")).loadArt(THREE, lit);
-// The brick look: floors, walls, doors and figures built from bricks instead. The GM picks it for the whole table; the
-// browser remembers it so the next load starts right, and ?look=brick or ?look=classic overrides it. The brick code
-// only loads when it is on.
-const chosenLook = new URLSearchParams(location.search).get("look") || stored("look", "classic");
-document.documentElement.dataset.look = chosenLook;
-const brick = chosenLook === "brick" ? (await import("./brickart.js")).brickArt(THREE, { lit, glb }) : null;
-const brickCreature = brick && (await import("../core/brickmini.js")).brickCreature;
-const bakeFigure = brick && (await import("./bake.js")).bake; // one draw call per brick figure
-const bake = (group, ghost) => bakeFigure(group, ghost, ...(Q.blocks ? [0.03, 0.09] : [0.07, 0.12])); // rougher on the low setting
-// heroes become Blockfolk 2 minifigs; if their STL files do not load, they keep the old figure
-const { brickHero, brickMonster } = brick ? await import("../core/brickhero.js").catch((e) => (console.warn("brick heroes", e.message), {})) : {};
 
 /* ---------------- scene, renderer, camera ---------------- */
 const scene = new THREE.Scene(); scene.background = new THREE.Color(); scene.fog = new THREE.Fog(0x000000, 40, 120);
@@ -193,32 +181,10 @@ function init() {
   host = document.createElement("div"); host.id = "view3d"; host.hidden = true; document.body.append(host);
   const vignette = document.createElement("div"); vignette.className = "v3-vignette"; host.append(vignette);
   const opts = document.createElement("div"); opts.className = "v3-opts";
-  opts.innerHTML = `<label>Quality <select><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>${S.isGM ? '<label>Look <select data-pick="look"><option value="classic">Classic</option><option value="brick">Bricks</option></select></label><label>Walls <input type="range" min="0.25" max="2.4" step="0.05"></label>' : ""}`;
+  opts.innerHTML = `<label>Quality <select><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>${S.isGM ? '<label>Walls <input type="range" min="0.25" max="2.4" step="0.05"></label>' : ""}`;
   document.body.append(opts); // above the top-down input layer
   opts.addEventListener("pointerdown", (e) => e.stopPropagation());
   const q = opts.querySelector("select"), h = opts.querySelector("input"); q.value = choice;
-  const looks = opts.querySelector('[data-pick="look"]');
-  let saving = false;
-  const follow = (want) => { // everything is built differently, so the page starts over
-    keep("look", want);
-    if (stored("look", "") !== want) return; // a browser that won't remember it would reload for ever
-    const url = new URL(location.href); url.searchParams.delete("look");
-    history.replaceState(null, "", url); location.reload();
-  };
-  if (looks) {
-    looks.value = brick ? "brick" : "classic";
-    looks.addEventListener("change", async () => {
-      saving = true; // reload only once the table has it
-      await put("look", looks.value);
-      follow(looks.value);
-    });
-  }
-  watch("look", (v) => {
-    if (saving || new URLSearchParams(location.search).has("look")) return;
-    if (v == null && S.isGM) return put("look", brick ? "brick" : "classic"); // first time: share what this GM sees
-    const want = v === "brick" ? "brick" : "classic";
-    if (want !== (brick ? "brick" : "classic")) follow(want);
-  });
   q.addEventListener("change", () => { choice = q.value; keep("quality", choice); setLevel(choice === "auto" ? guessQuality() : choice); q.blur(); });
   h?.addEventListener("change", () => { put("wallHeight", Number(h.value)); h.blur(); });
   watch("wallHeight", (v) => { // one height for the whole table, set by the GM
@@ -670,10 +636,9 @@ function buildFloor(bottom) {
   for (const a of Object.values(S.map.vehicles || {})) { const img = here(a) && vehicleImage(a); if (img) sg.drawImage(img, (a.x / U - x0) * kx, (a.y / U - y0) * ky, a.w / U * kx, a.h / U * ky); }
   for (const a of Object.values(S.map.floors || {})) if (here(a) && onShip(a)) { sg.fillStyle = FLOOR_COL[a.mat] || "#5c5346"; sg.fillRect((a.x / U - x0) * kx, (a.y / U - y0) * ky, a.w / U * kx, a.h / U * ky); }
   try { sampler = sg.getImageData(0, 0, small.width, small.height); } catch { sampler = null; } // a picture from another site may not be readable
-  if (!brick) ground(floorRoot, moving(lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, map: floorTexture(canvas), alphaTest: bottom ? 0 : 0.5 })), nowLv())).receiveShadow = true;
-  if (bottom) { slab(floorRoot); if (brick) floorRoot.children.at(-1).position.y -= 0.2; }   // out of the way of sunken water
-  if (brick) buildBrickFloors(floorRoot, bottom, canvas);
-  else if (blocksOn() || glb) buildFloorBlocks(floorRoot, nowLv(), groundFloors(nowLv()), true);
+  ground(floorRoot, moving(lit(new THREE.MeshLambertMaterial({ color: 0xe8e2d8, map: floorTexture(canvas), alphaTest: bottom ? 0 : 0.5 })), nowLv())).receiveShadow = true;
+  if (bottom) slab(floorRoot);
+  if (blocksOn() || glb) buildFloorBlocks(floorRoot, nowLv(), groundFloors(nowLv()), true);
   for (const a of Object.values(S.map.floors || {}).filter((a) => here(a) && Number(a.elev))) {
     const e = a.elev / U, m = new THREE.Mesh(boxGeo(a.w / U, Math.max(0.04, Math.abs(e)), a.h / U), glb ? glb.skin(lit(new THREE.MeshLambertMaterial()), "floor", a.mat) : mat(parseInt((FLOOR_COL[a.mat] || "#5c5346").slice(1), 16)));
     m.position.set((a.x + a.w / 2) / U, e / 2, (a.y + a.h / 2) / U); m.receiveShadow = true; floorRoot.add(m);
@@ -715,20 +680,6 @@ function buildFloorBlocks(into, lv, floors, ground) {
     if (mesh) mesh.receiveShadow = true;
   }
 }
-// The current floor as bricks. Squares with no floor get a studded plate printed with the map picture or placed images
-// (from the flat floor canvas); with no art, the bottom floor gets a bare baseplate.
-function buildBrickFloors(into, bottom, canvas) {
-  const art = !!pictureOf(nowLv()) || Object.values(S.map.images || {}).some((a) => a?.url && here(a));
-  const cells = new Map(), { cols, rows, x: x0, y: y0 } = mapSize();
-  const each = (a, f) => { for (let y = Math.floor(a.y / U); y < (a.y + a.h) / U; y++) for (let x = Math.floor(a.x / U); x < (a.x + a.w) / U; x++) f(`${x},${y}`); };
-  if (bottom || art) {
-    each({ x: x0 * U, y: y0 * U, w: cols * U, h: rows * U }, (k) => cells.set(k, { mat: null, elev: 0 }));
-    for (const a of Object.values(S.map.holes || {}).filter(here)) each(a, (k) => cells.delete(k));
-  }
-  for (const a of groundFloors(nowLv())) each(a, (k) => cells.set(k, { mat: a.mat, elev: Number(a.elev) || 0 }));
-  const bare = art ? brick.picture(floorTexture(canvas), mapSize(), bottom) : S.map.blank ? "#6b6f76" : "#3d3f45";
-  brick.floors(into, cells, { bare, studs: Q.blocks });
-}
 // A wooden wall: long level planks over a dark core, with a top beam. No stone wear.
 const BARE_WALL = "plaster"; // painted look: walls nobody gave a material, such as imported ones
 function wallPlanks([x1, z1, x2, z2], H, rnd, into) {
@@ -745,7 +696,7 @@ function wallPlanks([x1, z1, x2, z2], H, rnd, into) {
 function buildWalls(H) {
   const blocks = [], boards = [], posts = [], spires = [], rnd = random(7), moss = new THREE.Color(0x1f2b16), pieces = new Map(); // pieces: GLB model -> where
   const piece = (model, m) => { if (!pieces.has(model)) pieces.set(model, []); pieces.get(model).push({ m }); };
-  for (const { seg: [x1, z1, x2, z2], mat: m } of brick ? [] : data.walls) {
+  for (const { seg: [x1, z1, x2, z2], mat: m } of data.walls) {
     const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz), ry = along(dx, dz);
     if (len < 0.01) continue;
     if (glb) { // the GLB wall is 1 long and 1.5 high
@@ -786,8 +737,7 @@ function buildWalls(H) {
     const c = stone(x, z, rnd), spin = rnd() * 6; posts.push({ m: matrix(x, h / 2, z, spin, r, h, r), c }); spires.push({ m: matrix(x, h + 0.13 * r, z, spin, r, r, r), c: c.clone().multiplyScalar(0.75) }); };
   if (!glb) for (const { x, z, dirs } of joints.values()) if (dirs.length !== 2 || dirs[0][0] * dirs[1][0] + dirs[0][1] * dirs[1][1] > -0.9) post(x, z, 1, H + 0.16);
   const frameModel = glb?.frame;
-  if (brick) brick.walls(world, data.walls, data.doors, H, mapSize(), BARE_WALL);
-  else if (glb) for (const { seg: [x1, z1, x2, z2], kind, window } of data.doors) if (kind !== "secret" && !window) piece(frameModel, matrix((x1 + x2) / 2, 0, (z1 + z2) / 2, along(x2 - x1, z2 - z1), Math.hypot(x2 - x1, z2 - z1), H / 1.5, 1));
+  if (glb) for (const { seg: [x1, z1, x2, z2], kind, window } of data.doors) if (kind !== "secret" && !window) piece(frameModel, matrix((x1 + x2) / 2, 0, (z1 + z2) / 2, along(x2 - x1, z2 - z1), Math.hypot(x2 - x1, z2 - z1), H / 1.5, 1));
   if (!glb) for (const d of data.doors) if (d.kind !== "secret") { post(d.seg[0], d.seg[1], 0.85, H + 0.2); post(d.seg[2], d.seg[3], 0.85, H + 0.2); }
   for (const d of data.doors.filter((d) => !glb && d.kind === "arch")) { // an open archway: lintel and two stepped shoulders
     const [x1, z1, x2, z2] = d.seg, len = Math.hypot(x2 - x1, z2 - z1), c = stone((x1 + x2) / 2, (z1 + z2) / 2, rnd, d.o.mat);
@@ -798,7 +748,7 @@ function buildWalls(H) {
   for (const d of data.doors.filter((d) => d.kind === "curtain")) blocks.push({ m: onSeg(d.seg, H * 0.98, 0.05, 0.05), c: new THREE.Color(0x6b5430) }); // the rod
   if (glb) for (const d of data.doors.filter((d) => d.window)) { // sill and lintel in the wall it sits in
     const near = (w) => [0, 2].some((i) => [0, 2].some((k) => Math.hypot(w.seg[i] - d.seg[k], w.seg[i + 1] - d.seg[k + 1]) < 0.1));
-    instances(boxGeo(1, 1, 1), glb.skin(lit(new THREE.MeshLambertMaterial()), "wall", d.o.mat || data.walls.find(near)?.mat || BARE_WALL), [{ m: onSeg(d.draw, H * 0.18, H * 0.36, brick ? 0.34 : 0.2) }, { m: onSeg(d.draw, H * 0.92, H * 0.16, brick ? 0.34 : 0.2) }]);
+    instances(boxGeo(1, 1, 1), glb.skin(lit(new THREE.MeshLambertMaterial()), "wall", d.o.mat || data.walls.find(near)?.mat || BARE_WALL), [{ m: onSeg(d.seg, H * 0.18, H * 0.36, 0.2) }, { m: onSeg(d.seg, H * 0.92, H * 0.16, 0.2) }]);
   }
   for (const d of data.doors.filter((d) => !glb && d.window)) { // windows share the stone: sill and lintel
     const x = (d.seg[0] + d.seg[2]) / 2, z = (d.seg[1] + d.seg[3]) / 2;
@@ -819,7 +769,7 @@ const doorOpen = (id) => isOpenDoor(S.objects[id]);
 const lifts = (d) => d.kind === "portcullis";
 const seeThrough = (d) => d.kind === "portcullis" || d.kind === "bars";
 function doorMatrix(d, H, side = 0) { // side: the second leaf of a double door, hinged at the far end
-  const [x1, z1, x2, z2] = d.draw, dx = x2 - x1, dz = z2 - z1, s = swings.get(d.id) || 0, len = Math.hypot(dx, dz);
+  const [x1, z1, x2, z2] = d.seg, dx = x2 - x1, dz = z2 - z1, s = swings.get(d.id) || 0, len = Math.hypot(dx, dz);
   if (lifts(d)) return matrix(x1, s * H * 0.85, z1, along(dx, dz), len, H * 0.95, 0.07);
   if (d.kind === "curtain") return matrix(x1, 0, z1, along(dx, dz), len * (1 - s * 0.8), H * 0.95, 0.12); // drawn aside
   if (d.kind !== "double") return matrix(x1, 0, z1, along(dx, dz) + s * 1.75, len, H * 0.95, 0.12);
@@ -868,8 +818,8 @@ function buildDoors(H) {
   const panes = [];
   for (const d of data.doors.filter((d) => d.window && !doorOpen(d.id))) {
     const len = Math.hypot(d.seg[2] - d.seg[0], d.seg[3] - d.seg[1]);
-    panes.push({ m: onSeg(d.draw, H * 0.6, H * 0.48, 0.04, 0.96) }, { m: onSeg(d.draw, H * 0.6, H * 0.04, 0.1, 0.96) });
-    for (let i = 1; i < Math.round(len); i++) panes.push({ m: onSeg(part(d.draw, i / len - 0.025 / len, i / len + 0.025 / len), H * 0.6, H * 0.48, 0.1) });
+    panes.push({ m: onSeg(d.seg, H * 0.6, H * 0.48, 0.04, 0.96) }, { m: onSeg(d.seg, H * 0.6, H * 0.04, 0.1, 0.96) });
+    for (let i = 1; i < Math.round(len); i++) panes.push({ m: onSeg(part(d.seg, i / len - 0.025 / len, i / len + 0.025 / len), H * 0.6, H * 0.48, 0.1) });
   }
   instances(boxGeo(1, 1, 1), lit(new THREE.MeshLambertMaterial({ color: 0x2a3648, emissive: 0x40200a, transparent: true, opacity: 0.75, depthWrite: false })), panes, { shadows: false });
 }
@@ -966,7 +916,6 @@ function plan(lv) {
   const doors = Object.entries(S.objects).filter(([, o]) => o.kind === "door" && lvOf(o) === lv && Number.isFinite(o.x)).map(([id, o]) => ({
     id, o, kind: doorKind(o), window: !!(o.win || o.doorKind === "window"), seg: doorSeg(o).map((v) => v / U)
   }));
-  for (const d of doors) d.draw = brick ? brick.onRow(d.seg, mapSize()) : d.seg;   // where the leaf is drawn
   const cutters = doors.map((d) => d.o), walls = [], gone = [];   // hidden walls block nothing; only the GM sees them
   for (const [id, w] of Object.entries(S.map.walls || {})) if (lvOf(w) === lv) for (const p of wallPieces(w, cutters)) (w.hidden ? gone : walls).push({ id, mat: w.mat, seg: p.map((v) => v / U) });
   for (const d of doors) if (d.kind === "secret" && !isOpenDoor(d.o)) walls.push({ id: null, door: d.id, mat: d.o.mat, seg: d.seg }); // a secret door looks like wall
@@ -1040,7 +989,7 @@ function buildRubble() {
       blasts.set(id, fresh ? performance.now() : -1e9);
       if (fresh) quakeUntil = performance.now() + QUAKE_MS * (d.fell ? 4 : 1.5);
     }
-    const made = buildDebris(d, { bricks: !!brick, gap: floorGap(), material: (color) => lit(new THREE.MeshLambertMaterial({ flatShading: true, ...(color && { color }) })) });
+    const made = buildDebris(d, { gap: floorGap(), material: (color) => lit(new THREE.MeshLambertMaterial({ flatShading: true, ...(color && { color }) })) });
     made.group.position.y = (lvOf(d) - nowLv()) * floorGap(); world.add(made.group);
     const step = () => { if (!made.group.parent?.parent || !made.pose((performance.now() - blasts.get(id)) / 1000)) anims.delete(step); renderer.shadowMap.needsUpdate = true; dirty = true; };
     if (made.pose((performance.now() - blasts.get(id)) / 1000)) anims.add(step);
@@ -1087,13 +1036,6 @@ function buildStatic() {
     if (S.isGM && !town) m.material = lit(new THREE.MeshLambertMaterial({ color: m.material.color, transparent: true, opacity: 0.3, depthWrite: false, flatShading: true }));
     else m.castShadow = true;
     if (fp) m.material = lit(new THREE.MeshLambertMaterial({ color: m.material.color, side: THREE.DoubleSide, flatShading: true }));   // seen from inside
-    if (brick) {
-      const old = m.material;
-      m.material = glb.skin(lit(new THREE.MeshLambertMaterial({ color: old.color, transparent: old.transparent, opacity: old.opacity, depthWrite: old.depthWrite })), "roof", a.mat, true);
-      const plates = brick.roof([m]);
-      m.geometry.dispose(); roofs.push({ a, m: plates }); world.add(plates);
-      continue;
-    }
     if (glb) { if (m.material.userData.shared) m.material = lit(new THREE.MeshLambertMaterial({ color: m.material.color, flatShading: true })); glb.roof(m.material, a.mat); }
     roofs.push({ a, m }); world.add(m);
   }
@@ -1108,25 +1050,13 @@ function buildStatic() {
       if (cached) disposeTree(cached.group);
       const group = buildRoof(THREE, { ...a, parts: parts || [], loops: loops || [], floors }, { deep: floorGap() });
       if (!flat) group.position.set(a.x / U, 0, a.y / U);
-      const tops = [], strips = [], stacks = [];   // roofs, their shingle strips and chimneys, for the brick look
       group.traverse(o => {
         if (!o.material) return;
         const old = o.material;
         o.material = lit(new THREE.MeshLambertMaterial({ color: old.color, side: old.side, flatShading: true, emissive: old.emissive }));   // solid for everyone: the GM lifts the roof with Open top
         if (glb && old.userData.skin) glb.skin(o.material, ...old.userData.skin, true);
-        if (brick && old.userData.skin?.[0] === "roof") tops.push(o);
-        if (brick && o.name === "batten") strips.push(o);
-        if (brick && o.name === "chimney") stacks.push(o);
         old.dispose(); o.castShadow = o.receiveShadow = true;
       });
-      if (tops.length) {
-        group.updateMatrixWorld(true);
-        const plates = brick.roof(tops);
-        plates.position.copy(group.position).negate();   // built in table coordinates, then hung on the building
-        for (const o of stacks) plates.add(brick.chimney(o));
-        for (const o of [...tops, ...strips, ...stacks]) o.removeFromParent();   // geometry is shared with the walls
-        group.add(plates);
-      }
       cached = { sig, group }; shellCache.set(id, cached);
     }
     cached.group.position.y = (lv0 - nowLv()) * floorGap(); world.add(cached.group);
@@ -1327,17 +1257,6 @@ function flameRing(faint) {
   ring.traverse((o) => { o.raycast = () => {}; });
   return ring;
 }
-// Zersayth in bricks, as big as the modelled dragon: the wings cover nine token widths.
-function brickDragon(ghost) {
-  const made = brickCreature(THREE, cleanCreature({ ...MONSTERS["Illithid dragon"], creature: "monster", size: 1 }), ghost);
-  const box = new THREE.Box3().setFromObject(made.group), grow = 9 / (box.max.x - box.min.x), at = new THREE.Vector3();
-  made.group.scale.setScalar(grow);
-  made.group.updateMatrixWorld(true);
-  // wings and tail spread over other tokens, so clicks go through everything outside its own base
-  made.group.traverse((o) => { if (o.isMesh && Math.hypot(...box.setFromObject(o).getCenter(at).toArray().filter((_, axis) => axis !== 1)) > 1) o.raycast = () => {}; });
-  bake(made.group, ghost);
-  return { ...made, height: made.height * grow };
-}
 function buildToken(id, t, i) {
   const entry = { group: new THREE.Group(), picture: null, disc: null, tags: [], drag: null, base: 0 };
   tokens.set(id, entry);
@@ -1362,19 +1281,9 @@ function buildToken(id, t, i) {
   else if (aura) g.add(entry.aura = auraRing(aura, faint));
   let held; if (t.held) try { held = cleanItem(t.held); } catch (err) { console.warn("held item", id, err.message); }
   if (t.model === "illithid_dragon") {
-    const { group, height, pose, hover } = brick ? brickDragon(ghost) : makeDragon(ghost);
+    const { group, height, pose, hover } = makeDragon(ghost);
     Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
-  } else if (brickHero && t.mini && !t.mini.creature) try {
-    const { group, height, pose, hover } = brickHero(t.mini, { ...changed, held }, ghost);
-    bake(group, ghost);
-    Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
-  } catch (err) { console.warn("token mini", id, err.message); }
-  else if (brick && t.mini?.creature) try { // monsters are translated into bricks
-    const { group, height, pose, hover } = (brickMonster ? brickMonster({ ...cleanHero(t.mini), held }, ghost) : brickCreature(THREE, cleanHero(t.mini), ghost));
-    bake(group, ghost);
-    Object.assign(entry, { mini: group, miniHeight: height, pose, hover }); group.position.y = 0.09; g.add(group);
-  } catch (err) { console.warn("token mini", id, err.message); }
-  else if (t.mini) try { // an optional Blockfolk figure stands on the base instead of the floating picture
+  } else if (t.mini) try { // an optional Blockfolk figure stands on the base instead of the floating picture
     const body = { vertexColors: true, side: THREE.DoubleSide, ...ghost };
     const looks = [new THREE.MeshLambertMaterial({ ...body, flatShading: true }), new THREE.MeshBasicMaterial({ vertexColors: true, ...ghost })];
     const { group, height, pose, hover } = makeMini({ ...cleanHero(t.mini), ...changed, ...(held && { held }) }, looks);

@@ -72,7 +72,7 @@ textarea{width:100%;height:180px;font:13px ui-monospace,monospace;border-radius:
   </section>
   <aside class="panel">
     <h1>Blockfolk</h1>
-    <p class="lead">Faceted low-poly D&amp;D heroes. Pick a race and class, then tweak the details. Drag the mini to turn it.<a id="look" href="?brick" hidden style="color:inherit"> Brick version</a></p>
+    <p class="lead">Faceted low-poly D&amp;D heroes. Pick a race and class, then tweak the details. Drag the mini to turn it.</p>
     <div class="row"><input type="text" id="name" maxlength="40" aria-label="Character name" placeholder="Character name"><button class="btn pri" id="rand">Roll a hero</button><button class="btn" id="undo" disabled title="Ctrl+Z">Undo</button></div>
     <h2>Alternate</h2><div class="chips" id="c-alt"></div>
     <h2>Race</h2><div class="chips" id="c-race"></div>
@@ -135,10 +135,6 @@ import { creatorStore, say, onUndoKey, NO_ROOM, designFiles } from "./js/core/cr
 const $=s=>document.querySelector(s);
 const store=creatorStore('blockfolk-party');
 const query=new URLSearchParams(location.search),token=query.get('token'); // opened from a token on the table
-// ?brick previews the same hero as the table's brick minifig; only projects that have that renderer offer it
-const brickHero=query.has('brick')?(await import('./js/core/brickhero.js').catch(()=>({}))).brickHero:null;
-if(brickHero){$('#look').textContent=' Faceted version';$('#look').href=location.pathname;$('#look').hidden=false}
-else fetch('./js/core/brickhero.js',{method:'HEAD'}).then(r=>$('#look').hidden=!r.ok).catch(()=>{});
 const looks=[new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide}),new THREE.MeshBasicMaterial({vertexColors:true})];
 let shown=null; // the hero drawn as a mini, so its cached shapes can be let go
 let S=cleanHero({race:'Dwarf',cls:'Fighter',name:'Brannoc Ironvein',hairC:'#c94a2a',eye:'#3a6ab0'}),refs={},mini=null;
@@ -175,8 +171,7 @@ const blob=new THREE.Mesh(new THREE.PlaneGeometry(6.5,5),new THREE.MeshBasicMate
 
 function build(){
  if(model){root.remove(model);if(shown){forgetMini(shown);shown=mini=null}else model.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
- if(brickHero){mini=brickHero(S);model=mini.group;const k=14;model.scale.setScalar(k);refs={H:mini.height*k,blob:1}} // table squares -> this stage's units
- else if(S.race==='Slime'){shown={...S};mini=makeMini(shown,looks);model=mini.group;const k=17.85/1.15;model.scale.setScalar(k);refs={H:mini.height*k,body:mini.height*k,blob:5}} // the monster's own shape
+ if(S.race==='Slime'){shown={...S};mini=makeMini(shown,looks);model=mini.group;const k=17.85/1.15;model.scale.setScalar(k);refs={H:mini.height*k,body:mini.height*k,blob:5}} // the monster's own shape
  else({model,refs}=buildHero(S));
  root.add(model);blob.scale.set(refs.blob,refs.blob,1)}
 let zoom=1,yaw=-.35,pose='idle',boost=0,drag=null;
@@ -218,7 +213,7 @@ function renderUI(){
  COLORS.forEach(k=>$('#k-'+k).value=S[k]);
  document.querySelectorAll('[data-s]').forEach(r=>{const k=r.dataset.s,[lo,hi]=k==='height'&&RACES[S.race].heights||SLIDERS[k];r.min=lo;r.max=hi;r.step=.05;r.value=S[k]??1});
  $('#rand').textContent=S.alt==='thrall'?'Roll a thrall':'Roll a hero';
- $('#name').value=S.name;$('#nm').textContent=S.name||'Unnamed hero';{const i=Math.round((refs.body||17.85)/UPI);$('#sub').textContent=`${S.race} ${S.cls}`+(brickHero?'':` · ${Math.floor(i/12)}′${i%12}″`)}
+ $('#name').value=S.name;$('#nm').textContent=S.name||'Unnamed hero';{const i=Math.round((refs.body||17.85)/UPI);$('#sub').textContent=`${S.race} ${S.cls}`+` · ${Math.floor(i/12)}′${i%12}″`}
 }
 function update(){build();renderUI();frame()}
 const commit=()=>{if(!past.commit(S))say(NO_ROOM);$('#undo').disabled=!past.length};
@@ -264,7 +259,6 @@ $('#gltf').onclick=()=>{ const fn=(S.name||'hero').replace(/[^\w-]+/g,'_');
 if(token&&window.opener){let waiting;const send=Object.assign(document.createElement('button'),{type:'button',className:'btn pri',textContent:'Send to table'});send.style.cssText='width:100%;margin-bottom:12px';
  send.onclick=()=>{window.opener?.postMessage({type:'blockfolk',token,design:S},location.origin);clearTimeout(waiting);waiting=setTimeout(()=>say("The table did not answer. Open this again from the token's menu."),3000)};
  $('.lead').after(send);addEventListener('message',e=>{if(e.origin===location.origin&&e.data?.type==='blockfolk-ok'){clearTimeout(waiting);say('Updated on the table')}})}
-if(brickHero){ruler.visible=false;$('#rul').hidden=true} // brick figures are not to scale
 update();renderPoses();renderParty();tick();
 </script>
 </body>

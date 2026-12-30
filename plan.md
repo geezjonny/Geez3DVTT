@@ -9,7 +9,6 @@ Extend the GM command console (`js/vtt/cmd.js`, `cmdparse.js`; also `window.vtt.
   - `weather clear|rain|snow [#color]`: writes `atmosphere` (time, weather and color are all kept).
   - `spawn <n> <name> [hp] [at col,row]`: places tokens with `patch`, spacing them with `cellsAround`;
     `thrall` uses `randomHero("thrall")` as `placeThralls` in `tools.js` does.
-  - `look classic|brick`: `put("look", ...)`; the table reloads itself.
   - `delete <who>`: `put("tokens/<id>", null)` for each match, and `removeFromInitiative` if they are in it.
 - Why: on 2026-12-15 57 thralls were cleared by importing `state.js` and `store.js` in the browser console. That should be a command.
 - Questions: placement when no `at` is given (near the first PC?); whether a terminal version is wanted, which would

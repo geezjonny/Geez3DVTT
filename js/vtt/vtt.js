@@ -673,19 +673,18 @@ function showActionMenu(e, title, items, fields = [], extra) {
   menu.style.left = e.clientX + "px"; menu.style.top = e.clientY + "px"; document.body.appendChild(menu);
   const r = menu.getBoundingClientRect(); menu.style.left = Math.max(4, Math.min(innerWidth - r.width - 4, e.clientX)) + "px"; menu.style.top = Math.max(4, Math.min(innerHeight - r.height - 4, e.clientY)) + "px";
 }
-// A token's hero is edited in blockfolk.html, which posts it back here. Classic and Bricks draw the same `mini`.
-const brickLook = () => document.documentElement.dataset.look === "brick";
+// A token's hero is edited in blockfolk.html, which posts it back here.
 function editHero(id) {
   const t = S.tokens[id], hero = t.mini && !t.mini.creature ? t.mini : { race: "Human", cls: "Fighter", name: String(t.label || "").slice(0, 40) };
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(hero))));
-  window.open(`blockfolk.html?${brickLook() ? "brick&" : ""}token=${encodeURIComponent(id)}#${code}`, "_blank");
+  window.open(`blockfolk.html?token=${encodeURIComponent(id)}#${code}`, "_blank");
 }
 // Monsters go the same way through blockcreature.html, kept in `mini`, so every page shows them.
 function editMonster(id) {
   const t = S.tokens[id];
   const monster = t.mini?.creature ? { ...t.mini, size: (t.mini.size || 1) * (Number(t.size) || 1) } : { creature: "monster", name: String(t.label || "").slice(0, 40) };
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(monster))));
-  window.open(`blockcreature.html?brick&token=${encodeURIComponent(id)}#${code}`, "_blank");
+  window.open(`blockcreature.html?token=${encodeURIComponent(id)}#${code}`, "_blank");
 }
 addEventListener("message", (e) => {
   const { type, token, design } = e.data || {};
@@ -713,7 +712,7 @@ function miniMenu(e, id) {
     ...[...saved("blockfolk-party"), ...library.characters].map((h) => [`${h?.name || "Unnamed"} (${h?.race} ${h?.cls})`, () => use(h)]),
     ...[...saved("blockcreature-saved"), ...library.monsters].map((m) => [`${m?.name || "Unnamed"} (monster)`, () => use(m)]),
     ["Paste mini code…", () => { const text = prompt("Paste a hero or monster code (Copy code in a creator)"); if (!text) return; let code; try { code = JSON.parse(text); } catch { return toast("That is not a mini code."); } use(code); }],
-    brickLook() ? ["Edit in monster creator", () => editMonster(id)] : ["Open the monster creator", () => window.open("blockcreature.html", "_blank")],
+    ["Edit in monster creator", () => editMonster(id)],
     ...(S.tokens[id]?.mini ? savedItems().map((i) => [`Hold ${i.name}`, () => put(`tokens/${id}/held`, i)]) : []),
     ...(S.tokens[id]?.held ? [[`Put away ${S.tokens[id].held.name || "item"}`, () => put(`tokens/${id}/held`, null)]] : []),
     ["Squishy (glowing octopus)", () => use({ creature: "octopus" })],

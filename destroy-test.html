@@ -3,15 +3,13 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <style>html,body{margin:0;height:100%;background:#14141e;overflow:hidden;font:14px system-ui,sans-serif;color:#eee}canvas{display:block}#bar{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:1rem;flex-wrap:wrap;align-items:center}</style></head>
 <body><div id="bar"><span>Click a tree to fell it. Click a wall, a floor or the ground to blast it. Drag to turn the view.</span>
-<label>Blast size <input id="size" type="range" min="1" max="6" value="2"></label><label><input id="above" type="checkbox" checked> Takes the floors above too</label><label><input id="brick" type="checkbox" checked> Bricks</label><button id="reset">Reset</button><span id="status" role="status"></span></div>
+<label>Blast size <input id="size" type="range" min="1" max="6" value="2"></label><label><input id="above" type="checkbox" checked> Takes the floors above too</label><button id="reset">Reset</button><span id="status" role="status"></span></div>
 <script type="module">
 // 1 unit = 1 square = 40 map px, as in the app. Walls are cut by the app's own Clear code, trees are the app's models.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { propParts } from "./js/core/propmodels.js";
 import { planClear } from "./js/vtt/clear.js";
-import { brickArt } from "./js/vtt/brickart.js";
-import { loadArt } from "./js/core/glbart.js";
 
 const U = 40, H = 1.1, GAP = H + 0.14, $ = (id) => document.getElementById(id), rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; document.body.append(r.domElement);
@@ -33,40 +31,12 @@ function part(p) {
   return solid(g.translate(...p.at), p.c);
 }
 
-// The brick look: the table's own walls, and debris of loose 1x1 bricks, square and round.
-// the painted materials need each point's place in the world, which the table's lighting normally supplies
-const lit = (m) => { m.onBeforeCompile = (s) => {
-  s.vertexShader = "varying vec3 vWp;\n" + s.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
-    vec4 wp = vec4(transformed, 1.0);
-    #ifdef USE_INSTANCING
-    wp = instanceMatrix * wp;
-    #endif
-    vWp = (modelMatrix * wp).xyz;`);
-  s.fragmentShader = "varying vec3 vWp;\n" + s.fragmentShader;
-}; return m; };
-const art = brickArt(THREE, { lit, glb: loadArt(THREE, lit) });
-const BW = 1 / 3 - 0.02, BH = 0.36;
-const shared = (g) => { g.userData.shared = true; return g; };
-const SQUARE = shared(new THREE.BoxGeometry(BW, BH, BW)), ROUND = shared(new THREE.CylinderGeometry(BW / 2, BW / 2, BH, 14));
-const STUD = shared(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 10).translate(0, BH / 2 + 0.035, 0));
 const STONE = [0x8a8690, 0x77727e, 0x6a6672, 0xa09a92], WOOD = [0x7a5230, 0x6b4a2a, 0x8a6038];
-function onebyone(colors) {
-  const color = colors[Math.random() * colors.length | 0], g = new THREE.Group();
-  g.add(solid(Math.random() < 0.5 ? SQUARE : ROUND, color), solid(STUD, color));
-  return g;
-}
 
 let walls, floors, trees, nextRubble = [];   // floors: Set of "x,z,level" squares
 const moving = new Set(), stage = new THREE.Group(), wallRoot = new THREE.Group(); scene.add(stage);
 function clearGroup(g) { g.traverse((o) => { if (o.geometry && o.geometry !== box && !o.geometry.userData.shared) o.geometry.dispose(); if (!o.material?.userData.shared) o.material?.dispose?.(); }); g.removeFromParent(); }
 
-// a 3x3 plate, one to a square, with its nine studs
-const PLATE = shared(new THREE.BoxGeometry(0.97, 0.14, 0.97)), PSTUD = shared(new THREE.CylinderGeometry(0.103, 0.103, 0.07, 10));
-function plate(color) {
-  const g = new THREE.Group(); g.add(solid(PLATE, color));
-  for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { const s = solid(PSTUD, color); s.position.set(i / 3, 0.105, k / 3); g.add(s); }
-  return g;
-}
 
 function drawFloors() {
   const levels = new Map(); // level -> its squares
@@ -74,8 +44,8 @@ function drawFloors() {
   for (const [lv, cells] of levels) {
     const floor = new THREE.Group(); floor.position.y = lv * GAP; floor.userData.floor = true; wallRoot.add(floor);
     for (const [x, z] of cells) {
-      const color = (x + z) % 2 ? WOOD[0] : WOOD[1], m = $("brick").checked ? plate(color) : solid(box, color);
-      if (!$("brick").checked) m.scale.set(0.98, 0.15, 0.98);
+      const color = (x + z) % 2 ? WOOD[0] : WOOD[1], m = solid(box, color);
+      m.scale.set(0.98, 0.15, 0.98);
       m.position.set(x + 0.5, -0.058, z + 0.5); floor.add(m);
     }
   }
@@ -84,13 +54,6 @@ function drawFloors() {
 function drawWalls() {
   for (const child of [...wallRoot.children]) clearGroup(child);
   drawFloors();
-  if ($("brick").checked) {
-    for (const lv of new Set(Object.values(walls).map((w) => w.lv))) {
-      const floor = new THREE.Group(); floor.position.y = lv * GAP; wallRoot.add(floor);
-      art.walls(floor, Object.values(walls).filter((w) => w.lv === lv).map((w) => ({ seg: [w.x1 / U, w.y1 / U, w.x2 / U, w.y2 / U] })), [], H, { x: -15, y: -15, cols: 30, rows: 30 }, "stone");
-    }
-    return;
-  }
   for (const w of Object.values(walls)) {
     const dx = (w.x2 - w.x1) / U, dz = (w.y2 - w.y1) / U, len = Math.hypot(dx, dz), n = Math.max(1, Math.round(len / 0.55));
     for (let row = 0; row < 3; row++) for (let i = 0; i < n; i++) {
@@ -152,14 +115,13 @@ function under(x, z, y) {
   return 0;
 }
 
-function chunk(x, y, z, from, colors = STONE, slab = null) {   // slab: a whole floor plate, which tumbles more slowly
-  const bricks = $("brick").checked, m = slab || (bricks ? onebyone(colors) : solid(box, colors[2]));
-  if (!bricks && !slab) m.scale.set(0.14 + Math.random() * 0.14, 0.12, 0.14);
+function chunk(x, y, z, from, colors = STONE) {
+  const m = solid(box, colors[2]);
+  m.scale.set(0.14 + Math.random() * 0.14, 0.12, 0.14);
   m.position.set(x, y, z); stage.add(m);
-  const side = !slab && bricks && Math.random() < 0.4, rest = slab ? 0.07 : !bricks ? 0.06 : side ? BW / 2 : BH / 2;   // some land on their side
+  const rest = 0.06;
   const v = new THREE.Vector3(x - from.x, 0, z - from.z).normalize().multiplyScalar(1 + Math.random() * 2.5).add(new THREE.Vector3(rnd(0.8), 1 + Math.random() * 2.5, rnd(0.8)));
   const spin = new THREE.Vector3(rnd(6), rnd(6), rnd(6));
-  if (slab) { v.multiplyScalar(0.7); spin.multiplyScalar(0.4); }
   let last = 0;
   animate((t) => {
     const dt = Math.min(0.05, t - last); last = t; v.y -= 9.8 * dt;
@@ -167,7 +129,7 @@ function chunk(x, y, z, from, colors = STONE, slab = null) {   // slab: a whole 
     const land = under(m.position.x, m.position.z, was - rest + 0.05) + rest;
     m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; m.rotation.z += spin.z * dt;
     if (m.position.y > land || v.y > 0) return false;
-    m.position.y = land; m.rotation.set(side ? Math.PI / 2 : 0, m.rotation.y, 0, "YXZ");
+    m.position.y = land; m.rotation.set(0, m.rotation.y, 0, "YXZ");
     nextRubble.push(m); if (nextRubble.length > 250) clearGroup(nextRubble.shift());   // the oldest rubble goes first
     return true;
   });
@@ -192,8 +154,6 @@ function blast(at, level, onFloor) {
     const [x, z, lv] = key.split(",").map(Number);
     if (!(inside(x + 0.5, z + 0.5) && ((onFloor && lv === level) || ($("above").checked && lv > level)))) continue;
     floors.delete(key);
-    const color = (x + z) % 2 ? WOOD[0] : WOOD[1], slab = $("brick").checked ? plate(color) : null;
-    if (slab) chunk(x + 0.5, lv * GAP + 0.1, z + 0.5, at, WOOD, slab);
     for (let i = 0; i < 3; i++) chunk(x + 0.2 + Math.random() * 0.6, lv * GAP + 0.1, z + 0.2 + Math.random() * 0.6, at, WOOD);
   }
   drawWalls();
@@ -216,7 +176,6 @@ r.domElement.addEventListener("pointerup", (e) => {
   }
 });
 $("reset").onclick = reset;
-$("brick").onchange = drawWalls;
 reset();
 r.setAnimationLoop((now) => { for (const a of moving) if (a.step(Math.max(0, now - a.t0) / 1000)) moving.delete(a); r.render(scene, cam); });
 </script></body></html>
