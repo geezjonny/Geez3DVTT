@@ -1,5 +1,5 @@
-// The Pixel look: the table drawn by GeezCreateAPI, with the same functions as view3d.js. Ask for it with
-// ?look=pixel on a server that also serves the GeezCreateAPI folder beside this one; it is not on the public site.
+// The Pixel look: the table drawn by GeezAPI, with the same functions as view3d.js. Ask for it with
+// ?look=pixel on a server that also serves the GeezAPI folder beside this one; it is not on the public site.
 // shortcut: no vehicles, labels, damage or auras yet; add them before it replaces the other looks.
 import * as THREE from "three";
 import { S, mapSize } from "./state.js";
@@ -8,7 +8,7 @@ import { isCurrentlyVisible } from "./explored-vtt.js";
 import { conditionsOf, CONDITIONS } from "./conditions.js";
 import { RESTS, restOf, conditionPose } from "../core/acts.js";
 
-const CORE = new URL("../../../GeezCreateAPI/api/", import.meta.url);
+const CORE = new URL("../../../GeezAPI/api/", import.meta.url);
 const [{ createWorld, createFolk, createShroud, createWeather, drawOpenings, shape, skyAt, boxPart }, { SMOKE, sceneFromTable, fromScene, useAssets, ASSETS, swing, lampsOf, EDGE, TALL }] = await Promise.all(["draw.js", "world.js"].map((f) => import(new URL(f, CORE))));
 useAssets(await (await fetch(new URL("editor.json", ASSETS))).json());
 

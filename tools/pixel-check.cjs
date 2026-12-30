@@ -1,5 +1,5 @@
 // node tools/pixel-check.cjs [folder for pictures]: opens the GM page with ?look=pixel on a table kept in memory (never the
-// real database) and tries what the table asks of its view. Needs the GeezCreateAPI folder beside this one.
+// real database) and tries what the table asks of its view. Needs the GeezAPI folder beside this one.
 const { spawn } = require("child_process"), path = require("path"), fs = require("fs");
 const { chromium } = require(process.env.PLAYWRIGHT || process.env.APPDATA + "/npm/node_modules/@playwright/mcp/node_modules/playwright");
 const port = 8600 + Math.floor(Math.random() * 90), out = process.argv[2], root = path.join(__dirname, "../..");
@@ -37,7 +37,7 @@ const start = {
   try {
     for (let i = 0; i < 80 && !await fetch(`http://127.0.0.1:${port}/Geez3DVtt/gm.html`).then(() => 1, () => 0); i++) await new Promise((r) => setTimeout(r, 100));
     const [page, plain, player] = await Promise.all([table("gm.html?look=pixel"), table("gm.html"), table("index.html?look=pixel")]);
-    ok(!plain.asked.some((u) => /pixelview|GeezCreateAPI/.test(u)) && plain.asked.some((u) => /view3d\.js/.test(u)), "without ?look=pixel the normal view opens"); await plain.close();
+    ok(!plain.asked.some((u) => /pixelview|GeezAPI/.test(u)) && plain.asked.some((u) => /view3d\.js/.test(u)), "without ?look=pixel the normal view opens"); await plain.close();
     { // a player: sees only what their figure sees
       const run = (code) => player.evaluate(`(async () => { const S = (await import('/Geez3DVtt/js/vtt/state.js')).S, put = (await import('/Geez3DVtt/js/store.js')).put, V = S.v3d; ${code} })()`), pic = async (n) => { await player.waitForTimeout(900); const b = await player.screenshot(out ? { path: path.join(out, n + ".png") } : {}); return b.toString("base64"); };
       const bright = (b64, spots) => player.evaluate(async ([b64, spots]) => { const i = new Image(); i.src = "data:image/png;base64," + b64; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return spots.map(([x, y]) => Math.max(...g.getImageData(x - 3, y - 3, 7, 7).data.filter((_, k) => k % 4 < 3))); }, [b64, spots]);

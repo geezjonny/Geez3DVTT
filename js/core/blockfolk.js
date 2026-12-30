@@ -937,11 +937,13 @@ export function makeMini(hero, looks) {
   const bob = new THREE.Group();   // what floats
   rig.scale.setScalar(m.sc * SIZE); rig.visible = false; bob.add(still, rig); group.add(bob);
   const [, h0, k0, h1, k1, s0, e0, s1, e1, neck, h2, k2, h3, k3] = nodes, limbs = { neck, fwd: m.fwd, thrall: m.thrall, guardian: m.guardian, spider: m.spider?.map((l, i) => ({ ...l, hip: nodes[10 + i] })), back: h3 && !m.creature && !m.spider ? [{ hip: h2, knee: k2 }, { hip: h3, knee: k3 }] : null, legs: [{ hip: h0, knee: k0, s: -1 }, { hip: h1, knee: k1, s: 1 }], arms: [{ sh: s0, el: e0, s: m.sides[0] }, { sh: s1, el: e1, s: m.sides[1] }] };
+  let acted = false; // by act, which also moves and scales limbs
   const pose = (name, t) => {
+    if (acted) { acted = false; m.nodes.forEach((n, i) => { if (i) { nodes[i].scale.setScalar(1); nodes[i].position.copy(n.position); } }); }
     still.visible = !name; rig.visible = !!name; if (!name) return;
     const body = m.creature ? moveCreature(m.creature.limbs.map((l, i) => ({ ...l, node: nodes[i + 1] })), name, t) : applyPose(limbs, name, t); rig.position.set(0, body.y * m.sc * SIZE, body.z * m.sc * SIZE); rig.rotation.set(body.tilt, body.spin, body.sway);
   };
-  // A recorded motion (GeezCreateAPI/motions): how each part is turned, so it fits any proportions. False when this body can not do it.
+  // A recorded motion (GeezAPI/motions): how each part is turned, so it fits any proportions. False when this body can not do it.
   const parts = [neck, s0, e0, s1, e1, h0, k0, h1, k1], above = [-1, -1, 1, -1, 3, -1, 5, -1, 7], turns = Array.from({ length: 10 }, () => new THREE.Quaternion()), next = new THREE.Quaternion(), hip = new THREE.Vector3(), unit = m.sc * SIZE;
   const motion = (clip, t) => {
     if (m.creature || m.spider || h3 || hero.legs === "fish") return false;
@@ -952,6 +954,35 @@ export function makeMini(hero, looks) {
     rig.quaternion.copy(turns[0]); rig.position.set(shift[0] * high, high + shift[1] * high, shift[2] * high).sub(hip.applyQuaternion(turns[0])).multiplyScalar(unit);
     return true;
   };
+  // A beast's own way to fight (api/moves.js beastPose): limbs turned on top of its idle. Its legs do not bend, so the body sinks or lifts until the lowest foot is on the ground.
+  const own = nodes.slice(1), legs = m.creature ? m.creature.limbs.flatMap((l, i) => l.kind === "leg" ? [own[i]] : []) : [], tall = legs.length ? Math.max(...legs.map((n) => n.position.y)) : m.height / SIZE / m.sc * 0.4, broad = legs.length ? Math.max(...legs.map((n) => Math.abs(n.position.x))) * 1.6 : 2.5, foot = new THREE.Vector3(), PART = { arm: "arm", head: "head", tail: "tail", wing: "wing", feeler: "feeler", tentacle: "feeler" };
+  const act = (p, t) => {
+    if (!m.creature) return false;
+    pose("idle", t); acted = true; const swarm = m.creature.limbs.every((l) => l.kind === "mote"), over = Math.abs(p.sway) > 0.8 && legs.length > 4, roll = swarm ? 0 : p.sway; // many legs: it dies on its back
+    const curl = over ? Math.min(1, (Math.abs(p.sway) - 0.8) / 0.6) : 0, sway = roll * (1 + curl);
+    m.creature.limbs.forEach((l, i) => {
+      const n = own[i], front = l.kind === "leg" && n.position.z > 0.1, add = (v, k = 1) => { n.rotation.x += v[0] * k; n.rotation.y += v[1] * l.side * k; n.rotation.z += v[2] * l.side * k; };
+      if (l.kind === "leg") { add(front ? p.front : p.hind, legs.length > 4 ? 0.8 : 1); if (front && l.side === -p.side) add(p.paw); if (curl) n.rotation.z += l.side * curl * 0.9; }
+      else if (l.kind === "mote") { const heap = Math.max(0, 1 - p.spread), gone = Math.min(1, Math.abs(p.sway)); n.scale.setScalar(Math.max(0.01, Math.max(0.75, p.spread) * (i % 2 ? 1 - gone : 1 - gone * 0.3))); n.position.y = m.nodes[i + 1].position.y + heap * i * 2.4 - gone * 0.15; n.rotation.y += heap * t * 9; } // they climb on each other; beaten, most of them run
+      else if (PART[l.kind]) { add(p[PART[l.kind]]); if (l.kind === "arm" && l.side === -p.side) add(p.fist); }
+    });
+    rig.rotation.set(p.tilt, p.spin, sway); rig.position.set(0, 0, 0); rig.updateMatrix(); const R = rig.quaternion; let low = Infinity, shift = 0, weight = 0;
+    for (const n of legs) {
+      foot.set(0, -n.position.y, 0).applyQuaternion(n.quaternion).add(n.position).applyQuaternion(R); low = Math.min(low, foot.y);
+      const w = Math.max(0.02, 0.5 + (n.position.z > 0.1 ? 1 : -1) * p.tilt * 4); shift += (foot.z - n.position.z) * w; weight += w; // the feet that carry it stay where they are
+    }
+    if (!legs.length || Math.abs(sway) > 0.4) for (const x of [-broad, broad]) low = Math.min(low, foot.set(x, legs.length ? tall : m.creature.floating ? 0 : swarm ? 0 : 0.5, 0).applyQuaternion(R).y);
+    if (curl) low = Math.min(low, -curl * m.height / SIZE / m.sc * 0.95);
+    rig.position.set(0, (p.hop * tall - (swarm || m.creature.floating ? 0 : low)) * unit, (p.ahead * tall - (weight ? shift / weight : 0)) * unit);
+    return true;
+  };
+  // Arms and head only, for a body whose legs a recorded motion can not drive.
+  const upper = (clip, t) => { if (m.creature) return false; const n = clip.frames.length, a = clip.frames[Math.min(n - 1, Math.floor(t / clip.secs * n))]; turns.forEach((q, j) => q.fromArray(a, 3 + j * 4)); for (let j = 0; j < 5; j++) parts[j].quaternion.copy(turns[above[j] + 1]).invert().multiply(turns[j + 1]); return true; };
+  // From the pose shown last to this one, a part of the way at a time. k: 1 is at once.
+  const was = nodes.map(() => [new THREE.Quaternion(), new THREE.Vector3(), 1]); let known = false;
+  const settle = (k) => { nodes.forEach((n, i) => { const [q, v, s] = was[i]; if (known) { n.quaternion.copy(next.copy(q).slerp(n.quaternion, k)); n.position.lerpVectors(v, n.position, k); if (i) n.scale.setScalar(s + (n.scale.x - s) * k); } q.copy(n.quaternion); v.copy(n.position); was[i][2] = n.scale.x; }); known = true; };
+  // where a hand is, in the world. side: 0 right, 1 left
+  const hand = (side, to = new THREE.Vector3()) => { const n = m.creature ? own[m.creature.limbs.findIndex((l) => l.kind === "arm" && l.side === (side ? 1 : -1))] || own[m.creature.limbs.findIndex((l) => l.kind === "head")] : side ? e1 : e0; group.updateWorldMatrix(true, true); return (n || rig).localToWorld(to.set(0, m.creature ? -1.5 : -2.2, m.creature ? 1.5 : 0.2)); };
   if (m.creature?.aura) {
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloT, color: m.creature.aura, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.4 * (looks[0].opacity ?? 1), depthWrite: false }));
     halo.position.y = m.height * 0.55; halo.scale.setScalar(m.height * 1.7); halo.raycast = () => {}; bob.add(halo);
@@ -963,7 +994,7 @@ export function makeMini(hero, looks) {
     core = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloT, color: m.pulse, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.3, depthWrite: false }));
     core.position.y = m.height * 0.5; core.scale.set(m.height * 0.9, m.height * 1.35, 1); core.raycast = () => {}; bob.add(core); looks[0].emissive.set(m.pulse).multiplyScalar(0.25);
   }
-  return { group, height: m.height, pose, motion, hover: m.creature?.floating || moving.length || core ? (t) => {
+  return { group, height: m.height, pose, motion, act, upper, settle, hand, hover: m.creature?.floating || moving.length || core ? (t) => {
     if (m.creature?.floating) bob.position.y = Math.sin(t * 2.2) * 0.05;
     if (core) { const k = 0.5 + 0.5 * Math.sin(t * 2.8); looks[0].emissive.set(m.pulse).multiplyScalar(0.08 + 0.7 * k * k); core.material.opacity = (0.12 + 0.5 * k * k) * solid; core.scale.set(m.height * (0.8 + 0.25 * k), m.height * (1.25 + 0.2 * k), 1); }
     for (const { part, sway, flick, zap, frame } of moving)

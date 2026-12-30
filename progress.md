@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- GeezCreateAPI is now called GeezAPI (folder and GitHub repo); the paths to it follow.
+- `js/core/blockfolk.js` refreshed from the kit (new movements for figures). Checked: 238 tests and `tools/pixel-check.cjs`, which also opens the normal look.
 - Pixel look (still off by default, only on this PC): fog of war, player sight, secret doors, weather and wind.
 - Wind slider in the Weather window; it also slants the rain and snow of the normal look.
 - Fixed: while a player's page loaded, they could see through closed doors for a moment, and the map remembered it.

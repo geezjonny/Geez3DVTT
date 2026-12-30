@@ -743,7 +743,7 @@ map.addEventListener("pointerup", release); map.addEventListener("pointercancel"
 // The 3D table: three.js loads once.
 const myTokenId = () => Object.keys(S.tokens).find((id) => isPcToken(S.tokens[id]) && canMove(id)) || null;   // players: their own token; GM: the first PC token
 let opening = null;
-// ?look=pixel draws the table with GeezCreateAPI instead, where that folder is served too (not on the public site); see pixelview.js
+// ?look=pixel draws the table with GeezAPI instead, where that folder is served too (not on the public site); see pixelview.js
 const loadView = () => new URLSearchParams(location.search).get("look") === "pixel" ? import("./pixelview.js").catch((err) => { console.warn("Pixel look", err.message); return import("./view3d.js"); }) : import("./view3d.js");
 const open3d = () => (opening ||= loadView().then((v3d) => {
   v3d.open(); S.v3d = v3d; v3d.setControls(true);   // the bar tools (fit, ruler, ping) reach the scene through S.v3d
