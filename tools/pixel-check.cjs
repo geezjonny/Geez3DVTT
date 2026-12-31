@@ -1,8 +1,8 @@
 // node tools/pixel-check.cjs [folder for pictures]: opens the GM page with ?look=pixel on a table kept in memory (never the
-// real database) and tries what the table asks of its view. Needs the GeezAPI folder beside this one.
+// real database) and tries what the table asks of its view. Needs the GeezAPI folder, two folders up.
 const { spawn } = require("child_process"), path = require("path"), fs = require("fs");
 const { chromium } = require(process.env.PLAYWRIGHT || process.env.APPDATA + "/npm/node_modules/@playwright/mcp/node_modules/playwright");
-const port = 8600 + Math.floor(Math.random() * 90), out = process.argv[2], root = path.join(__dirname, "../..");
+const port = 8600 + Math.floor(Math.random() * 90), out = process.argv[2], root = path.join(__dirname, "../../..");
 const STORE = `
 const tree = globalThis.__tree = globalThis.__start || {}, watchers = [];
 const at = (p) => p.split("/").filter(Boolean).reduce((v, k) => v?.[k], tree) ?? null, copy = (v) => v == null ? null : JSON.parse(JSON.stringify(v));
@@ -30,16 +30,16 @@ const start = {
     await page.route(/firebaseio|firebasedatabase|googleapis\.com\/(identity|v1)/, (r) => r.abort());
     await page.route("**/js/store.js*", (r) => r.fulfill({ contentType: "text/javascript", body: STORE }));
     await page.addInitScript((s) => { globalThis.__start = s; localStorage.setItem("vtt-me", JSON.stringify({ id: "mira", name: "Mira" })); }, start);
-    await page.goto(`http://127.0.0.1:${port}/Geez3DVtt/${file}`);
-    for (let i = 0; i < 160 && !await page.evaluate(async () => !!(await import("/Geez3DVtt/js/vtt/state.js")).S.v3d); i++) await page.waitForTimeout(250); // waitForFunction does not wait for an async answer
+    await page.goto(`http://127.0.0.1:${port}/DnD/Geez3DVtt/${file}`);
+    for (let i = 0; i < 160 && !await page.evaluate(async () => !!(await import("/DnD/Geez3DVtt/js/vtt/state.js")).S.v3d); i++) await page.waitForTimeout(250); // waitForFunction does not wait for an async answer
     await page.waitForTimeout(1500); return page;
   };
   try {
-    for (let i = 0; i < 80 && !await fetch(`http://127.0.0.1:${port}/Geez3DVtt/gm.html`).then(() => 1, () => 0); i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 80 && !await fetch(`http://127.0.0.1:${port}/DnD/Geez3DVtt/gm.html`).then(() => 1, () => 0); i++) await new Promise((r) => setTimeout(r, 100));
     const [page, plain, player] = await Promise.all([table("gm.html?look=pixel"), table("gm.html"), table("index.html?look=pixel")]);
     ok(!plain.asked.some((u) => /pixelview|GeezAPI/.test(u)) && plain.asked.some((u) => /view3d\.js/.test(u)), "without ?look=pixel the normal view opens"); await plain.close();
     { // a player: sees only what their figure sees
-      const run = (code) => player.evaluate(`(async () => { const S = (await import('/Geez3DVtt/js/vtt/state.js')).S, put = (await import('/Geez3DVtt/js/store.js')).put, V = S.v3d; ${code} })()`), pic = async (n) => { await player.waitForTimeout(900); const b = await player.screenshot(out ? { path: path.join(out, n + ".png") } : {}); return b.toString("base64"); };
+      const run = (code) => player.evaluate(`(async () => { const S = (await import('/DnD/Geez3DVtt/js/vtt/state.js')).S, put = (await import('/DnD/Geez3DVtt/js/store.js')).put, V = S.v3d; ${code} })()`), pic = async (n) => { await player.waitForTimeout(900); const b = await player.screenshot(out ? { path: path.join(out, n + ".png") } : {}); return b.toString("base64"); };
       const bright = (b64, spots) => player.evaluate(async ([b64, spots]) => { const i = new Image(); i.src = "data:image/png;base64," + b64; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return spots.map(([x, y]) => Math.max(...g.getImageData(x - 3, y - 3, 7, 7).data.filter((_, k) => k % 4 < 3))); }, [b64, spots]);
       ok(await run("return ![...S.exploredCells].some((c) => ['5,5', '6,5', '3,9'].includes(c))"), "nothing behind a closed or secret door was seen while the page loaded");
       await run("S.choosing = false; const card = document.querySelector('dialog'); card?.remove(); dispatchEvent(new Event('vtt-me-changed')); V.zoom(1.4)"); await player.waitForTimeout(500); const at = (x, y) => run(`const c = V.screenAt(${x}, ${y}); return [Math.round(c.x), Math.round(c.y)]`), sees = (id) => run(`const t = S.tokens.${id}, c = V.screenAt(t.x, t.y); return V.pickToken(c.x, c.y - 6)`), peek = (x, y, up) => run(`const c = V.screenAt(${x}, ${y}); return JSON.stringify(V.peekAt(c.x, c.y - ${up}))`);
@@ -50,7 +50,7 @@ const start = {
       [near, far] = await bright(await pic("player-open"), [await at(340, 340), await at(300, 120)]); ok(near > 40 && far > 40, `an open door shows what is behind it (${far})`);
       await run("await put('atmosphere', { time: 21.5, weather: 'rain', color: '#4d86b8', wind: 0.9 }); V.setFirstPerson('t1')"); await pic("player-eyes-rain"); await run("V.setFirstPerson(null)"); await pic("player-rain"); await player.close();
     }
-    const run = (code) => page.evaluate(`(async () => { const S = (await import('/Geez3DVtt/js/vtt/state.js')).S, put = (await import('/Geez3DVtt/js/store.js')).put, V = S.v3d; ${code} })()`), shot = async (n) => { await page.waitForTimeout(700); if (out) { fs.mkdirSync(out, { recursive: true }); await page.screenshot({ path: path.join(out, n + ".png") }); } };
+    const run = (code) => page.evaluate(`(async () => { const S = (await import('/DnD/Geez3DVtt/js/vtt/state.js')).S, put = (await import('/DnD/Geez3DVtt/js/store.js')).put, V = S.v3d; ${code} })()`), shot = async (n) => { await page.waitForTimeout(700); if (out) { fs.mkdirSync(out, { recursive: true }); await page.screenshot({ path: path.join(out, n + ".png") }); } };
     const far = () => run("let w = 0; for (const [x, y] of [[420, 380], [120, 40], [900, 600], [700, 300]]) { const c = V.screenAt(x, y), g = V.groundAt(c.x, c.y); w = Math.max(w, g ? Math.hypot(g.x - x, g.y - y) : 999); } return w"), at = (x, y) => run(`const c = V.screenAt(${x}, ${y}); return [c.x, c.y]`);
     await shot("angled"); ok(await far() < 2, "the pointer finds the place on the floor");
     const peek = async (x, y, up = 0) => { const c = await at(x, y); return run(`return JSON.stringify(V.peekAt(${c[0]}, ${c[1] - up}))`); };

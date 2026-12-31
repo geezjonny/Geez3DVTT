@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 
-const kit = new URL("../../../../GeezAPI/kit/", import.meta.url), core = new URL("../../core/", import.meta.url), own = new URL("../", import.meta.url);
+const kit = new URL("../../../../../GeezAPI/kit/", import.meta.url), core = new URL("../../core/", import.meta.url), own = new URL("../", import.meta.url);
 const text = (f) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 test("js/core is what GeezAPI/kit has", { skip: !existsSync(kit) && "GeezAPI is not next to this folder" }, () => {
   for (const f of readdirSync(core).filter((f) => f.endsWith(".js") && f !== "library.js")) assert.ok(existsSync(new URL(f, kit)) && text(new URL(f, core)) === text(new URL(f, kit)), `${f} differs: change it in GeezAPI/kit, then run publish.py`);

@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-30
+
+- GeezAPI moved from `DnD/GeezAPI` to `GitHub/GeezAPI`, one place for every project; the paths to it follow. Only the Pixel look and tests use it. `kit.test.mjs` fails, as before the move: `blockitem.js` and `blockitem-data.js` here are older than in the kit.
+
 ## 2026-12-29
 
 - **The LEGO look (Bricks) is gone**: its figure and hair shapes had no clear licence. No more Look choice; a table saved as Bricks opens in the normal look. Blast rubble is plain chunks and boards.
