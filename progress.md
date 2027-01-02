@@ -1,5 +1,12 @@
 # Progress
 
+## 2027-01-02
+
+- **Geez3DVtt stands alone.** It no longer uses GeezAPI: `js/core/` is its own, edited here. The unfinished Pixel look and the (empty) list of things marked for the public table are gone. Opening maps made in GeezCreate still works.
+- `tools/table-check.cjs` (was `pixel-check.cjs`) now tries the normal table in a browser, GM and player, on a table kept in memory.
+- Checked: all 303 tests and the 21 browser checks. Not tried on the live table.
+- Left: the steps to "done" in `plan.md`.
+
 ## 2026-12-30
 
 - GeezAPI moved from `DnD/GeezAPI` to `GitHub/GeezAPI`, one place for every project; the paths to it follow. Only the Pixel look and tests use it. `kit.test.mjs` fails, as before the move: `blockitem.js` and `blockitem-data.js` here are older than in the kit.

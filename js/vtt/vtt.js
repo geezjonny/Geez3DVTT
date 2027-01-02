@@ -62,7 +62,6 @@ import { renderPanel, openLogic } from "./panel.js";
 import { initAttack, attackOptions, beginAttack, sheetOf, parseDice } from "./attack.js";
 import { openChest } from "./chest.js";
 import { savedItems } from "./blockitem-use.js";
-import library from "../core/library.js";
 import { initJoin } from "./join.js";
 import { initLoot } from "./loot.js";
 import { initTable } from "./table.js";
@@ -709,8 +708,8 @@ function miniMenu(e, id) {
   };
   showActionMenu(e, "3D mini", [
     ["Edit in Blockfolk", () => editHero(id)],
-    ...[...saved("blockfolk-party"), ...library.characters].map((h) => [`${h?.name || "Unnamed"} (${h?.race} ${h?.cls})`, () => use(h)]),
-    ...[...saved("blockcreature-saved"), ...library.monsters].map((m) => [`${m?.name || "Unnamed"} (monster)`, () => use(m)]),
+    ...saved("blockfolk-party").map((h) => [`${h?.name || "Unnamed"} (${h?.race} ${h?.cls})`, () => use(h)]),
+    ...saved("blockcreature-saved").map((m) => [`${m?.name || "Unnamed"} (monster)`, () => use(m)]),
     ["Paste mini code…", () => { const text = prompt("Paste a hero or monster code (Copy code in a creator)"); if (!text) return; let code; try { code = JSON.parse(text); } catch { return toast("That is not a mini code."); } use(code); }],
     ["Edit in monster creator", () => editMonster(id)],
     ...(S.tokens[id]?.mini ? savedItems().map((i) => [`Hold ${i.name}`, () => put(`tokens/${id}/held`, i)]) : []),
@@ -742,9 +741,7 @@ map.addEventListener("pointerup", release); map.addEventListener("pointercancel"
 // The 3D table: three.js loads once.
 const myTokenId = () => Object.keys(S.tokens).find((id) => isPcToken(S.tokens[id]) && canMove(id)) || null;   // players: their own token; GM: the first PC token
 let opening = null;
-// ?look=pixel draws the table with GeezAPI instead, where that folder is served too (not on the public site); see pixelview.js
-const loadView = () => new URLSearchParams(location.search).get("look") === "pixel" ? import("./pixelview.js").catch((err) => { console.warn("Pixel look", err.message); return import("./view3d.js"); }) : import("./view3d.js");
-const open3d = () => (opening ||= loadView().then((v3d) => {
+const open3d = () => (opening ||= import("./view3d.js").then((v3d) => {
   v3d.open(); S.v3d = v3d; v3d.setControls(true);   // the bar tools (fit, ruler, ping) reach the scene through S.v3d
   document.dispatchEvent(new Event("view3dchange"));
 }).catch((err) => { opening = null; console.error(err); toast("The 3D table did not load. Check your connection and reload."); }));
